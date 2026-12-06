@@ -307,24 +307,11 @@ table.sets-grid th { text-align: center; } table.sets-grid th.lib-n { text-align
 .myo-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 4px 34px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--field); }
 .myo-in { width: 52px; min-height: 36px; text-align: center; padding: 0 4px; }
 
-/* phone sidebar: a menu button and a drawer */
-.menu-fab { position: fixed; z-index: 25; top: calc(var(--sat) + 10px); left: 8px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 14px; background: var(--s1); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); }
-@media (max-width: 959px) { .page-head { padding-left: 44px; } }
-.drawer-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(4, 6, 9, .65); animation: fade .18s ease-out; }
-.drawer { position: absolute; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); display: flex; flex-direction: column; gap: 4px; padding: calc(var(--sat) + 16px) 12px calc(var(--sab) + 12px); background: var(--bg); border-right: 1px solid var(--line); border-radius: 0 24px 24px 0; animation: slidein .22s cubic-bezier(.16, 1, .3, 1); overflow-y: auto; }
 @keyframes slidein { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .brand-m { font-family: var(--display); font-weight: 600; font-size: 1.6rem; letter-spacing: -.02em; line-height: 1; }
-.drawer-item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-radius: var(--rc); font-size: 1rem; font-weight: 600; color: var(--dim); text-align: left; }
-.drawer-item[aria-current=page] { background: var(--accent-soft); color: var(--text); }
-.drawer-item[aria-current=page] svg { color: var(--accent); }
-.drawer-account { margin-top: auto; display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
-.drawer-account .who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; text-align: left; padding: 8px 8px; border-radius: var(--rc); }
-.drawer-account .who:hover { background: var(--s1); }
 .who-text { min-width: 0; display: grid; line-height: 1.2; }
 .who-text b { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who-text span { font-size: .76rem; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 960px) { .menu-fab, .drawer-scrim { display: none; } }
-.menu-fab { transition: transform .2s cubic-bezier(.16, 1, .3, 1), opacity .2s; } .menu-fab.away { transform: translateX(-48px); opacity: 0; pointer-events: none; }
 .page-head > :first-child { flex: 1 1 180px; min-width: 0; }
 
 /* landing page, shown before sign in */
@@ -448,16 +435,12 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .fold-body { padding: 4px 16px 16px; }
 .page-head > .seg.full { flex: 1 1 100%; }
 .seg.full button { padding: 0 8px; }
-/* the title clears the menu button, the tab bar under it does not need to */
-@media (max-width: 959px) { .page-head > .seg.full { margin-left: -44px; flex-basis: calc(100% + 44px); max-width: calc(100% + 44px); } }
 
 /* on a phone the status is a small corner badge, so it never sits under the menu button; tapping it says the full message */
 .syncchip .sc-n { display: none; }
 @media (max-width: 959px) {
   .main { position: relative; }
-  .syncchip { position: absolute; top: calc(var(--sat) + 10px); right: 16px; z-index: 5; height: 40px; min-height: 40px; margin: 0; padding: 0 12px; gap: 6px; }
+  .syncchip { position: absolute; top: calc(var(--sat) + 15px); right: 16px; z-index: 5; height: 40px; min-height: 40px; margin: 0; padding: 0 12px; gap: 6px; }
   .syncchip .sc-t { display: none; }
   .syncchip .sc-n { display: inline; }
 }
-/* the first title sits level with the menu button (button centre is 30px down) */
-@media (max-width: 959px) { .main { padding-top: calc(var(--sat) + 15px); } }
