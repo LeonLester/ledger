@@ -118,6 +118,24 @@ export function SplitEditor({ split, sessions, onChange }: { split: SplitRow[]; 
   );
 }
 
+/** Swap two sessions on every day of a layout. Upper A and Upper B swapped on even weeks make the upper days alternate while the lower days stay the same. */
+function SwapPair({ names, rows, onChange }: { names: string[]; rows: SplitRow[]; onChange: (s: SplitRow[]) => void }) {
+  const [a, setA] = useState(""); const [b, setB] = useState("");
+  const x = a || names[0] || "", y = b || names[1] || "";
+  if (names.length < 2) return null;
+  const swap = () => onChange(rows.map((r) => (r.session === x ? { ...r, session: y } : r.session === y ? { ...r, session: x } : r)));
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <p className="dim small">Swap two sessions on every day below. To alternate the upper days between weeks and keep the lower days as they are, swap Upper A and Upper B.</p>
+      <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+        <select className="input" aria-label="First session" value={x} onChange={(e) => setA(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select>
+        <select className="input" aria-label="Second session" value={y} onChange={(e) => setB(e.target.value)}>{names.map((n) => <option key={n}>{n}</option>)}</select>
+        <button className="btn" style={{ flex: "none" }} disabled={x === y} onClick={swap}>Swap</button>
+      </div>
+    </div>
+  );
+}
+
 export const evenSplit = (names: string[]): SplitRow[] => {
   const slots: Record<number, number[]> = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
   const pos = slots[Math.max(1, Math.min(7, names.length))];
@@ -221,10 +239,10 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
       <h3>Weekly layout</h3>
       <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={flex} onChange={(e) => setFlex(e.target.checked)} /><span className="small"><b>No fixed weekdays.</b> Train the sessions in order on any day. Nothing is placed on the calendar for you.</span></label>
       {!flex && <>
-      <p className="dim small">Put the same session on more than one day to repeat it, for example Upper A, Lower A, Upper B, Lower B, Upper A, Lower A.</p>
+      <p className="dim small">Put the same session on more than one day to repeat it, for example Upper A, Lower A, Upper B, Lower B, Upper A, Lower A. For upper days that alternate between weeks with lower A and B in every week, lay out week 1 here, then turn on the rotation below and swap Upper A and Upper B.</p>
       <SplitEditor split={days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplit} />
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rotate} onChange={(e) => { setRotate(e.target.checked); if (e.target.checked && !splitB) setSplitB(days); }} /><span className="small">Use a different layout on even weeks (a two week rotation)</span></label>
-      {rotate && <><h3>Even weeks</h3><SplitEditor split={splitB ?? days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplitB} /></>}
+      {rotate && <><h3>Even weeks</h3><SwapPair names={sessions.map((s) => s.name.trim()).filter(Boolean)} rows={splitB ?? days} onChange={setSplitB} /><SplitEditor split={splitB ?? days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplitB} /></>}
       </>}
       <h3>Block</h3>
       <div className="row wrap" style={{ gap: 28 }}>
