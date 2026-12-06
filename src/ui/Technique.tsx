@@ -105,7 +105,8 @@ function BarPathTool({ id, i, nSets, onSaved }: { id: string; i: number; nSets: 
     <div className="stack">
       <p className="dim small">Film from the side with the whole plate in view and the camera still. Mark the plate centre and its edge: the 45 cm plate sets the scale.</p>
       <div className="row wrap">
-        <label className="btn"><Video size={18} /> Choose or record video<input type="file" accept="video/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
+        <label className="btn"><Video size={18} /> Choose video<input type="file" accept="video/*" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
+        <label className="btn ghost"><Video size={18} /> Record video<input type="file" accept="video/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
       </div>
       {src && <video ref={vid} src={src} muted playsInline preload="auto" onLoadedMetadata={onMeta} style={{ display: "none" }} />}
       {src && dim.w > 0 && (

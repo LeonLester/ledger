@@ -181,7 +181,10 @@ export function LeverVideoTool({ exercise, onApply }: { exercise?: string; onApp
     <div className="stack">
       <p className="dim small">Film from the side with the camera still, the reference plate, the load and your foot or hand all in view. Tap the plate centre and edge, the load, then the point you push or pull. The load only counts for how high it rises. The point you push counts for the whole distance it travels.</p>
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={joints} onChange={(e) => setJoints(e.target.checked)} /><span className="small">Also read joint angles and how the load levers each joint (slower)</span></label>
-      <label className="btn"><Video size={18} /> Choose or record video<input type="file" accept="video/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
+      <div className="row wrap">
+        <label className="btn"><Video size={18} /> Choose video<input type="file" accept="video/*" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
+        <label className="btn ghost"><Video size={18} /> Record video<input type="file" accept="video/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} /></label>
+      </div>
       {src && <video ref={vid} src={src} muted playsInline preload="auto" onLoadedMetadata={onMeta} style={{ display: "none" }} />}
       {src && dim.w > 0 && (
         <>
