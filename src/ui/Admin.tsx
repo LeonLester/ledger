@@ -9,7 +9,7 @@ interface Req { id: string; name: string; email: string; note: string | null; cr
 interface Inv { id: string; token: string; email: string | null; note: string | null; created: number; expires: number; used: number | null; usedBy: string | null }
 interface Overview { stats: { users: number; coaches: number; week: number }; users: U[]; requests: Req[]; invites: Inv[] }
 
-const day = (t: number | null) => (t ? new Date(t).toLocaleDateString([], { day: "numeric", month: "short", year: "2-digit" }) : "never");
+const day = (t: number | null) => (t ? new Date(t).toLocaleDateString([], { day: "numeric", month: "short", ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }) : "never");
 const link = (t: string) => `${HOME}/#invite=${t}`;
 
 /** Admin dashboard: who signed up, coach approvals and invite links. Only shown to accounts listed in ADMIN_EMAILS that signed in with Google. */
@@ -81,26 +81,27 @@ export function Admin({ onBack }: { onBack: () => void }) {
       <section className="panel stack" style={{ padding: 16 }}>
         <h3>Everyone ({d.users.length})</h3>
         <input className="input" placeholder="Find a name or email" aria-label="Find a user" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="lib-scroll" tabIndex={0} aria-label="Users table">
-          <table className="lib">
-            <thead><tr><th className="lib-n">Name</th><th>Email</th><th>Role</th><th>Tools</th><th>Joined</th><th>Active</th><th>Via</th><th /></tr></thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="lib-n" title={u.name}>{u.name}</td>
-                  <td style={{ padding: "0 8px" }}>{u.email}{!u.verified && <span className="pill warn" style={{ marginLeft: 8 }}>Unverified</span>}</td>
-                  <td style={{ padding: "0 8px" }}>{u.role}{u.role === "coach" ? ` (${u.clients})` : u.coach ? `, ${u.coach}` : ""}</td>
-                  <td style={{ padding: "0 8px" }}><select className="input" style={{ minHeight: 32, padding: "0 4px" }} aria-label={`Tools for ${u.name}`} value={u.tools == null ? "default" : u.tools === 1 ? "all" : "basic"} onChange={(e) => void act("/api/admin/tools", { userId: u.id, kind: e.target.value }, `Tools set for ${u.name}`)}><option value="default">Default</option><option value="all">All tools</option><option value="basic">Basic only</option></select></td>
-                  <td style={{ padding: "0 8px" }}>{day(u.created)}</td>
-                  <td style={{ padding: "0 8px" }}>{day(u.last)}</td>
-                  <td style={{ padding: "0 8px" }}>{[u.google ? "Google" : "", u.password ? "Password" : ""].filter(Boolean).join(" + ")}</td>
-                  <td style={{ padding: "0 8px", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => void api<{ link: string }>("/api/admin/reset", { userId: u.id }).then((r) => { void navigator.clipboard?.writeText(r.link); say("Reset link copied"); }).catch((e) => say(e.message))}>Reset link</button> {u.role === "athlete"
+        <div className="adm-list" role="list" aria-label="Users">
+          {users.map((u) => {
+            const via = [u.google ? "Google" : "", u.password ? "Password" : ""].filter(Boolean).join(" and ");
+            return (
+              <div key={u.id} className="adm-user" role="listitem">
+                <div className="adm-who">
+                  <div className="adm-name"><b>{u.name}</b>{!u.verified && <span className="pill warn">Unverified</span>}</div>
+                  <div className="dim small adm-mail">{u.email}</div>
+                  <div className="faint xs">{u.role === "coach" ? `Coach, ${u.clients} ${u.clients === 1 ? "client" : "clients"}` : u.coach ? `Athlete of ${u.coach}` : "Athlete"}. Joined {day(u.created)}, last active {day(u.last)}{via ? `, ${via}` : ""}.</div>
+                </div>
+                <div className="adm-acts">
+                  <select className="input" aria-label={`Tools for ${u.name}`} value={u.tools == null ? "default" : u.tools === 1 ? "all" : "basic"} onChange={(e) => void act("/api/admin/tools", { userId: u.id, kind: e.target.value }, `Tools set for ${u.name}`)}><option value="default">Tools: default</option><option value="all">Tools: all</option><option value="basic">Tools: basic only</option></select>
+                  <button className="btn sm" onClick={() => void api<{ link: string }>("/api/admin/reset", { userId: u.id }).then((r) => { void navigator.clipboard?.writeText(r.link); say("Reset link copied"); }).catch((e) => say(e.message))}>Reset link</button>
+                  {u.role === "athlete"
                     ? <button className="btn sm" onClick={() => void act("/api/admin/role", { userId: u.id, role: "coach" }, `${u.name} is now a coach`)}>Make coach</button>
-                    : <button className="btn sm" onClick={() => confirm(`Make ${u.name} an athlete? Their clients are unlinked.`) && void act("/api/admin/role", { userId: u.id, role: "athlete" }, `${u.name} is now an athlete`)}>Remove coach</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    : <button className="btn sm" onClick={() => confirm(`Make ${u.name} an athlete? Their clients are unlinked.`) && void act("/api/admin/role", { userId: u.id, role: "athlete" }, `${u.name} is now an athlete`)}>Remove coach</button>}
+                </div>
+              </div>
+            );
+          })}
+          {users.length === 0 && <p className="dim small">No one matches.</p>}
         </div>
       </section>
     </div>

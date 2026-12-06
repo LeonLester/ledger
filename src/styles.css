@@ -423,3 +423,18 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .pe-row input[list] { text-align: left; }
 .pe-head { padding: 0 2px; }
 @media (max-width: 620px) { .pe-row { grid-template-columns: 64px minmax(0, 1fr) 64px 36px; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); } .pe-row > input[list] { grid-column: 1 / -1; } .pe-head { display: none; } }
+
+/* admin: one row per person, actions drop under the name on a phone */
+.adm-user { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 12px 0; }
+.adm-user + .adm-user { border-top: 1px solid var(--line); }
+.adm-who { min-width: 0; display: grid; gap: 2px; }
+.adm-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-mail { overflow-wrap: anywhere; }
+.adm-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.adm-acts select.input { width: auto; min-height: 38px; padding: 0 8px; font-size: .9rem; }
+@media (max-width: 720px) {
+  .adm-user { grid-template-columns: minmax(0, 1fr); }
+  .adm-acts { justify-content: flex-start; }
+  .adm-acts select.input { flex: 1 1 100%; }
+  .adm-acts .btn { flex: 1 1 0; }
+}
