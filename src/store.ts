@@ -120,7 +120,7 @@ export const useStore = create<State>((set, get) => ({
     const has = base.exercises.some((e) => e.exercise === exercise);
     const plannedItem = planned?.items.find((i) => i.exercise === exercise);
     const exercises = has ? base.exercises.map((e) => (e.exercise === exercise ? { ...e, sets } : e))
-      : [...base.exercises, { letter: plannedItem?.letter ?? String.fromCharCode(65 + base.exercises.length), exercise, unit: library[exercise]?.unit ?? "kg", rir: plannedItem?.rir ?? null, note: null, sets, ...get().extrasOf(exercise) } as ExLog];
+      : [...base.exercises, { letter: plannedItem?.letter ?? String.fromCharCode(65 + base.exercises.length), exercise, ...(plannedItem?.filler ? { filler: true } : {}), unit: library[exercise]?.unit ?? "kg", rir: plannedItem?.rir ?? null, note: null, sets, ...get().extrasOf(exercise) } as ExLog];
     const next: Session = { ...base, exercises: exercises.filter((e) => e.sets.length > 0 || e.exercise !== exercise) };
     set({ sessions: found ? sessions.map((s) => (s.id === id ? next : s)) : [...sessions, next] });
     persistSession(next);
@@ -308,7 +308,7 @@ export const useStore = create<State>((set, get) => ({
         const n = Math.max(1, tgt.sets ?? it.sets);
         sets = Array.from({ length: n }, (_, j) => ({ weight: tgt.perSet?.[j]?.weight ?? w, reps: null, myo: [], ...(tgt.amrapLast ? { tr: tgt.reps, amrap: j === n - 1 } : {}) }));
       }
-      return { letter: it.letter, exercise: it.exercise, unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise) };
+      return { letter: it.letter, exercise: it.exercise, ...(it.filler ? { filler: true } : {}), unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise) };
     });
     const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name, date: isoDate(new Date()), status: "active", exercises, started: Date.now() };
     set({ sessions: [...sessions, s], openSession: id });

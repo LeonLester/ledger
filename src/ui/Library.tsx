@@ -79,7 +79,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
   const def = name ? library[name] : undefined;
   const [f, setF] = useState({
     name: def?.name ?? initialName ?? "", muscle: def?.muscle ?? "", unit: (def?.unit ?? "kg") as Unit, step: String(def?.increment ?? 2.5),
-    bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "", filler: !!def?.filler,
+    bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "",
   });
   const [pg, setPg] = useState<{ kind: ProgKind; hold: number; step: number | null; maxSets: number | null; pct: number; ref: number | null; per: number }>({ kind: def?.prog?.kind ?? "double", hold: def?.prog?.hold ?? 3, step: def?.prog?.step ?? null, maxSets: def?.prog?.maxSets ?? null, pct: def?.prog?.pct ?? 75, ref: def?.prog?.ref ?? null, per: def?.prog?.pctPerRep ?? 1 });
   const [mode, setMode] = useState<"none" | "dist" | "arm">(def?.ma ? def.ma.kind ?? "dist" : def?.lever ? "arm" : "none");
@@ -104,7 +104,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
     const contrib = Object.fromEntries(rows.filter((r) => r.m.trim() && r.m.trim() !== f.muscle.trim() && r.f > 0).map((r) => [r.m.trim(), r.f]));
     setExercise(key, {
       muscle: f.muscle.trim(), unit: f.unit, increment: num(f.step) || defaultIncrement(f.unit),
-      contrib: Object.keys(contrib).length ? contrib : undefined, bwf: f.bwf || undefined, base: num(f.base) || undefined, note: f.note.trim() || undefined, rirType: f.rirType || undefined, filler: f.filler || undefined,
+      contrib: Object.keys(contrib).length ? contrib : undefined, bwf: f.bwf || undefined, base: num(f.base) || undefined, note: f.note.trim() || undefined, rirType: f.rirType || undefined,
       ma: mode !== "none" && distFit(ma) ? { dxVer: ma.dxVer, dx: ma.dx, kind: mode, ...(meas && meas.dxVer === ma.dxVer && meas.dx === ma.dx ? { prof: meas.prof, joints: meas.joints, at: meas.at } : {}) } : undefined,
       lever: undefined,
       prog: pg.kind === "double" ? undefined : { kind: pg.kind, ...(pg.kind === "step" ? { hold: pg.hold, step: pg.step ?? undefined } : {}), ...(pg.kind === "triple" && pg.maxSets ? { maxSets: pg.maxSets } : {}), ...(pg.kind === "amrap" ? { pctPerRep: pg.per } : {}), ...(pg.kind === "pct" ? { pct: pg.pct, ref: pg.ref ?? undefined } : {}) },
@@ -194,7 +194,6 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
           )}
         </div>
 
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={f.filler} onChange={(e) => setF({ ...f, filler: e.target.checked })} /><span>Filler: I can do this while I wait for equipment</span></label>
 
         <label className="field"><span>Note shown every time you log this exercise</span><textarea className="input" style={{ minHeight: 84, padding: 8 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Seat setting, grip, pin position" /></label>
 

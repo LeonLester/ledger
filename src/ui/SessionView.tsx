@@ -108,7 +108,7 @@ export function SessionView({ id }: { id: string }) {
             {sess.exercises.map((ex, i) => grp[i].first && (
               <div key={ex.letter + ex.exercise + i} className="row between" style={{ padding: 8 }}>
                 <div style={{ minWidth: 0 }}>
-                  {sess.exercises.slice(i, i + grp[i].size).map((m) => <div key={m.letter} className="small"><b className="num">{m.letter}</b> {m.exercise}{library[m.exercise]?.filler ? <span className="faint"> (filler)</span> : null}{m.sets.some((s) => s.done) ? <span className="faint"> (started)</span> : null}</div>)}
+                  {sess.exercises.slice(i, i + grp[i].size).map((m) => <div key={m.letter} className="small"><b className="num">{m.letter}</b> {m.exercise}{m.filler ? <span className="faint"> (filler)</span> : null}{m.sets.some((s) => s.done) ? <span className="faint"> (started)</span> : null}</div>)}
                 </div>
                 <div className="row">
                   <button className="btn ghost icon sm" aria-label={`Move ${ex.exercise} up`} disabled={i === 0} onClick={() => st.moveGroup(id, i, -1)}><ChevronUp size={18} /></button>
@@ -157,7 +157,7 @@ export function SessionView({ id }: { id: string }) {
             <div className="ex-head">
               <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
               <div className="ex-name">{ex.exercise}</div>
-              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{def?.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}</span>
+              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}</span>
               <div className="row tools">
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
-import { IntBox } from "./common";
+import { Fold, IntBox } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
 import { linkPrev, muscleColor, prefix, runs } from "../lib/groups";
 import { DEFAULT_RIR_TYPES, rirForType } from "../lib/rir";
 import { setsForWeek } from "../lib/volplan";
@@ -43,55 +43,75 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
   const library = useStore((s) => s.library);
   const allMuscles = useAllMuscles();
   const [creating, setCreating] = useState<{ i: number; j: number; name: string } | null>(null);
+  /** one session open at a time keeps the page short; an exercise's less used fields open on request */
+  const [openAt, setOpenAt] = useState<number | null>(0);
+  const [more, setMore] = useState<Set<string>>(new Set());
+  const toggleMore = (k: string) => setMore((m) => { const n = new Set(m); if (!n.delete(k)) n.add(k); return n; });
   const setSess = (i: number, fn: (s: PlanSession) => PlanSession) => onChange(sessions.map((s, k) => (k === i ? fn(s) : s)));
   const setItem = (i: number, j: number, patch: Partial<PlanItem>) => setSess(i, (s) => ({ ...s, items: s.items.map((it, k) => (k === j ? { ...it, ...patch } : it)) }));
   const move = (i: number, j: number, d: number) => setSess(i, (s) => { const a = [...s.items]; const t = j + d; if (t < 0 || t >= a.length) return s; [a[j], a[t]] = [a[t], a[j]]; return { ...s, items: relabel(a) }; });
   return (
     <div className="stack-lg">
       {creating && <ExerciseEditor name={null} initialName={creating.name} muscles={allMuscles} onClose={() => setCreating(null)} onSaved={(n) => setItem(creating.i, creating.j, { exercise: n })} />}
-      {sessions.map((s, i) => (
-        <section key={i} className="panel stack" style={{ padding: 16 }}>
+      {sessions.map((s, i) => {
+        const open = openAt === i;
+        const filled = s.items.filter((x) => x.exercise.trim());
+        return (
+        <section key={i} className="panel stack" style={{ padding: open ? 16 : 0, gap: 12 }}>
+          <button className="fold-head" aria-expanded={open} aria-label={`${open ? "Collapse" : "Open"} ${s.name}`} onClick={() => setOpenAt(open ? null : i)} style={open ? { padding: 0, minHeight: 0 } : undefined}>
+            <span><b>{s.name || `Session ${i + 1}`}</b><span className="faint xs">{filled.length} {filled.length === 1 ? "exercise" : "exercises"}, {filled.reduce((a, x) => a + x.sets, 0)} sets</span></span>
+            <ChevronDown size={18} aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : undefined }} />
+          </button>
+          {open && <>
           <div className="row between" style={{ gap: 8 }}>
             <input className="input" aria-label={`Session ${i + 1} name`} value={s.name} onChange={(e) => setSess(i, (x) => ({ ...x, name: e.target.value }))} style={{ fontWeight: 700 }} />
-            <button className="btn ghost icon sm" aria-label={`Remove ${s.name}`} onClick={() => onChange(sessions.filter((_, k) => k !== i))}><Trash2 size={18} /></button>
+            <button className="btn ghost icon sm" aria-label={`Remove ${s.name}`} onClick={() => { onChange(sessions.filter((_, k) => k !== i)); setOpenAt(null); }}><Trash2 size={18} /></button>
           </div>
           <div className="stack" style={{ gap: 12 }}>
             {s.items.map((it, j) => {
               const g = runs(s.items)[j];
               const linked = prefix(it.letter) !== "" && g.pos > 0;
               return (
-              <div key={j} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: "1px solid var(--line)", marginLeft: linked ? 14 : 0 }}>
+              <div key={j} className="stack" style={{ gap: 8, paddingBottom: 8, borderBottom: "1px solid var(--line)", marginLeft: linked ? 14 : 0 }}>
                 <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
                   <span className="letter" style={{ background: `color-mix(in srgb, ${muscleColor(muscleOf(it.exercise))} 55%, var(--s1))`, color: "#0b0d10", borderColor: muscleColor(muscleOf(it.exercise)) }}>{it.letter === "~" ? "A1" : it.letter}</span>
-                  {j > 0 && <button className="btn ghost sm" aria-pressed={linked} aria-label={linked ? "Remove from superset" : "Superset with the exercise above"} onClick={() => setSess(i, (x) => ({ ...x, items: linkPrev(x.items, j, !linked) }))}>{linked ? <Unlink2 size={16} color="var(--accent)" /> : <Link2 size={16} />}{linked ? "Unlink" : "Superset"}</button>}
+                  <ExerciseInput names={names} value={it.exercise} onPick={(v) => { const d = library[v]; setItem(i, j, { exercise: v, ...(d?.rirType && !it.rirType && types.some((t) => t.id === d.rirType) ? { rirType: d.rirType } : {}) }); }} />
+                  <button className="btn sm" style={{ flex: "none" }} aria-label="Create a new exercise" onClick={() => setCreating({ i, j, name: it.exercise && !library[it.exercise] ? it.exercise : "" })}><Plus size={16} /></button>
                 </div>
-                <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}><ExerciseInput names={names} value={it.exercise} onPick={(v) => { const d = library[v]; setItem(i, j, { exercise: v, ...(d?.rirType && !it.rirType && types.some((t) => t.id === d.rirType) ? { rirType: d.rirType } : {}) }); }} />
-                  <button className="btn sm" style={{ flex: "none" }} aria-label="Create a new exercise" onClick={() => setCreating({ i, j, name: it.exercise && !library[it.exercise] ? it.exercise : "" })}><Plus size={16} /></button></div>
                 <div className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
-                  <label className="field" style={{ width: 66 }}><span className="xs">{ramp ? "First wk" : "Sets"}</span><IntBox label="Sets" min={1} max={30} value={it.sets} onCommit={(n) => setItem(i, j, { sets: n ?? it.sets })} /></label>
-                  {ramp && <label className="field" style={{ width: 66 }}><span className="xs">Last wk</span><IntBox label="Sets in the last week" empty min={1} max={30} value={it.setsEnd ?? null} onCommit={(n) => setItem(i, j, { setsEnd: n ?? undefined })} /></label>}
-                  <label className="field" style={{ width: 58 }}><span className="xs">Reps</span><IntBox label="Reps from" empty min={0} max={200} value={it.repLo} onCommit={(n) => setItem(i, j, { repLo: n })} /></label>
-                  <label className="field" style={{ width: 58 }}><span className="xs">To</span><IntBox label="Reps to" empty min={0} max={200} value={it.repHi} onCommit={(n) => setItem(i, j, { repHi: n })} /></label>
+                  <label className="field" style={{ width: 62 }}><span className="xs">{ramp ? "First wk" : "Sets"}</span><IntBox label="Sets" min={1} max={30} value={it.sets} onCommit={(n) => setItem(i, j, { sets: n ?? it.sets })} /></label>
+                  {ramp && <label className="field" style={{ width: 62 }}><span className="xs">Last wk</span><IntBox label="Sets in the last week" empty min={1} max={30} value={it.setsEnd ?? null} onCommit={(n) => setItem(i, j, { setsEnd: n ?? undefined })} /></label>}
+                  <label className="field" style={{ width: 54 }}><span className="xs">Reps</span><IntBox label="Reps from" empty min={0} max={200} value={it.repLo} onCommit={(n) => setItem(i, j, { repLo: n })} /></label>
+                  <label className="field" style={{ width: 54 }}><span className="xs">To</span><IntBox label="Reps to" empty min={0} max={200} value={it.repHi} onCommit={(n) => setItem(i, j, { repHi: n })} /></label>
                   {it.rirType && types.find((t) => t.id === it.rirType)
-                    ? <div className="field" style={{ width: 84 }}><span className="xs">{effort.toUpperCase()}</span><div className="input num rir-fixed" aria-label={`${effort.toUpperCase()} follows the type`}>{(() => { const t = types.find((x) => x.id === it.rirType)!; return effort === "rpe" ? `${10 - t.start} to ${10 - t.end}` : `${t.start} to ${t.end}`; })()}</div></div>
-                    : <label className="field" style={{ width: 58 }}><span className="xs">{effort.toUpperCase()}</span><IntBox label={effort.toUpperCase()} empty min={0} max={20} value={it.rir} onCommit={(n) => setItem(i, j, { rir: n })} /></label>}
-                  <label className="field" style={{ flex: 1, minWidth: 110 }}><span className="xs">RIR type</span>
-                    <select className="input" aria-label="RIR type" value={it.rirType ?? ""} onChange={(e) => setItem(i, j, { rirType: e.target.value || undefined })}>
-                      <option value="">Program default</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.start} to {t.end})</option>)}</select></label>
+                    ? <div className="field" style={{ width: 76 }}><span className="xs">{effort.toUpperCase()}</span><div className="input num rir-fixed" aria-label={`${effort.toUpperCase()} follows the type`}>{(() => { const t = types.find((x) => x.id === it.rirType)!; return effort === "rpe" ? `${10 - t.start} to ${10 - t.end}` : `${t.start} to ${t.end}`; })()}</div></div>
+                    : <label className="field" style={{ width: 54 }}><span className="xs">{effort.toUpperCase()}</span><IntBox label={effort.toUpperCase()} empty min={0} max={20} value={it.rir} onCommit={(n) => setItem(i, j, { rir: n })} /></label>}
                   <div className="row" style={{ gap: 0, flexWrap: "nowrap", marginLeft: "auto" }}>
+                    <button className="btn ghost icon sm" aria-label="More options for this exercise" aria-expanded={more.has(`${i}-${j}`)} onClick={() => toggleMore(`${i}-${j}`)}><SlidersHorizontal size={16} color={linked || it.rirType || it.filler ? "var(--accent)" : undefined} /></button>
                     <button className="btn ghost icon sm" aria-label="Move up" disabled={j === 0} onClick={() => move(i, j, -1)}><ArrowUp size={16} /></button>
                     <button className="btn ghost icon sm" aria-label="Move down" disabled={j === s.items.length - 1} onClick={() => move(i, j, 1)}><ArrowDown size={16} /></button>
                     <button className="btn ghost icon sm" aria-label="Remove exercise" onClick={() => setSess(i, (x) => ({ ...x, items: relabel(x.items.filter((_, k) => k !== j)) }))}><Trash2 size={16} /></button>
                   </div>
                 </div>
+                {more.has(`${i}-${j}`) && (
+                  <div className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
+                    <label className="row" style={{ gap: 8, flex: "1 1 100%" }}><input type="checkbox" checked={!!it.filler} onChange={(e) => setItem(i, j, { filler: e.target.checked || undefined })} /><span className="small"><b>Filler.</b> Can be done early while the planned equipment is taken.</span></label>
+                    {j > 0 && <button className="btn sm" aria-pressed={linked} aria-label={linked ? "Remove from superset" : "Superset with the exercise above"} onClick={() => setSess(i, (x) => ({ ...x, items: linkPrev(x.items, j, !linked) }))}>{linked ? <Unlink2 size={16} color="var(--accent)" /> : <Link2 size={16} />}{linked ? "Unlink" : "Superset"}</button>}
+                    <label className="field" style={{ flex: 1, minWidth: 140 }}><span className="xs">RIR type</span>
+                      <select className="input" aria-label="RIR type" value={it.rirType ?? ""} onChange={(e) => setItem(i, j, { rirType: e.target.value || undefined })}>
+                        <option value="">Program default</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.start} to {t.end})</option>)}</select></label>
+                  </div>
+                )}
               </div>
               );
             })}
           </div>
           <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setSess(i, (x) => ({ ...x, items: relabel([...x.items, blank()]) }))}><Plus size={16} /> Add exercise</button>
+          </>}
         </section>
-      ))}
-      {sessions.length < 7 && <button className="btn" style={{ justifySelf: "start" }} onClick={() => onChange([...sessions, { name: `Day ${sessions.length + 1}`, items: [blank()] }])}><Plus size={18} /> Add session</button>}
+        );
+      })}
+      {sessions.length < 7 && <button className="btn" style={{ justifySelf: "start" }} onClick={() => { onChange([...sessions, { name: `Day ${sessions.length + 1}`, items: [blank()] }]); setOpenAt(sessions.length); }}><Plus size={18} /> Add session</button>}
     </div>
   );
 }
@@ -230,22 +250,24 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
   return (
     <div className="stack-lg">
       {restored && <div className="row between wrap" role="status"><span className="small">Your unsaved program is back where you left it.</span><button className="btn sm ghost" onClick={startOver}>Start over</button></div>}
-      <label className="field"><span>Program name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field"><span>Start from a template (optional, replaces the sessions below)</span>
-        <select className="input" value="" onChange={(e) => e.target.value && fromTemplate(e.target.value)}><option value="">Blank</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      <h3>Sessions</h3>
-      <p className="dim small">Give an exercise different sets in its first and last week and the weeks in between fill in. Leave Last wk empty to keep the same sets.</p>
+      <div className="row" style={{ gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+        <label className="field" style={{ flex: "1 1 200px" }}><span>Program name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field" style={{ flex: "1 1 200px" }}><span>Template (replaces the sessions)</span>
+          <select className="input" value="" onChange={(e) => e.target.value && fromTemplate(e.target.value)}><option value="">Blank</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      </div>
+      <div className="stack" style={{ gap: 4 }}><h3>Sessions</h3><p className="dim small">Different sets in First wk and Last wk fill in the weeks between. Leave Last wk empty to keep the same sets.</p></div>
       <SessionsEditor sessions={sessions} onChange={setSessions} />
-      <h3>Weekly layout</h3>
+      <Fold title="Weekly layout" hint={flex ? "Any day, in order" : "Which session falls on which day"}>
       <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={flex} onChange={(e) => setFlex(e.target.checked)} /><span className="small"><b>No fixed weekdays.</b> Train the sessions in order on any day. Nothing is placed on the calendar for you.</span></label>
       {!flex && <>
-      <p className="dim small">Put the same session on more than one day to repeat it, for example Upper A, Lower A, Upper B, Lower B, Upper A, Lower A. For upper days that alternate between weeks with lower A and B in every week, lay out week 1 here, then turn on the rotation below and swap Upper A and Upper B.</p>
+      <p className="dim small">Put the same session on more than one day to repeat it. For upper days that alternate between weeks with lower A and B in every week, lay out week 1 here, turn on the rotation below and swap Upper A and Upper B.</p>
       <SplitEditor split={days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplit} />
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rotate} onChange={(e) => { setRotate(e.target.checked); if (e.target.checked && !splitB) setSplitB(days); }} /><span className="small">Use a different layout on even weeks (a two week rotation)</span></label>
       {rotate && <><h3>Even weeks</h3><SwapPair names={sessions.map((s) => s.name.trim()).filter(Boolean)} rows={splitB ?? days} onChange={setSplitB} /><SplitEditor split={splitB ?? days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplitB} /></>}
       </>}
+      </Fold>
       <h3>Block</h3>
-      <div className="row wrap" style={{ gap: 28 }}>
+      <div className="row wrap" style={{ gap: 20 }}>
         <Stepper label="Weeks" value={weeks} min={1} max={16} onChange={setWeeks} />
         <Stepper label="First week RIR" value={rirStart} min={0} max={20} onChange={setRirStart} />
         <Stepper label="Last week RIR" value={rirEnd} min={0} max={20} onChange={setRirEnd} />

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarRange, Dumbbell, LogOut, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Settings2, TrendingUp, Users } from "lucide-react";
 import { useStore } from "../store";
 import { Train } from "./Train";
@@ -89,6 +89,29 @@ export function App() {
     if (!watchGoogleReturn((m) => useStore.getState().say(m))) void resume();
   }, []);
   useEffect(() => { if (ready) void syncMealcost(); }, [ready]);
+  /** The browser's back button (and a mouse's back button) walks through screens inside the app instead of leaving it. */
+  const signedIn = phase === "in" || (!!user && ready);
+  const fromPop = useRef(false);
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!signedIn) { seen.current = null; return; }
+    const here = `${tab}|${openSession ?? ""}`;
+    if (seen.current === null) { // first screen: a base entry to fall back to, then the screen itself
+      try { history.replaceState({ ledgerBase: 1 }, ""); history.pushState({ ledger: 1, tab, sess: openSession }, ""); } catch { /* history blocked */ }
+    } else if (seen.current !== here && !fromPop.current) {
+      try { history.pushState({ ledger: 1, tab, sess: openSession }, ""); } catch { /* history blocked */ }
+    }
+    fromPop.current = false; seen.current = here;
+  }, [signedIn, tab, openSession]);
+  useEffect(() => {
+    if (!signedIn) return;
+    const on = (e: PopStateEvent) => {
+      const st = e.state as { ledger?: number; ledgerBase?: number; tab?: TabId | "admin"; sess?: string | null } | null;
+      if (st?.ledger) { fromPop.current = seen.current !== `${st.tab ?? "train"}|${st.sess ?? ""}`; setTab(st.tab ?? "train"); useStore.setState({ openSession: st.sess ?? null }); }
+      else if (st?.ledgerBase) { try { history.forward(); } catch { /* ignore */ } } // already at the first screen: stay in the app
+    };
+    window.addEventListener("popstate", on); return () => window.removeEventListener("popstate", on);
+  }, [signedIn]);
   useEffect(() => { if (canUpdate) checkUpdate().then((u) => u && useStore.setState({ update: u })).catch(() => {}); }, []);
   useEffect(() => {
     const r = document.documentElement;

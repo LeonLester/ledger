@@ -10,6 +10,8 @@ export interface PlanItem {
   rirType?: string;
   /** sets in the last build week; sets then ramp from `sets` in week 1 to this */
   setsEnd?: number;
+  /** a filler in this program: can be done early whenever the planned equipment is taken, for example calves on an upper body day */
+  filler?: boolean;
   /** powerlifting: lift whose training max the percentages refer to */
   lift?: LiftKey; pct?: number; scheme?: SetScheme[]; desc?: string;
 }
@@ -20,7 +22,7 @@ export interface Meso { id: string; name: string; weeks: PlanWeek[]; deload?: bo
 export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; done?: boolean; tr?: number | null; amrap?: boolean }
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
-export interface ExLog { letter: string; exercise: string; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[] }
+export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[] }
 /**
  * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
  * is intervals, one 1800 s round with no rest is steady cardio. Seconds everywhere.
@@ -73,7 +75,6 @@ export interface ExerciseDef {
   /** secondary muscles and the share of a set each one earns (0 to 1) */ contrib?: Record<string, number>;
   /** share of bodyweight that counts as load (pull-up 1, dip 0.9) */ bwf?: number;
   /** kg on the implement with no plates, for example a leg press sled */ base?: number;
-  /** a filler: can be done early whenever the planned equipment is taken, for example calves on an upper body day */ filler?: boolean;
   /** note shown every time this exercise is logged */ note?: string;
   /** RIR type a new plan row starts with */ rirType?: string;
   /** load progression scheme, double progression when missing */ prog?: ProgSpec;
