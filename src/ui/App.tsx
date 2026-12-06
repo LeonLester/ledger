@@ -67,7 +67,9 @@ class Boundary extends Component<{ children: ReactNode; reset: unknown }, { err:
 
 export function App() {
   const { ready, settings, toast, openSession, mesos } = useStore();
-  const [tab, setTab] = useState<TabId | "admin">("train");
+  /** a reload keeps the browser's history entry, so the screen you were on comes back */
+  const restored = useRef<TabId | "admin" | null>(null);
+  const [tab, setTab] = useState<TabId | "admin">(() => { try { const t = (history.state as { ledger?: number; tab?: TabId | "admin" } | null); if (t?.ledger && t.tab) { restored.current = t.tab; return t.tab; } } catch { /* ignore */ } return "train"; });
   /** signed-out visitors see the landing page first, unless they came from an invite or coach link, a login link, or the Android app */
   const landingOk = useMemo(() => {
     if (isNative) return false;
@@ -83,7 +85,13 @@ export function App() {
   const avatar = useStore((s) => s.avatar);
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem("ledger.nav") === "1"; } catch { return false; } });
   useEffect(() => { try { localStorage.setItem("ledger.nav", collapsed ? "1" : "0"); } catch { /* storage blocked */ } }, [collapsed]);
-  useEffect(() => { if (user?.role === "coach" && !settings.onboarded) setTab("coach"); }, [user?.role, settings.onboarded]);
+  /** a coach with no program of their own starts on Clients, once, and never pulls you back after you moved */
+  const coachStart = useRef(false);
+  useEffect(() => {
+    if (coachStart.current || user?.role !== "coach" || !ready) return;
+    coachStart.current = true;
+    if (!settings.onboarded && !restored.current) setTab((t) => (t === "train" ? "coach" : t));
+  }, [user?.role, settings.onboarded, ready]);
   useEffect(() => {
     setAfterPull(async () => { if (useSync.getState().user) await useStore.getState().init(); else useStore.getState().clear(); });
     if (!watchGoogleReturn((m) => useStore.getState().say(m))) void resume();
@@ -96,8 +104,11 @@ export function App() {
   useEffect(() => {
     if (!signedIn) { seen.current = null; return; }
     const here = `${tab}|${openSession ?? ""}`;
-    if (seen.current === null) { // first screen: a base entry to fall back to, then the screen itself
-      try { history.replaceState({ ledgerBase: 1 }, ""); history.pushState({ ledger: 1, tab, sess: openSession }, ""); } catch { /* history blocked */ }
+    if (seen.current === null) { // first screen: a base entry to fall back to, then the screen itself. After a reload the entries are already there.
+      try {
+        if ((history.state as { ledger?: number } | null)?.ledger) history.replaceState({ ledger: 1, tab, sess: openSession }, "");
+        else { history.replaceState({ ledgerBase: 1 }, ""); history.pushState({ ledger: 1, tab, sess: openSession }, ""); }
+      } catch { /* history blocked */ }
     } else if (seen.current !== here && !fromPop.current) {
       try { history.pushState({ ledger: 1, tab, sess: openSession }, ""); } catch { /* history blocked */ }
     }
