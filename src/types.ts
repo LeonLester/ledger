@@ -21,10 +21,25 @@ export interface SetLog { weight: number | null; reps: number | null; /** reps o
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
 export interface ExLog { letter: string; exercise: string; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[] }
+/**
+ * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
+ * is intervals, one 1800 s round with no rest is steady cardio. Seconds everywhere.
+ */
+export interface TimedBlock {
+  id: string; name: string;
+  /** seconds to get ready before the first round */ prep: number;
+  work: number; rest: number; rounds: number;
+  /** what to call each part on the clock, for example Contract and Relax */ workLabel?: string; restLabel?: string;
+  note?: string;
+  /** what happened when it was run */ result?: { sec: number; rounds: number; at: number; km?: number; bpm?: number };
+}
+/** a saved list of blocks that can be started again */
+export interface Routine { id: string; name: string; blocks: TimedBlock[] }
 export interface Muscle3 { pump: number; workload: number }
 export interface Session {
   id: string; athleteId: string; meso: string; week: number; name: string;
   date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** an out-of-program session, added by the lifter (travel, a different gym) */ extra?: boolean; /** name of the planned session this one stands in for */ replaces?: string; /** note for the whole session */ note?: string;
+  /** a timed session (cardio, mobility, intervals) has blocks on a clock instead of exercises with sets */ kind?: "timed"; blocks?: TimedBlock[];
 }
 export interface Feedback {
   id: string; athleteId: string; sessionId: string; meso: string; week: number; muscle: string;

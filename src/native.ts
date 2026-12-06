@@ -110,6 +110,18 @@ export async function cancelRest() {
   try { await LocalNotifications.cancel({ notifications: [{ id: REST_ID }] }); } catch { /* none pending */ }
 }
 
+/** One short tone, for the timer cues. */
+export function beep(freq = 880, ms = 140, vol = 0.35) {
+  try {
+    const a = ctx ?? new AudioContext(); ctx = a; if (a.state === "suspended") void a.resume();
+    const t0 = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + ms / 1000);
+    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + ms / 1000 + 0.02);
+  } catch { /* audio blocked */ }
+}
+export function buzz(pattern: number | number[]) { try { navigator.vibrate?.(pattern); } catch { /* unsupported */ } }
+
 /** In-app alert: three beeps and a buzz. */
 export function ringNow() {
   if (notifOk) return; // the system notification rings instead

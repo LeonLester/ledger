@@ -18,3 +18,4 @@ marketing/
 .test-prog.mjs
 .test-fitnotes.mjs
 public/mediapipe
+.test-*.mjs

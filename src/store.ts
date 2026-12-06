@@ -5,7 +5,7 @@ import { setFormulas } from "./lib/formulas";
 import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
 import { linkPrev, moveGroup, relabel, runs } from "./lib/groups";
-import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, Session, Settings, SetLog, Unit } from "./types";
+import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
@@ -40,6 +40,7 @@ function ensureCatalog(lib: Record<string, ExerciseDef>) {
 interface State {
   ready: boolean; settings: Settings; mesos: Meso[]; sessions: Session[]; feedback: Feedback[]; adjustments: Adjustment[];
   bodyweight: BodyWeight[]; library: Record<string, ExerciseDef>; targets: Seed["targets"]; landmarks: Seed["landmarks"]; split: Seed["split"];
+  routines: Routine[];
   openSession: string | null; update: import("./native").UpdateInfo | null; updateNote: string; rest: { until: number; total: number } | null; toast: string | null;
   init(): Promise<void>;
   clear(): void;
@@ -65,6 +66,10 @@ interface State {
   startSession(week: number, name: string): string;
   /** an out-of-program session in a week, optionally standing in for a planned one */
   addExtraSession(week: number, name: string, replaces?: string): string;
+  /** a cardio, mobility or interval session: blocks on a clock instead of exercises with sets */
+  addTimedSession(week: number, name: string, blocks: TimedBlock[], replaces?: string): string;
+  setBlocks(sessionId: string, blocks: TimedBlock[]): void;
+  saveRoutines(list: Routine[]): void;
   closeSession(): void;
   updateEx(sessionId: string, idx: number, fn: (e: ExLog) => ExLog): void;
   toggleSet(sessionId: string, exIdx: number, setIdx: number): void;
@@ -91,9 +96,9 @@ const persistSession = (s: Session) => void db.sessions.put(s);
 
 export const useStore = create<State>((set, get) => ({
   avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [],
-  library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], openSession: null, update: null, updateNote: "", rest: null, toast: null,
+  library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], openSession: null, update: null, updateNote: "", rest: null, toast: null,
 
-  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], library: {}, split: [], openSession: null, rest: null }); },
+  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], library: {}, split: [], routines: [], openSession: null, rest: null }); },
   saveSplit(split) { set({ split }); void db.kv.put({ key: "split", value: split }); },
   addLibrary(names) {
     const lib = { ...get().library }; let n = 0;
@@ -140,6 +145,7 @@ export const useStore = create<State>((set, get) => ({
       db.mesos.toArray(), db.sessions.toArray(), db.feedback.toArray(), db.adjustments.toArray(), db.bodyweight.toArray(), db.kv.get("library"), db.kv.get("split"),
     ]);
     const av = await db.kv.get("avatar");
+    const rt = await db.kv.get("routines");
     mesos.sort((a, b) => mesoNum(a.id) - mesoNum(b.id));
     const { key: _k, ...loaded } = st as Settings & { key: string };
     let settings: Settings = loaded;
@@ -154,7 +160,7 @@ export const useStore = create<State>((set, get) => ({
     const library = ensureCatalog(stored);
     if (Object.keys(library).length !== Object.keys(stored).length) void db.kv.put({ key: "library", value: library });
     setFormulas(settings.fx);
-    set({ avatar: typeof av?.value === "string" ? av.value : null, ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
+    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
   },
 
   /** Three real mesocycles of logged training, for exploring the app. */
@@ -267,6 +273,20 @@ export const useStore = create<State>((set, get) => ({
     persistSession(s);
     return id;
   },
+  addTimedSession(week, name, blocks, replaces) {
+    const { settings, sessions } = get();
+    const id = `${settings.activeMeso}w${week}-x${Date.now().toString(36)}`;
+    const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name: name.trim().slice(0, 60) || "Timed session", date: isoDate(new Date()), status: "active", exercises: [], started: Date.now(), extra: true, ...(replaces ? { replaces } : {}), kind: "timed", blocks: blocks.map((b) => ({ ...b, result: undefined })) };
+    set({ sessions: [...sessions, s], openSession: id });
+    persistSession(s);
+    return id;
+  },
+  setBlocks(sessionId, blocks) {
+    const sessions = get().sessions.map((s) => (s.id === sessionId ? { ...s, blocks } : s));
+    set({ sessions });
+    const s = sessions.find((x) => x.id === sessionId); if (s) persistSession(s);
+  },
+  saveRoutines(list) { set({ routines: list }); void db.kv.put({ key: "routines", value: list }); },
   startSession(week, name) {
     const { mesos, settings, sessions, library } = get();
     const id = `${settings.activeMeso}w${week}-${name}`;
