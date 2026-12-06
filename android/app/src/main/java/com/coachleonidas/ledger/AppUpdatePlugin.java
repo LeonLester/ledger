@@ -46,18 +46,20 @@ public class AppUpdatePlugin extends Plugin {
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setInstanceFollowRedirects(true);
                 c.setConnectTimeout(15000);
-                c.setReadTimeout(30000);
+                c.setReadTimeout(60000);
+                c.setRequestProperty("User-Agent", "Ledger-Android");
                 if (c.getResponseCode() / 100 != 2) throw new Exception("http " + c.getResponseCode());
                 try (InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(out)) {
                     byte[] buf = new byte[65536];
                     int n;
                     while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
                 }
+                if (out.length() < 1_000_000) throw new Exception("incomplete download");
                 Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", out);
                 Intent i = new Intent(Intent.ACTION_VIEW);
                 i.setDataAndType(uri, "application/vnd.android.package-archive");
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
+                (getActivity() != null ? getActivity() : ctx).startActivity(i);
                 JSObject r = new JSObject();
                 r.put("started", true);
                 call.resolve(r);

@@ -13,7 +13,7 @@ import { LINK_PAGE, connectMealcost, disconnectMealcost, syncMealcost, useMealco
 import { joinCoach, logout, syncNow, useSync } from "../sync";
 import { Devices, IntakeForm, NotifyToggle } from "./Account";
 import { useAdvanced, useShowAdvanced } from "../lib/mode";
-import { APK_URL, BUILD, canUpdate, checkUpdate, checkWebUpdate, installUpdate, isNative } from "../native";
+import { APK_URL, BUILD, canUpdate, checkUpdate, checkWebUpdate, installUpdate, isNative, openApkInBrowser } from "../native";
 
 function save(name: string, text: string, type = "text/plain") {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -166,6 +166,7 @@ export function More() {
   const { settings, setSettings, library, sessions, split, muscleOf } = st;
   const [view, setView] = useView("more", "profile", ["profile", "training", "data"] as const);
   const [samples, setSamples] = useState(false);
+  const [dl, setDl] = useState(false);
   const [code, setCode] = useState("");
   const acct = useSync();
   const showAll = useShowAdvanced(acct.user);
@@ -269,7 +270,7 @@ export function More() {
             else { const r = await checkWebUpdate(); useStore.setState({ updateNote: r === "unsupported" ? "Update checks work once the app is installed from the website." : "Checked. If a newer version exists it installs and reloads in a moment." }); }
           } catch { useStore.setState({ updateNote: "Could not check for updates. Try again when online." }); }
         }}>Check for updates</button>
-        {st.update?.available && <button className="btn primary" onClick={() => installUpdate(st.update!.url).then((r) => r.needsPermission && st.say("Allow installs from Ledger, then tap Download again")).catch(() => st.say("Could not download the update."))}>Download build {st.update.latest}</button>}</div>
+        {st.update?.available && <button className="btn primary" disabled={dl} onClick={() => { setDl(true); st.say("Downloading the update. The installer opens when it is done."); installUpdate(st.update!.url).then((r) => r.needsPermission && st.say("Allow installs from Ledger, then tap Download again")).catch((e) => { st.say(`Download failed (${(e as Error)?.message || "unknown error"}). Opening it in your browser.`); void openApkInBrowser(st.update!.url).catch(() => {}); }).finally(() => setDl(false)); }}>{dl ? "Downloading" : `Download build ${st.update.latest}`}</button>}</div>
       </section>
 
       {!isNative && (

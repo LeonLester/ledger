@@ -33,6 +33,8 @@ export async function checkUpdate(force = false): Promise<UpdateInfo | null> {
 
 /** Downloads the APK inside the app and opens the system installer. */
 export function installUpdate(url: string) { return AppUpdate.install({ url }); }
+/** Last resort when the in-app download fails: the system browser downloads the APK and offers to install it. */
+export async function openApkInBrowser(url = APK_URL) { const { Browser } = await import("@capacitor/browser"); await Browser.open({ url }); }
 
 /** Web: ask the service worker for a newer build. It installs and reloads by itself when one exists. */
 export async function checkWebUpdate(): Promise<"checked" | "unsupported"> {
