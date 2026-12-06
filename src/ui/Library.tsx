@@ -54,7 +54,7 @@ export function Library() {
               <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={3}><span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span></td></tr>,
               ...list.map((d) => (
                 <tr key={d.name} className="lib-row" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties} onClick={() => setEdit(d.name)}>
-                  <td className="lib-n"><button className="lib-open" aria-label={`Edit ${d.name}`}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 6 }}>?</span>}</button></td>
+                  <td className="lib-n"><button className="lib-open" aria-label={`Edit ${d.name}`}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 8 }}>?</span>}</button></td>
                   <td className="lib-txt">{hits(d) || <span className="faint">only {d.muscle}</span>}</td>
                   <td className="lib-txt">{d.unit}{d.increment ? `, step ${d.increment}` : ""}{extras(d) ? `, ${extras(d)}` : ""}</td>
                 </tr>
@@ -62,7 +62,7 @@ export function Library() {
             ])}
           </tbody>
         </table>
-        {count === 0 && <p className="dim small" style={{ padding: 14 }}>No exercises match.</p>}
+        {count === 0 && <p className="dim small" style={{ padding: 16 }}>No exercises match.</p>}
       </div>
       <div className="row between wrap">
         <span className="faint xs">{count} exercises. A ? marks a guessed muscle.</span>
@@ -120,7 +120,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
             <button className="btn ghost sm" onClick={() => { const s = suggestContrib(f.name, f.muscle); if (s) setRows(Object.entries(s).map(([m, v]) => ({ m, f: v }))); else say("No suggestion for this name"); }}><Wand2 size={16} /> Suggest</button></div>
           <p className="faint xs">Muscles that come close to failure when the primary one fails. The share is how much of a set counts toward that muscle's weekly volume.</p>
           {rows.map((r, i) => (
-            <div key={i} className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+            <div key={i} className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
               <input className="input" list="ed-muscles" aria-label="Contributing muscle" placeholder="Muscle" value={r.m} onChange={(e) => setRow(i, { m: e.target.value })} />
               <select className="input" style={{ width: 84, flex: "none" }} aria-label="Share of a set" value={SHARES.includes(r.f) ? r.f : 0.5} onChange={(e) => setRow(i, { f: Number(e.target.value) })}>{SHARES.map((v) => <option key={v} value={v}>{pct(v)}</option>)}</select>
               <button className="btn ghost icon sm" aria-label="Remove muscle" onClick={() => setRows(rows.filter((_, k) => k !== i))}><X size={16} /></button>
@@ -188,7 +188,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
           )}
         </div>
 
-        <label className="field"><span>Note shown every time you log this exercise</span><textarea className="input" style={{ minHeight: 84, padding: 10 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Seat setting, grip, pin position" /></label>
+        <label className="field"><span>Note shown every time you log this exercise</span><textarea className="input" style={{ minHeight: 84, padding: 8 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Seat setting, grip, pin position" /></label>
 
         <button className="btn primary" onClick={save}>{name ? "Save" : "Add to library"}</button>
         {name && def && onDuplicate && <button className="btn" onClick={() => {

@@ -30,7 +30,7 @@ export function LogSheet({ mesoId }: { mesoId: string }) {
       <p className="dim small">{readOnly ? "Read only." : "Click a cell and type sets as weight x reps, for example 100x8 100x8 95x9. Myo-reps work too: 60x12+4+3."}</p>
       {tables.map(({ name, ex }) => (
         <section key={name} className="panel" style={{ padding: 0, overflow: "hidden" }}>
-          <h3 style={{ padding: "12px 14px" }}>{name}</h3>
+          <h3 style={{ padding: "12px 16px" }}>{name}</h3>
           <div style={{ overflowX: "auto" }}>
             <table className="t sheet-grid">
               <thead><tr><th className="sheet-ex">Exercise</th>{weeks.map((w) => <th key={w}>W{w}</th>)}</tr></thead>

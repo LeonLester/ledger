@@ -94,13 +94,13 @@ export function SessionView({ id }: { id: string }) {
       </button>
       {sessionNote && (
         <Sheet title="Session note" onClose={() => setSessionNote(false)}>
-          <textarea className="input" style={{ minHeight: 110, padding: 10 }} defaultValue={sess.note ?? ""} placeholder="Sleep, energy, injuries, gym crowd, anything that explains the day" onBlur={(e) => st.setSessionNote(id, e.target.value.trim())} />
+          <textarea className="input" style={{ minHeight: 110, padding: 8 }} defaultValue={sess.note ?? ""} placeholder="Sleep, energy, injuries, gym crowd, anything that explains the day" onBlur={(e) => st.setSessionNote(id, e.target.value.trim())} />
           <button className="btn primary" onClick={() => setSessionNote(false)}>Done</button>
         </Sheet>
       )}
 
       {needSoreness.length > 0 && (
-        <section className="panel stack" style={{ padding: 16, marginBottom: 14 }} aria-label="Soreness check">
+        <section className="panel stack" style={{ padding: 16, marginBottom: 16 }} aria-label="Soreness check">
           <div><h3>How sore were these muscles after last time?</h3><p className="dim small">It tells the app whether to add or hold sets next week.</p></div>
           {needSoreness.map((f) => (
             <div key={f.id} className="fb-row">
@@ -211,9 +211,9 @@ export function SessionView({ id }: { id: string }) {
             {menu?.i === i && menu.kind === "note" && (
               <Sheet title={`Notes: ${ex.exercise}`} onClose={() => setMenu(null)}>
                 <label className="field"><span>Always show for this exercise</span>
-                  <textarea className="input" style={{ minHeight: 84, padding: 10 }} defaultValue={def?.note ?? ""} placeholder="Seat setting, grip, pin position, cues" onBlur={(e) => st.setExercise(ex.exercise, { note: e.target.value.trim() || undefined })} /></label>
+                  <textarea className="input" style={{ minHeight: 84, padding: 8 }} defaultValue={def?.note ?? ""} placeholder="Seat setting, grip, pin position, cues" onBlur={(e) => st.setExercise(ex.exercise, { note: e.target.value.trim() || undefined })} /></label>
                 <label className="field"><span>Only this session</span>
-                  <textarea className="input" style={{ minHeight: 84, padding: 10 }} defaultValue={ex.note ?? ""} placeholder="How it felt today, what to change" onBlur={(e) => updateEx(id, i, (x) => ({ ...x, note: e.target.value.trim() || null }))} /></label>
+                  <textarea className="input" style={{ minHeight: 84, padding: 8 }} defaultValue={ex.note ?? ""} placeholder="How it felt today, what to change" onBlur={(e) => updateEx(id, i, (x) => ({ ...x, note: e.target.value.trim() || null }))} /></label>
                 <p className="faint xs">Both show on the logger as soon as they are written. The first one returns every time you log this exercise.</p>
                 <button className="btn primary" onClick={() => setMenu(null)}>Done</button>
               </Sheet>
@@ -238,14 +238,14 @@ export function SessionView({ id }: { id: string }) {
         );
       })}
 
-      <div className="row" style={{ margin: "18px 0", justifyContent: "space-between" }}>
+      <div className="row" style={{ margin: "20px 0", justifyContent: "space-between" }}>
         <button className="btn" onClick={() => setAdding(true)}><Plus size={17} /> Add exercise</button>
         {sess.status === "active" && <button className="btn ghost danger" onClick={() => confirm("Discard this session?") && st.deleteSession(id)}><Trash2 size={17} /> Discard</button>}
       </div>
 
       {adding && (
         <Sheet title="Add exercise" onClose={() => { setAdding(false); setQ(""); }}>
-          {sess.exercises.length > 0 && <label className="row" style={{ gap: 10, marginBottom: 8 }}><input type="checkbox" checked={linkNew} onChange={(e) => setLinkNew(e.target.checked)} /><span className="small">Superset with {sess.exercises[sess.exercises.length - 1].exercise}</span></label>}
+          {sess.exercises.length > 0 && <label className="row" style={{ gap: 8, marginBottom: 8 }}><input type="checkbox" checked={linkNew} onChange={(e) => setLinkNew(e.target.checked)} /><span className="small">Superset with {sess.exercises[sess.exercises.length - 1].exercise}</span></label>}
           <div className="sheet-sticky stack" style={{ gap: 8 }}>
             <input className="input" placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
             <button className="btn" style={{ justifySelf: "start" }} onClick={() => { setCreating({ kind: "add", i: -1, name: q.trim() }); setAdding(false); }}><Plus size={16} /> {q.trim() ? `Create "${q.trim()}"` : "Create a new exercise"}</button>

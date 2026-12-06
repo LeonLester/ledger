@@ -48,7 +48,7 @@ export function RepMax() {
           <div className="row between"><div className="dim small">Estimated 1RM</div><b className="num" style={{ fontSize: "1.4rem" }}>{fmtW(+t.e1.toFixed(1))} {unitLabel(unit)}</b></div>
           <div>
             {t.rows.map((r) => (
-              <div key={r.reps} style={{ display: "grid", gridTemplateColumns: "1fr auto 56px", alignItems: "center", gap: 12, padding: "10px 12px", borderTop: "1px solid var(--line)", opacity: r.trust === "high" ? 1 : r.trust === "mid" ? 0.75 : 0.5, fontWeight: r.reps === reps ? 700 : 400, background: r.reps === reps ? "var(--accent-soft)" : undefined }}>
+              <div key={r.reps} style={{ display: "grid", gridTemplateColumns: "1fr auto 56px", alignItems: "center", gap: 12, padding: "8px 12px", borderTop: "1px solid var(--line)", opacity: r.trust === "high" ? 1 : r.trust === "mid" ? 0.75 : 0.5, fontWeight: r.reps === reps ? 700 : 400, background: r.reps === reps ? "var(--accent-soft)" : undefined }}>
                 <span className="num">{r.reps} {r.reps === 1 ? "rep" : "reps"}</span>
                 <b className="num">{fmtW(r.weight)} {unitLabel(unit)}</b>
                 <span className="dim small num" style={{ textAlign: "right" }}>{Math.round(r.pct)}%</span>

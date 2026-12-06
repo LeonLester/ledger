@@ -30,9 +30,9 @@ function RirTypes() {
     <section className="panel stack" style={{ padding: 16 }} aria-label="RIR types">
       <div><h3>RIR types</h3><p className="dim small">Give each kind of exercise its own effort target across a block. In Plan you choose a type per exercise and per training day, and its {rpe ? "RPE" : "RIR"} moves from the first week to the last build week. A deload week sits above the start.</p></div>
       <div className="stack" style={{ gap: 8 }}>
-        <div className="row xs faint" style={{ flexWrap: "nowrap", gap: 6 }}><span style={{ flex: 1 }}>Name</span><span style={{ width: 64, textAlign: "center" }}>First week</span><span style={{ width: 64, textAlign: "center" }}>Last week</span><span style={{ width: 36 }} /></div>
+        <div className="row xs faint" style={{ flexWrap: "nowrap", gap: 8 }}><span style={{ flex: 1 }}>Name</span><span style={{ width: 64, textAlign: "center" }}>First week</span><span style={{ width: 64, textAlign: "center" }}>Last week</span><span style={{ width: 36 }} /></div>
         {types.map((t, i) => (
-          <div key={t.id} className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+          <div key={t.id} className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
             <input className="input" aria-label={`Name of type ${i + 1}`} value={t.name} onChange={(e) => upd(i, { name: e.target.value })} />
             <IntBox label={`${t.name} first week ${rpe ? "RPE" : "RIR"}`} style={{ width: 64, flex: "none", textAlign: "center" }} min={0} max={rpe ? 10 : 20} value={rpe ? 10 - t.start : t.start} onCommit={(n) => n != null && upd(i, { start: rpe ? 10 - n : n })} />
             <IntBox label={`${t.name} last week ${rpe ? "RPE" : "RIR"}`} style={{ width: 64, flex: "none", textAlign: "center" }} min={0} max={rpe ? 10 : 20} value={rpe ? 10 - t.end : t.end} onCommit={(n) => n != null && upd(i, { end: rpe ? 10 - n : n })} />
@@ -152,7 +152,7 @@ function FormulaSettings() {
           {err && <span role="alert" style={{ color: "var(--red)" }}>{err}</span>}</label>
       )}
       {f && !err && <p className="faint xs num">Preview: 100 x 3 = {est1rm(100, 3).toFixed(1)}, 100 x 5 = {est1rm(100, 5).toFixed(1)}, 100 x 10 = {est1rm(100, 10).toFixed(1)}. The rep max table is worked backwards from the same formula.</p>}
-      <label className="row" style={{ gap: 10 }}><input type="checkbox" checked={!!fx.useRir} onChange={(e) => patch({ useRir: e.target.checked })} /><span>Add reps in reserve to the reps when estimating (a set of 5 at RIR 2 counts as 7)</span></label>
+      <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!fx.useRir} onChange={(e) => patch({ useRir: e.target.checked })} /><span>Add reps in reserve to the reps when estimating (a set of 5 at RIR 2 counts as 7)</span></label>
       <label className="field"><span>Strength score</span>
         <select className="input" value={fx.score ?? "dots"} onChange={(e) => patch({ score: e.target.value as ScoreKey })}>{(Object.keys(SCORE_LABEL) as ScoreKey[]).map((k) => <option key={k} value={k}>{SCORE_LABEL[k]}</option>)}</select></label>
       <label className="field"><span>Warm-up sets, as percent of the first working weight x reps</span>
@@ -219,7 +219,7 @@ export function More() {
         <div className="row"><label className="field" style={{ flex: 1 }}><span>Bar (kg)</span><DecBox label="Bar (kg)" min={1} max={100} value={settings.bar} onCommit={(n) => n != null && setSettings({ bar: n })} /></label>
           <label className="field" style={{ flex: 2 }}><span>Plates per side (kg)</span><input className="input num" defaultValue={settings.plates.join(", ")} onBlur={(e) => setSettings({ plates: e.target.value.split(/[ ,]+/).map(Number).filter((n) => n > 0) })} /></label></div>
         <div className="field"><span>Effort scale</span><Seg full value={settings.effort ?? "rir"} onChange={(effort) => setSettings({ effort })} options={[{ v: "rir", label: "RIR" }, { v: "rpe", label: "RPE" }]} label="Effort scale" /></div>
-        <label className="row" style={{ gap: 10, alignItems: "flex-start" }}>
+        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
           <input type="checkbox" style={{ marginTop: 4 }} checked={showAll} onChange={(e) => setAdv(e.target.checked)} />
           <span><span>Show all tools</span><div className="faint xs">Adds Volume, Exercises, Machines, Rep max and the experimental bar path, pose and scale tools. Off keeps the app to Train, Plan, Progress and More.</div></span>
         </label>

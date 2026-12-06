@@ -109,7 +109,7 @@ export function LivePoseTool() {
     <div className="stack">
       <p className="dim small">Film yourself from the side with your whole body in view and the phone still. The angles and the green wrist line update live, and a recorded set gives the angle through each rep. Tracking runs on the phone.</p>
       <div className="field"><span>Joints to show</span>
-        <div className="row wrap" style={{ gap: 6 }}>{JOINTS.map((j) => { const onj = joints.includes(j.id); return <button key={j.id} className={`pill ${onj ? "acc" : ""}`} aria-pressed={onj} style={{ minHeight: 36, fontSize: ".85rem" }} onClick={() => toggleJoint(j.id)}>{j.label}</button>; })}</div></div>
+        <div className="row wrap" style={{ gap: 8 }}>{JOINTS.map((j) => { const onj = joints.includes(j.id); return <button key={j.id} className={`pill ${onj ? "acc" : ""}`} aria-pressed={onj} style={{ minHeight: 36, fontSize: ".85rem" }} onClick={() => toggleJoint(j.id)}>{j.label}</button>; })}</div></div>
       <div className="field"><span>Side</span><Seg full value={side} onChange={setSide} options={[{ v: "auto", label: "Auto" }, { v: "L", label: "Left" }, { v: "R", label: "Right" }]} label="Body side" /></div>
       <div className="row wrap">
         {!on && <button className="btn primary" disabled={busy} onClick={start}><Camera size={18} /> {busy ? "Loading" : "Start camera"}</button>}

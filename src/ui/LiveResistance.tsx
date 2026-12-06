@@ -155,7 +155,7 @@ export function LiveResistanceTool() {
       <p className="dim small">Put the scale where the load passes through it: under your feet on the platform, or under a foot plate. Stand on it with the machine unloaded, press Zero, then do the set. The scale then shows only what the machine adds, and the camera pairs each reading with the height of the plate.</p>
       <details>
         <summary className="small" style={{ cursor: "pointer" }}>Supported scales</summary>
-        <ul className="small dim" style={{ margin: "8px 0 0", paddingLeft: 18 }}>{SCALES.map((s) => <li key={s.id}>{s.name} ({s.note})</li>)}</ul>
+        <ul className="small dim" style={{ margin: "8px 0 0", paddingLeft: 20 }}>{SCALES.map((s) => <li key={s.id}>{s.name} ({s.note})</li>)}</ul>
         <p className="faint xs">These scales send their weight in Bluetooth broadcasts, so no pairing is needed and their own app keeps working. Scales that only talk to their app over a connection, such as most Renpho and QN models, cannot stream this way.</p>
       </details>
       <div className="row wrap">
@@ -163,7 +163,7 @@ export function LiveResistanceTool() {
         <button className="btn" onClick={zero} disabled={!last}>Zero</button>
         {!cam && <button className="btn" onClick={startCam}><Camera size={18} /> Camera</button>}
       </div>
-      <div className="panel" style={{ padding: 14 }} aria-live="off">
+      <div className="panel" style={{ padding: 16 }} aria-live="off">
         <div className="faint xs">Scale reading above zero</div>
         <div className="num" style={{ fontSize: "2.4rem", fontWeight: 700 }}>{shown == null ? "-" : `${f1(shown)} kg`}</div>
         <div className="faint xs">{last ? `${SCALES.find((s) => s.id === last.model)?.name ?? "Scale"}: ${last.stable ? "stable" : "moving"},${hz.toFixed(1)} readings per second, raw ${f1(last.kg)} kg, zero at ${f1(tare.current)} kg` : scanning ? "Step on the scale to wake it." : "Not connected."}</div>

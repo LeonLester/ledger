@@ -48,7 +48,7 @@ export function Coach() {
             <div>
               <div className="name">{c.name}</div>
               <div className="dim small">{c.week} this week, {c.sessions} logged{c.lastDone ? `, last ${ago(c.lastDone)}` : ""}</div>
-              {c.flags.length > 0 && <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>{c.flags.map((f) => <span key={f.text} className={`pill ${f.kind === "bad" ? "bad" : f.kind === "warn" ? "warn" : "acc"}`}>{f.text}</span>)}</div>}
+              {c.flags.length > 0 && <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>{c.flags.map((f) => <span key={f.text} className={`pill ${f.kind === "bad" ? "bad" : f.kind === "warn" ? "warn" : "acc"}`}>{f.text}</span>)}</div>}
             </div>
             {c.flags.length === 0 && <span className="pill ok">On track</span>}
           </button>
@@ -85,7 +85,7 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
   const mesoId = sheetMeso || active || mesos[0]?.id || "";
   return (
     <div className="stack-lg">
-      <div className="page-head"><div className="row" style={{ gap: 10 }}><button className="btn ghost icon" aria-label="Back to clients" onClick={onBack}><ArrowLeft /></button><div><h1>{client.name}</h1><p className="sub">{client.email}</p></div></div>
+      <div className="page-head"><div className="row" style={{ gap: 8 }}><button className="btn ghost icon" aria-label="Back to clients" onClick={onBack}><ArrowLeft /></button><div><h1>{client.name}</h1><p className="sub">{client.email}</p></div></div>
         <button className="btn sm" onClick={() => void load()}>Refresh</button></div>
       <Seg full value={tab} onChange={setTab} label="Client view" options={[{ v: "log", label: "Log" }, { v: "progress", label: "Progress" }, { v: "sheet", label: "Sheet" }, { v: "program", label: "Program" }, { v: "profile", label: "Profile" }, { v: "assign", label: "Assign" }]} />
       {tab === "log" && <ClientLog client={client} reload={load} />}
@@ -129,7 +129,7 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
         <section key={s.id} className="panel stack" style={{ padding: 16 }}>
           <div className="row between wrap"><h3>{s.name}</h3><span className="pill">M{s.meso.slice(1)} W{s.week}{s.date ? `, ${s.date}` : ""}</span></div>
           <table className="t"><tbody>{s.exercises.filter((e) => workedSets(e).length).map((e) => <tr key={e.letter + e.exercise}><td>{e.exercise}{e.note && <div className="faint xs">{e.note}</div>}</td><td className="num">{setsText(e)}</td></tr>)}</tbody></table>
-          {fb.filter((f) => f.sessionId === s.id).length > 0 && <div className="row wrap" style={{ gap: 6 }}>{fb.filter((f) => f.sessionId === s.id).map((f) => <span key={f.muscle} className="pill">{f.muscle}: pump {pumpLabels[f.pump]?.toLowerCase()}{f.soreness != null ? `, soreness ${f.soreness}` : ""}</span>)}</div>}
+          {fb.filter((f) => f.sessionId === s.id).length > 0 && <div className="row wrap" style={{ gap: 8 }}>{fb.filter((f) => f.sessionId === s.id).map((f) => <span key={f.muscle} className="pill">{f.muscle}: pump {pumpLabels[f.pump]?.toLowerCase()}{f.soreness != null ? `, soreness ${f.soreness}` : ""}</span>)}</div>}
           {client.comments.filter((c) => c.sessionId === s.id).slice().reverse().map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="row between" style={{ gap: 8 }}><div className="faint xs">{c.fromClient ? client.name : "You"}, {new Date(c.created).toLocaleDateString("en-GB")}</div>{!c.fromClient && <button className="linkbtn" onClick={() => void del(c.id)}>Delete</button>}</div>{c.body}</div>)}
           {box(s.id)}
         </section>

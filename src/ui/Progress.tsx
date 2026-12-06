@@ -28,8 +28,8 @@ function LiftPicker({ options, value, onChange }: { options: [string, number][];
           <input className="input" placeholder="Search lifts" aria-label="Search lifts" autoFocus value={q} onChange={(e) => setQ(e.target.value)} />
           <div role="listbox" aria-multiselectable="true" aria-label="Lifts" style={{ maxHeight: 280, overflowY: "auto" }}>
             {list.map(([n, c]) => (
-              <label key={n} className="row between" style={{ padding: "9px 4px", cursor: "pointer", gap: 10 }}>
-                <span className="row" style={{ gap: 10 }}><input type="checkbox" checked={value.includes(n)} disabled={!value.includes(n) && value.length >= MAX_SERIES} onChange={() => toggle(n)} /><span>{n}</span></span>
+              <label key={n} className="row between" style={{ padding: "8px 4px", cursor: "pointer", gap: 8 }}>
+                <span className="row" style={{ gap: 8 }}><input type="checkbox" checked={value.includes(n)} disabled={!value.includes(n) && value.length >= MAX_SERIES} onChange={() => toggle(n)} /><span>{n}</span></span>
                 <span className="faint xs num">{c}</span>
               </label>
             ))}
@@ -134,7 +134,7 @@ function Trends() {
           <Seg value={kind} onChange={(v) => { setXKind(v); setRange(0); }} label="X axis" options={([{ v: "date", label: "Date" }, { v: "session", label: "Session" }] as const).filter((o) => o.v === "session" || hasDates).map((o) => ({ v: o.v as "date" | "session", label: o.label }))} />
           <Seg value={range} onChange={setRange} label="Range" options={kind === "date" ? dateRanges : sessionRanges} />
         </div>
-        {series.length > 1 && <div className="row wrap" style={{ gap: 12 }}>{series.map((s) => <span key={s.name} className="row xs" style={{ gap: 6 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: s.color }} />{s.name}</span>)}</div>}
+        {series.length > 1 && <div className="row wrap" style={{ gap: 12 }}>{series.map((s) => <span key={s.name} className="row xs" style={{ gap: 8 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: s.color }} />{s.name}</span>)}</div>}
         <MultiChart series={series} xKind={kind} xLabel={xLabel} />
         {active.length === 1 && <table className="t"><thead><tr><th>Session</th><th>Top set</th><th>Sets</th></tr></thead><tbody>
           {rows.slice(-8).reverse().map(({ s, e }, i) => { const t = topSet(e); const d = dates.get(s.id); return <tr key={i}><td>M{s.meso.slice(1)} W{s.week}, {s.name}<div className="faint xs">{d ?? ""}</div></td><td className="num"><b>{t ? `${fmtW(t.weight)} x ${t.reps}` : "-"}</b></td><td className="num">{workedSets(e).length}</td></tr>; })}

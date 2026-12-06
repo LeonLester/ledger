@@ -56,7 +56,7 @@ export function LeverTool({ exercise, weight, onSaved }: { exercise?: string; we
       {l.path === "fixed" && <Field label="Pull direction (degrees from level)" hint="0 pushes or pulls horizontally, 90 straight up. Use this for a row where you pull toward your hip rather than along the arc."><DecBox value={l.pull} min={0} max={180} label="Pull direction in degrees" onCommit={(n) => set({ pull: n ?? l.pull })} /></Field>}
       <details>
         <summary className="small" style={{ cursor: "pointer" }}>Weight of the arm itself</summary>
-        <div className="row wrap" style={{ marginTop: 10 }}>
+        <div className="row wrap" style={{ marginTop: 8 }}>
           <label className="field" style={{ flex: "1 1 140px" }}><span>Arm mass (kg)</span><DecBox value={l.armMass} min={0} max={500} label="Mass of the arm in kg" onCommit={(n) => set({ armMass: n ?? 0 })} /></label>
           <label className="field" style={{ flex: "1 1 140px" }}><span>Pivot to its centre</span><DecBox value={l.armCom} min={0} max={1000} label="Distance from pivot to the arm's centre of mass" onCommit={(n) => set({ armCom: n ?? 0 })} /></label>
         </div>
@@ -64,11 +64,11 @@ export function LeverTool({ exercise, weight, onSaved }: { exercise?: string; we
       </details>
 
       {bad ? <p className="small" role="status">Enter two different angles and arm lengths above zero.</p> : (
-        <section className="panel stack" style={{ padding: 14 }} aria-label="Result">
-          <div className="row between wrap" style={{ gap: 14 }}>
-            <div><div className="faint xs">Bottom</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: "2rem", lineHeight: 1 }}>{f1(s.bottom)} kg</div></div>
-            <div><div className="faint xs">Top</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: "2rem", lineHeight: 1 }}>{f1(s.top)} kg</div></div>
-            <div><div className="faint xs">Average</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: "2rem", lineHeight: 1 }}>{f1(s.mean)} kg</div></div>
+        <section className="panel stack" style={{ padding: 16 }} aria-label="Result">
+          <div className="row between wrap" style={{ gap: 16 }}>
+            <div><div className="faint xs">Bottom</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(s.bottom)} kg</div></div>
+            <div><div className="faint xs">Top</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(s.top)} kg</div></div>
+            <div><div className="faint xs">Average</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(s.mean)} kg</div></div>
           </div>
           <p className="small" role="status"><b>{verdict}</b> {s.peak && s.low && Math.abs(s.peak.deg - s.low.deg) > 0 ? `Hardest at ${Math.round(s.peak.deg)}° (${f1(s.peak.kg)} kg), easiest at ${Math.round(s.low.deg)}° (${f1(s.low.kg)} kg).` : ""}</p>
           <p className="faint xs">Per 1 kg of plates you feel {f1(s.maBottom)} kg at the bottom and {f1(s.maTop)} kg at the top.</p>

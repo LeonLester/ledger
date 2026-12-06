@@ -35,7 +35,7 @@ export function Train() {
       <CoachInbox />
 
       {update?.available && (
-        <section className="panel row between wrap" style={{ padding: 14 }} role="status">
+        <section className="panel row between wrap" style={{ padding: 16 }} role="status">
           <div><b>Update ready</b><div className="dim small">Build {update.latest} is out. You have build {update.current}.</div></div>
           <div className="row"><button className="btn sm ghost" onClick={() => useStore.setState({ update: null })}>Later</button>
             <button className="btn sm primary" onClick={() => { useStore.getState().say("Downloading the update"); installUpdate(update.url).then((r) => r.needsPermission && useStore.getState().say("Allow installs from Ledger, then tap Download again")).catch(() => useStore.getState().say("Could not download the update. Try again when online.")); }}>Download</button></div>
@@ -53,7 +53,7 @@ export function Train() {
           <h3>Next week's sets</h3>
           <div className="list">
             {suggestions.map((f) => (
-              <div key={f.id} className="row between wrap" style={{ padding: "12px 0", gap: 10 }}>
+              <div key={f.id} className="row between wrap" style={{ padding: "12px 0", gap: 8 }}>
                 <div>
                   <b>{f.muscle}</b> <span className={`pill ${f.delta! > 0 ? "ok" : "warn"}`}>{f.delta! > 0 ? "+" : ""}{f.delta} sets in week {f.week + 1}</span>
                   <div className="dim small">Pump {pumpLabels[f.pump].toLowerCase()}, soreness: {["never sore", "healed early", "healed just in time", "still sore"][f.soreness ?? 0]}</div>

@@ -55,7 +55,7 @@ export function CoachInbox() {
     <section className="panel stack" style={{ padding: 16 }} aria-label="From your coach">
       <h3>From {user.coachName ?? "your coach"}</h3>
       {pending.map((a) => (
-        <div key={a.id} className="row between wrap" style={{ gap: 10 }}>
+        <div key={a.id} className="row between wrap" style={{ gap: 8 }}>
           <div><b>{a.name}</b> <span className="pill acc">New program</span>{a.note && <div className="dim small">{a.note}</div>}</div>
           <button className="btn sm primary" disabled={busy === a.id} onClick={() => void start(a.id)}>Start this program</button>
         </div>
@@ -72,7 +72,7 @@ export function SessionComments({ sessionId }: { sessionId: string }) {
   const coachId = useSync((s) => s.user?.coachId);
   if (!coachId) return null;
   return (
-    <section className="panel stack" style={{ padding: 14 }} aria-label="Coach feedback">
+    <section className="panel stack" style={{ padding: 16 }} aria-label="Coach feedback">
       <h3>Coach feedback</h3>
       {comments.map((c) => <Msg key={c.id} c={c} />)}
       <ReplyBox sessionId={sessionId} placeholder="Reply or ask about this session" />

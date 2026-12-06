@@ -34,9 +34,9 @@ export function Admin({ onBack }: { onBack: () => void }) {
     <div className="stack-lg">
       <div className="page-head"><div><h1>Admin</h1><p className="sub">Sign-ups, coach approvals and invite links.</p></div><button className="btn" onClick={onBack}>Go back</button></div>
 
-      <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+      <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
         {[["Users", d.stats.users], ["Coaches", d.stats.coaches], ["New, 7 days", d.stats.week]].map(([l, v]) => (
-          <section key={l} className="panel" style={{ padding: 14, flex: 1, minWidth: 0 }}><div className="faint xs">{l}</div><div className="name num" style={{ fontSize: "1.9rem" }}>{v}</div></section>
+          <section key={l} className="panel" style={{ padding: 16, flex: 1, minWidth: 0 }}><div className="faint xs">{l}</div><div className="name num" style={{ fontSize: "1.9rem" }}>{v}</div></section>
         ))}
       </div>
 
@@ -44,7 +44,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <h3>Coach requests</h3>
         {d.requests.length === 0 && <p className="dim small">No pending requests.</p>}
         {d.requests.map((r) => (
-          <div key={r.id} className="row between wrap" style={{ gap: 10 }}>
+          <div key={r.id} className="row between wrap" style={{ gap: 8 }}>
             <div style={{ minWidth: 0 }}><b>{r.name}</b> <span className="dim small">{r.email}</span>{r.note && <div className="dim small">{r.note}</div>}</div>
             <div className="row"><button className="btn sm primary" onClick={() => void act("/api/admin/request", { userId: r.id, approve: true }, `${r.name} is now a coach`)}>Approve</button>
               <button className="btn sm" onClick={() => void act("/api/admin/request", { userId: r.id, approve: false }, "Request declined")}>Decline</button></div>
@@ -65,7 +65,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
           {d.invites.map((i) => {
             const state = i.used ? `Used by ${i.usedBy ?? "someone"}` : i.expires < Date.now() ? "Expired" : `Open until ${day(i.expires)}`;
             return (
-              <div key={i.id} className="row between" style={{ padding: "10px 0", gap: 8, flexWrap: "nowrap" }}>
+              <div key={i.id} className="row between" style={{ padding: "8px 0", gap: 8, flexWrap: "nowrap" }}>
                 <div style={{ minWidth: 0 }}><b>{i.note || i.email || "Coach invite"}</b><div className="dim xs">{i.email && i.note ? `${i.email}, ` : ""}{state}</div></div>
                 <div className="row" style={{ gap: 0, flexWrap: "nowrap" }}>
                   {!i.used && i.expires > Date.now() && <button className="btn ghost icon sm" aria-label="Copy invite link" onClick={() => copy(link(i.token))}><Copy size={16} /></button>}
@@ -74,7 +74,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
               </div>
             );
           })}
-          {d.invites.length === 0 && <p className="dim small" style={{ paddingTop: 10 }}>No invites yet.</p>}
+          {d.invites.length === 0 && <p className="dim small" style={{ paddingTop: 8 }}>No invites yet.</p>}
         </div>
       </section>
 
@@ -88,12 +88,12 @@ export function Admin({ onBack }: { onBack: () => void }) {
               {users.map((u) => (
                 <tr key={u.id}>
                   <td className="lib-n" title={u.name}>{u.name}</td>
-                  <td style={{ padding: "0 8px" }}>{u.email}{!u.verified && <span className="pill warn" style={{ marginLeft: 6 }}>Unverified</span>}</td>
+                  <td style={{ padding: "0 8px" }}>{u.email}{!u.verified && <span className="pill warn" style={{ marginLeft: 8 }}>Unverified</span>}</td>
                   <td style={{ padding: "0 8px" }}>{u.role}{u.role === "coach" ? ` (${u.clients})` : u.coach ? `, ${u.coach}` : ""}</td>
                   <td style={{ padding: "0 8px" }}>{day(u.created)}</td>
                   <td style={{ padding: "0 8px" }}>{day(u.last)}</td>
                   <td style={{ padding: "0 8px" }}>{[u.google ? "Google" : "", u.password ? "Password" : ""].filter(Boolean).join(" + ")}</td>
-                  <td style={{ padding: "0 6px", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => void api<{ link: string }>("/api/admin/reset", { userId: u.id }).then((r) => { void navigator.clipboard?.writeText(r.link); say("Reset link copied"); }).catch((e) => say(e.message))}>Reset link</button> {u.role === "athlete"
+                  <td style={{ padding: "0 8px", whiteSpace: "nowrap" }}><button className="btn sm" onClick={() => void api<{ link: string }>("/api/admin/reset", { userId: u.id }).then((r) => { void navigator.clipboard?.writeText(r.link); say("Reset link copied"); }).catch((e) => say(e.message))}>Reset link</button> {u.role === "athlete"
                     ? <button className="btn sm" onClick={() => void act("/api/admin/role", { userId: u.id, role: "coach" }, `${u.name} is now a coach`)}>Make coach</button>
                     : <button className="btn sm" onClick={() => confirm(`Make ${u.name} an athlete? Their clients are unlinked.`) && void act("/api/admin/role", { userId: u.id, role: "athlete" }, `${u.name} is now an athlete`)}>Remove coach</button>}</td>
                 </tr>

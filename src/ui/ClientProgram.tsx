@@ -90,7 +90,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
       <section className="panel stack" style={{ padding: 16 }}>
         <div className="row between"><h3>{cur.name}, week {w.week}</h3><span className="pill">{rows.reduce((a, r) => a + r.sets, 0)} sets</span></div>
         <datalist id="client-ex">{library.map((n) => <option key={n} value={n} />)}</datalist>
-        <div className="stack" style={{ gap: 10 }}>
+        <div className="stack" style={{ gap: 8 }}>
           <div className="pe-row pe-head xs faint"><span>Exercise</span><span>Sets</span><span>Reps</span><span>RIR</span><span /></div>
           {rows.map((r, i) => (
             <div key={i} className="pe-row">

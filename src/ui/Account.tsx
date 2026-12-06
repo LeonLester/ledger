@@ -102,7 +102,7 @@ export function NotifyToggle() {
   const say = useStore((s) => s.say);
   if (!user) return null;
   return (
-    <label className="row" style={{ gap: 10, alignItems: "flex-start" }}>
+    <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
       <input type="checkbox" style={{ marginTop: 4 }} checked={user.notify !== false} onChange={(e) => api<{ user: typeof user }>("/api/prefs", { notify: e.target.checked }).then((r) => setUser(r.user)).catch((x) => say(x.message))} />
       <span><span>Email me about coaching activity</span><div className="faint xs">New feedback, new programs and messages from your coach or client.</div></span>
     </label>

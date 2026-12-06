@@ -48,7 +48,7 @@ function LoggerDemo() {
           {prs[i] && <p className="lp-pr" role="status"><b>{prs[i]!.tag}</b> {prs[i]!.text}</p>}
         </div>
       ))}
-      <p className="faint xs" style={{ margin: "10px 0 0" }}>Change the weight or the true resistance and the other follows. Raise the weight, then tick a set to run the PR check.</p>
+      <p className="faint xs" style={{ margin: "8px 0 0" }}>Change the weight or the true resistance and the other follows. Raise the weight, then tick a set to run the PR check.</p>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function ProgDemo() {
       <div className="lp-chips" role="group" aria-label="Progression scheme">
         {PRESETS.map((x) => <button key={x.kind} aria-pressed={kind === x.kind} onClick={() => setKind(x.kind)}>{SHORT[x.kind]}</button>)}
       </div>
-      <p className="dim small" style={{ margin: "12px 0 14px" }}>{PROG_INFO[kind].text}</p>
+      <p className="dim small" style={{ margin: "12px 0 16px" }}>{PROG_INFO[kind].text}</p>
       <div className="lp-two">
         <div>
           <div className="lp-label">Last session at 100 kg</div>
@@ -133,7 +133,7 @@ function MachineDemo() {
       </div>
       <p className="small" style={{ margin: "4px 0 8px" }}><b>{load} kg of plates feels {verdict}.</b></p>
       <LineChart points={pts} unit="kg" height={150} />
-      <p className="faint xs" style={{ margin: "6px 0 0" }}>Example geometry. In the app you enter your own lever arms or the two distances, and the log shows true resistance next to the weight.</p>
+      <p className="faint xs" style={{ margin: "8px 0 0" }}>Example geometry. In the app you enter your own lever arms or the two distances, and the log shows true resistance next to the weight.</p>
     </div>
   );
 }
@@ -153,7 +153,7 @@ function SplitDemo() {
       <p className="dim small" style={{ margin: "8px 0 12px" }}>{t.blurb}</p>
       {t.opts === "freq" && <Seg full value={freq} onChange={setFreq} label="Sessions per week" options={[2, 3, 4, 5, 6].map((v) => ({ v, label: `${v} a week` }))} />}
       {t.opts === "ul" && (
-        <div className="row" style={{ gap: 14 }}>
+        <div className="row" style={{ gap: 16 }}>
           <label className="field" style={{ flex: 1 }}><span>Upper sessions</span><Seg full value={upper} onChange={setUpper} label="Upper sessions" options={[1, 2, 3, 4].map((v) => ({ v, label: String(v) }))} /></label>
           <label className="field" style={{ flex: 1 }}><span>Lower sessions</span><Seg full value={lower} onChange={setLower} label="Lower sessions" options={[1, 2, 3, 4].map((v) => ({ v, label: String(v) }))} /></label>
         </div>
@@ -204,11 +204,11 @@ export function Landing({ go }: { go: Go }) {
           <div className="lp-hero-copy">
             <h1>A training log that works like your spreadsheet.</h1>
             <p className="lp-lede">Plan the block, log every set and see what to lift next. Ledger is offline in the gym, synced when you are back, and built by a coach for lifters and the coaches who program them.</p>
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 8 }}>
               <button className="btn primary lp-cta" onClick={() => go("signup")}>Create account</button>
               <button className="btn lp-cta" onClick={() => go("login")}>Log in</button>
             </div>
-            <p className="faint small" style={{ margin: "14px 0 0" }}>No subscription. Works in any browser, installs on Android and iPhone.</p>
+            <p className="faint small" style={{ margin: "16px 0 0" }}>No subscription. Works in any browser, installs on Android and iPhone.</p>
           </div>
           <LoggerDemo />
         </section>
@@ -254,11 +254,11 @@ export function Landing({ go }: { go: Go }) {
         <section className="lp-wrap lp-sec lp-final">
           <div className="lp-side"><h2>Start logging</h2><p className="dim">Load sample data to look around, or build your own program.</p></div>
           <div className="lp-final-box">
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 8 }}>
               <button className="btn primary lp-cta" onClick={() => go("signup")}>Create account</button>
               <button className="btn lp-cta" onClick={() => go("login")}>Log in</button>
             </div>
-            {!isNative && <p className="small dim" style={{ margin: "18px 0 0" }}><a href={APK_URL}>Download the Android app</a>. On iPhone, tap Share, then Add to Home Screen.</p>}
+            {!isNative && <p className="small dim" style={{ margin: "20px 0 0" }}><a href={APK_URL}>Download the Android app</a>. On iPhone, tap Share, then Add to Home Screen.</p>}
           </div>
         </section>
       </main>

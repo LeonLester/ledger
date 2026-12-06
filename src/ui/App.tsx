@@ -38,7 +38,7 @@ function Drawer({ tab, onPick, onClose }: { tab: string; onPick: (t: string) => 
   return (
     <div className="drawer-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
-        <div className="row between" style={{ padding: "0 6px 14px 12px" }}><div className="brand-m">Ledger</div><button className="btn ghost icon sm" onClick={onClose} aria-label="Close the menu"><X size={20} /></button></div>
+        <div className="row between" style={{ padding: "0 8px 16px 12px" }}><div className="brand-m">Ledger</div><button className="btn ghost icon sm" onClick={onClose} aria-label="Close the menu"><X size={20} /></button></div>
         {items.map(({ id, label, Icon }) => (
           <button key={id} className="drawer-item" aria-current={tab === id ? "page" : undefined} onClick={() => onPick(id)}><Icon size={22} strokeWidth={2.2} /><span>{label}</span></button>
         ))}

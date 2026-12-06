@@ -146,8 +146,8 @@ export function TechSheet({ id, i, onClose }: { id: string; i: number; onClose: 
           <div className="field"><span>Rate your technique this session</span>
             <Seg full value={e.tech ?? 0} onChange={(v) => updateEx(id, i, (x) => ({ ...x, tech: v }))} options={[1, 2, 3, 4, 5].map((v) => ({ v, label: String(v) }))} label="Technique rating" /></div>
           <div className="field"><span>What to work on</span>
-            <div className="row wrap" style={{ gap: 6 }}>{TAGS.map((t) => { const on = e.form?.includes(t); return <button key={t} className={`pill ${on ? "acc" : ""}`} aria-pressed={!!on} style={{ minHeight: 36, fontSize: ".85rem" }} onClick={() => updateEx(id, i, (x) => ({ ...x, form: on ? x.form!.filter((q) => q !== t) : [...(x.form ?? []), t] }))}>{t}</button>; })}</div></div>
-          {(e.paths ?? []).length > 0 && <div className="field"><span>Saved bar paths</span><div className="row wrap" style={{ gap: 14 }}>{e.paths!.map((p) => <div key={p.set}><PathPlot pts={p.pts} w={110} h={150} /><div className="small">Set {p.set + 1}, {p.reps.length} reps</div></div>)}</div></div>}
+            <div className="row wrap" style={{ gap: 8 }}>{TAGS.map((t) => { const on = e.form?.includes(t); return <button key={t} className={`pill ${on ? "acc" : ""}`} aria-pressed={!!on} style={{ minHeight: 36, fontSize: ".85rem" }} onClick={() => updateEx(id, i, (x) => ({ ...x, form: on ? x.form!.filter((q) => q !== t) : [...(x.form ?? []), t] }))}>{t}</button>; })}</div></div>
+          {(e.paths ?? []).length > 0 && <div className="field"><span>Saved bar paths</span><div className="row wrap" style={{ gap: 16 }}>{e.paths!.map((p) => <div key={p.set}><PathPlot pts={p.pts} w={110} h={150} /><div className="small">Set {p.set + 1}, {p.reps.length} reps</div></div>)}</div></div>}
         </div>
       ) : <BarPathTool id={id} i={i} nSets={e.sets.length} onSaved={() => setTab("form")} />}
     </Sheet>
