@@ -58,7 +58,7 @@ p { margin: 0; max-width: 62ch; }
 /* shell */
 .app { display: grid; min-height: 100%; grid-template-rows: 1fr auto; grid-template-columns: minmax(0, 1fr); }
 .main { min-width: 0; padding: calc(var(--sat) + 20px) 16px calc(var(--nav) + var(--sab) + 28px); max-width: 780px; width: 100%; margin: 0 auto; }
-.nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); background: color-mix(in srgb, var(--s1) 88%, transparent); backdrop-filter: blur(18px) saturate(1.4); border-top: 1px solid var(--line); padding-bottom: var(--sab); height: calc(var(--nav) + var(--sab)); }
+.nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); background: var(--s1); border-top: 1px solid var(--line); padding-bottom: var(--sab); height: calc(var(--nav) + var(--sab)); }
 .nav button { display: grid; place-items: center; align-content: center; gap: 2px; color: var(--faint); font-size: .7rem; font-weight: 600; min-height: 52px; transition: color .15s; }
 .nav .ico { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; transition: background .18s; }
 .nav button[aria-current=page] { color: var(--text); }
@@ -145,7 +145,7 @@ p { margin: 0; max-width: 62ch; }
 .weekbar .wk { font-family: var(--display); font-weight: 600; font-size: 1.25rem; text-align: center; }
 
 /* logger */
-.top { position: sticky; top: 0; z-index: 10; margin: -20px -16px 16px; padding: calc(var(--sat) + 10px) 16px 10px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.top { position: sticky; top: 0; z-index: 10; margin: -20px -16px 16px; padding: calc(var(--sat) + 10px) 16px 10px; background: var(--bg); border-bottom: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 @media (min-width: 960px) { .top { margin: -36px -40px 20px; padding: 16px 40px; } }
 .ex { padding: 8px 0 2px; border-bottom: 1px solid var(--line); }
 .ex-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: center; margin-bottom: 4px; }
@@ -332,7 +332,7 @@ table.sets-grid th { text-align: center; } table.sets-grid th.lib-n { text-align
 /* landing page, shown before sign in */
 .lp { min-height: 100dvh; background: var(--bg); color: var(--text); }
 .lp-wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 20px; }
-.lp-top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+.lp-top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
 .lp-bar { display: flex; align-items: center; justify-content: space-between; min-height: 60px; gap: 12px; }
 .lp-mark { font-family: var(--display); font-weight: 600; font-size: 1.4rem; letter-spacing: -.02em; }
 .lp a { color: var(--accent); }

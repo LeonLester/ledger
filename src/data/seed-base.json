@@ -1,0 +1,305 @@
+{
+"targets": {
+"Mid Back": [
+9.0,
+15.0,
+18.0,
+21.0,
+24.0,
+null
+],
+"Lumbar/Iliac Lats": [
+6.0,
+10.0,
+12.0,
+15.0,
+21.0,
+null
+],
+"Back": [
+15.0,
+25.0,
+30.0,
+36.0,
+45.0,
+0.0
+],
+"Brachioradialis": [
+4.0,
+5.0,
+8.0,
+11.0,
+13.0,
+null
+],
+"Biceps Femoris": [
+6.0,
+8.0,
+10.0,
+12.0,
+12.0,
+6.0
+],
+"Biceps": [
+10.0,
+13.0,
+18.0,
+23.0,
+25.0,
+6.0
+],
+"Shoulders (Front)": [
+null,
+8.0,
+8.0,
+10.0,
+10.0,
+6.0
+],
+"Shoulders (lateral)": [
+9.0,
+12.0,
+15.0,
+16.0,
+18.0,
+5.0
+],
+"Chest": [
+9.0,
+15.0,
+19.0,
+21.0,
+24.0,
+6.0
+],
+"Triceps (long head)": [
+6.0,
+11.0,
+14.0,
+15.0,
+18.0,
+7.0
+],
+"Triceps (elbow)": [
+10.0,
+18.0,
+21.0,
+23.0,
+25.0,
+7.0
+],
+"Triceps": [
+16.0,
+29.0,
+35.0,
+38.0,
+43.0,
+14.0
+],
+"Abs": [
+9.0,
+12.0,
+15.0,
+17.0,
+18.0,
+4.0
+],
+"Quads": [
+8.0,
+13.0,
+16.0,
+18.0,
+20.0,
+5.0
+],
+"Hamstrings": [
+10.0,
+12.0,
+14.0,
+16.0,
+18.0,
+5.0
+],
+"Glutes": [
+5.0,
+9.0,
+10.0,
+17.0,
+19.0,
+5.0
+],
+"Erectors": [
+11.0,
+13.0,
+15.0,
+16.0,
+18.0,
+5.0
+],
+"Calves": [
+15.0,
+18.0,
+21.0,
+24.0,
+27.0,
+null
+],
+"Tibialis Anterior": [
+7.0,
+9.0,
+11.0,
+13.0,
+15.0,
+null
+],
+"Neck Flexors": [
+7.0,
+9.0,
+11.0,
+13.0,
+15.0,
+null
+],
+"Neck Extensors": [
+7.0,
+9.0,
+11.0,
+13.0,
+15.0,
+null
+],
+"Wrist Flexors": [
+6.0,
+8.0,
+10.0,
+12.0,
+15.0,
+null
+],
+"Wrist Extensors": [
+6.0,
+8.0,
+10.0,
+12.0,
+15.0,
+null
+]
+},
+"landmarks": {
+"Back": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 28.0
+},
+"Chest": {
+"mv": 8.0,
+"mev": null,
+"mav": null,
+"mrv": 18.0
+},
+"Shoulders": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 26.0
+},
+"Biceps": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 26.0
+},
+"Triceps": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 20.0
+},
+"Core": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 15.0
+},
+"Erectors": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 15.0
+},
+"Quads": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 20.0
+},
+"Glutes": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 20.0
+},
+"Hamstrings": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 18.0
+},
+"Calves": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 15.0
+},
+"Tibialis": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 15.0
+},
+"Neck": {
+"mv": null,
+"mev": null,
+"mav": null,
+"mrv": 15.0
+}
+},
+"split": [
+{
+"day": "Monday",
+"session": "Upper 2",
+"emphasis": "OHP, shortened chest"
+},
+{
+"day": "Tuesday",
+"session": "Legs 1",
+"emphasis": "All"
+},
+{
+"day": "Wednesday",
+"session": "Upper 3",
+"emphasis": "Spotto banded BP"
+},
+{
+"day": "Thursday",
+"session": "Rest",
+"emphasis": "splits, neck"
+},
+{
+"day": "Friday",
+"session": "Legs 2",
+"emphasis": "All"
+},
+{
+"day": "Saturday",
+"session": "Upper 1",
+"emphasis": "bench 1x3"
+},
+{
+"day": "Sunday",
+"session": "Rest",
+"emphasis": "splits, neck"
+}
+]
+}

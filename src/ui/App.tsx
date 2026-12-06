@@ -1,24 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarRange, Dumbbell, LogOut, Menu, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Calculator, Ruler, Settings2, Shield, TrendingUp, Users, X } from "lucide-react";
 import { useStore } from "../store";
 import { Train } from "./Train";
 import { Plan } from "./Plan";
-import { Volume } from "./Volume";
-import { Progress } from "./Progress";
 import { More } from "./More";
-import { Exercises, Machines } from "./Tools";
-import { RepMax } from "./RepMax";
 import { Welcome } from "./Programs";
 import { canUpdate, checkUpdate, isNative, ringNow, scheduleRest, syncSystemBars } from "../native";
 import { Auth } from "./Auth";
 import { Landing } from "./Landing";
 import { Component, type ReactNode } from "react";
-import { Coach } from "./Coach";
 import { logout, markSeen, resume, setAfterPull, unreadCount, useSync, watchGoogleReturn } from "../sync";
 import { ConsentGate, SyncChip, VerifyBanner, needsConsent, useVerifyLink } from "./Account";
 import { SIMPLE_TABS, useShowAdvanced } from "../lib/mode";
 import { syncMealcost } from "../mealcost";
-import { Admin } from "./Admin";
+
+/** Screens that are not the first thing you see load on demand, so the log opens sooner on a slow phone. */
+const Volume = lazy(() => import("./Volume").then((m) => ({ default: m.Volume })));
+const Progress = lazy(() => import("./Progress").then((m) => ({ default: m.Progress })));
+const Coach = lazy(() => import("./Coach").then((m) => ({ default: m.Coach })));
+const Exercises = lazy(() => import("./Tools").then((m) => ({ default: m.Exercises })));
+const Machines = lazy(() => import("./Tools").then((m) => ({ default: m.Machines })));
+const RepMax = lazy(() => import("./RepMax").then((m) => ({ default: m.RepMax })));
+const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
 
 const TABS = [
   { id: "train", label: "Train", Icon: Dumbbell }, { id: "plan", label: "Plan", Icon: CalendarRange },
@@ -157,8 +160,8 @@ export function App() {
       {drawer && <Drawer tab={tab} onClose={() => setDrawer(false)} onPick={(t) => { setTab(t as typeof tab); useStore.getState().closeSession(); setDrawer(false); }} />}
       <main className="main" id="main" data-open={openSession ? "1" : undefined}>
         {!openSession && <><VerifyBanner /><SyncChip /></>}
-        <Boundary reset={tab}>{noProgram && ["train", "plan", "volume", "progress"].includes(tab) ? <Welcome /> : <>
-          {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "volume" && <Volume />}{tab === "progress" && <Progress />}{tab === "coach" && <Coach />}{tab === "exercises" && <Exercises />}{tab === "machines" && <Machines />}{tab === "repmax" && <RepMax />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Boundary>
+        <Boundary reset={tab}><Suspense fallback={<p className="dim small" role="status">Loading</p>}>{noProgram && ["train", "plan", "volume", "progress"].includes(tab) ? <Welcome /> : <>
+          {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "volume" && <Volume />}{tab === "progress" && <Progress />}{tab === "coach" && <Coach />}{tab === "exercises" && <Exercises />}{tab === "machines" && <Machines />}{tab === "repmax" && <RepMax />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Suspense></Boundary>
       </main>
       <RestBar />
       {toast && <div className="toast" role="status">{toast}</div>}

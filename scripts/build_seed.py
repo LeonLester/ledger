@@ -152,4 +152,6 @@ for r in wb["Flexibility & Mobility"].iter_rows(min_row=2, values_only=True):
 used = {i["exercise"] for m in mesos for w in m["weeks"] for se in w["sessions"] for i in se["items"]} | {e["exercise"] for se in sessions for e in se["exercises"]}
 for u in used: lib.setdefault(u, "Unknown")
 json.dump({"mesos": mesos, "sessions": sessions, "library": lib, "targets": targets, "landmarks": landmarks, "split": split, "mobility": mob}, open(OUT, "w"), indent=0)
+# the small part the app needs at start; the rest loads only when the sample is chosen
+json.dump({"targets": targets, "landmarks": landmarks, "split": split}, open(OUT.replace("seed.json", "seed-base.json"), "w"), indent=0)
 print(len(mesos), len(sessions), len(lib), list(targets)[:5], landmarks.get("Back"), len(mob))

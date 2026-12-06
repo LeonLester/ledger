@@ -162,7 +162,7 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
             <button className="btn primary" style={{ justifySelf: "start" }} disabled={!m || busy} onClick={() => { const { athleteId: _a, ...meso } = m as Meso & { athleteId: string }; void send(meso.name, { meso, split: m!.id === useStore.getState().settings.activeMeso && split.length ? split : evenSplit(meso.weeks[0]?.sessions.map((s) => s.name) ?? []), mode: "feedback", effort: "rir" }); }}>Send to {client.name}</button></>}
         </div>
       ) : (
-        <ProgramBuilder saveLabel={`Send to ${client.name}`} onSave={(g) => { const out = g("assigned"); return send(out.meso.name, out); }} />
+        <ProgramBuilder draftKey={`client-${client.id}`} saveLabel={`Send to ${client.name}`} onSave={(g) => { const out = g("assigned"); return send(out.meso.name, out); }} />
       )}
     </div>
   );

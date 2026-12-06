@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { db } from "../db";
 import { IntBox } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
 import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Unlink2 } from "lucide-react";
@@ -130,18 +131,66 @@ const Stepper = ({ label, value, min, max, onChange }: { label: string; value: n
       <button className="btn icon" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button></div></div>
 );
 
+export interface DraftState { /** when it was last changed, so the newer copy wins between this device and the synced one */ at?: number; name: string; weeks: number; rirStart: number; rirEnd: number; deload: boolean; sessions: PlanSession[]; split: SplitRow[] | null; splitB: SplitRow[] | null; rotate: boolean; flex: boolean }
+
+const localKey = (k: string) => `ledger.draft.${k}`;
+/** True when an unsaved program draft exists on this device. The synced copy is checked separately with `draftSynced`. */
+export const hasLocalDraft = (k: string) => { try { return !!localStorage.getItem(localKey(k)); } catch { return false; } };
+export const draftSynced = async (k: string) => !!(await db.kv.get(`draft:${k}`).catch(() => undefined));
+/** The newer of the copy on this device and the copy synced from the account, so a draft started on one device opens on another. */
+async function loadDraft(k: string): Promise<DraftState | null> {
+  let local: DraftState | null = null;
+  try { local = JSON.parse(localStorage.getItem(localKey(k)) ?? "null"); } catch { /* unreadable */ }
+  const remote = ((await db.kv.get(`draft:${k}`).catch(() => undefined))?.value as DraftState | undefined) ?? null;
+  return (remote?.at ?? 0) > (local?.at ?? 0) ? remote : local ?? remote;
+}
+
 /** Fully custom program: any sessions, any exercises, any block length. Returns the generated block through onSave. */
-export function ProgramBuilder({ onSave, saveLabel = "Save program", onCancel, initial }: { onSave: (g: (id: string) => Generated) => void | Promise<void>; saveLabel?: string; onCancel?: () => void; initial?: { name: string; sessions: PlanSession[] } }) {
-  const [name, setName] = useState(initial?.name ?? "My program");
-  const [weeks, setWeeks] = useState(5);
-  const [rirStart, setRirStart] = useState(3);
-  const [rirEnd, setRirEnd] = useState(1);
-  const [deload, setDeload] = useState(true);
-  const [sessions, setSessions] = useState<PlanSession[]>(initial?.sessions ?? [{ name: "Day 1", items: [blank()] }]);
-  const [split, setSplit] = useState<SplitRow[] | null>(null);
-  const [splitB, setSplitB] = useState<SplitRow[] | null>(null);
-  const [rotate, setRotate] = useState(false);
-  const [flex, setFlex] = useState(false);
+export function ProgramBuilder(props: BuilderProps) {
+  const [saved, setSaved] = useState<DraftState | null | undefined>(props.draftKey ? undefined : null);
+  useEffect(() => { if (props.draftKey) void loadDraft(props.draftKey).then(setSaved); }, [props.draftKey]);
+  if (saved === undefined) return <p className="dim small" role="status">Loading</p>;
+  return <BuilderForm {...props} saved={saved} />;
+}
+
+interface BuilderProps { onSave: (g: (id: string) => Generated) => void | Promise<void>; saveLabel?: string; onCancel?: () => void; initial?: { name: string; sessions: PlanSession[] }; draftKey?: string }
+function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, draftKey, saved }: BuilderProps & { saved: DraftState | null}) {
+  const key = draftKey ? localKey(draftKey) : null;
+  const syncKey = draftKey ? `draft:${draftKey}` : null;
+  const [restored, setRestored] = useState(!!saved);
+  const [name, setName] = useState(saved?.name ?? initial?.name ?? "My program");
+  const [weeks, setWeeks] = useState(saved?.weeks ?? 5);
+  const [rirStart, setRirStart] = useState(saved?.rirStart ?? 3);
+  const [rirEnd, setRirEnd] = useState(saved?.rirEnd ?? 1);
+  const [deload, setDeload] = useState(saved?.deload ?? true);
+  const [sessions, setSessions] = useState<PlanSession[]>(saved?.sessions ?? initial?.sessions ?? [{ name: "Day 1", items: [blank()] }]);
+  const [split, setSplit] = useState<SplitRow[] | null>(saved?.split ?? null);
+  const [splitB, setSplitB] = useState<SplitRow[] | null>(saved?.splitB ?? null);
+  const [rotate, setRotate] = useState(saved?.rotate ?? false);
+  const [flex, setFlex] = useState(saved?.flex ?? false);
+  const closed = useRef(false);
+  const base = useRef<string | null>(null);
+  useEffect(() => {
+    if (!key || !syncKey || closed.current) return;
+    const body = { name, weeks, rirStart, rirEnd, deload, sessions, split, splitB, rotate, flex };
+    const sig = JSON.stringify(body);
+    if (base.current === null) base.current = sig; // what the form opened with: opening it is not an edit
+    if (sig === base.current) return;
+    const draft: DraftState = { at: Date.now(), ...body };
+    try { localStorage.setItem(key, JSON.stringify(draft)); } catch { /* storage full or blocked */ }
+    // the copy that follows you to other devices is written after a pause, so typing does not send a change per key
+    const t = setTimeout(() => { if (!closed.current) void db.kv.put({ key: syncKey, value: draft }).catch(() => {}); }, 800);
+    return () => clearTimeout(t);
+  }, [key, syncKey, saved, name, weeks, rirStart, rirEnd, deload, sessions, split, splitB, rotate, flex]);
+  const dropDraft = () => { closed.current = true; if (key) try { localStorage.removeItem(key); } catch { /* blocked */ } if (syncKey) void db.kv.delete(syncKey).catch(() => {}); };
+  const startOver = () => {
+    setName(initial?.name ?? "My program"); setWeeks(5); setRirStart(3); setRirEnd(1); setDeload(true); setSessions(initial?.sessions ?? [{ name: "Day 1", items: [blank()] }]);
+    setSplit(null); setSplitB(null); setRotate(false); setFlex(false); setRestored(false);
+    closed.current = false;
+    base.current = JSON.stringify({ name: initial?.name ?? "My program", weeks: 5, rirStart: 3, rirEnd: 1, deload: true, sessions: initial?.sessions ?? [{ name: "Day 1", items: [blank()] }], split: null, splitB: null, rotate: false, flex: false });
+    if (key) try { localStorage.removeItem(key); } catch { /* blocked */ }
+    if (syncKey) void db.kv.delete(syncKey).catch(() => {});
+  };
   const days = useMemo(() => split ?? evenSplit(sessions.map((s) => s.name)), [split, sessions]);
   const valid = name.trim() && sessions.length > 0 && sessions.every((s) => s.name.trim() && s.items.some((i) => i.exercise.trim())) && new Set(sessions.map((s) => s.name.trim())).size === sessions.length;
   const fromTemplate = (id: string) => {
@@ -154,13 +203,15 @@ export function ProgramBuilder({ onSave, saveLabel = "Save program", onCancel, i
   const submit = () => {
     const clean = sessions.map((s) => ({ ...s, name: s.name.trim() }));
     const fix = (rows: SplitRow[]) => rows.map((r) => ({ ...r, session: clean.some((s) => s.name === r.session.trim()) ? r.session.trim() : REST }));
-    if (flex) return onSave((id): Generated => ({ meso: { id, name: name.trim(), flexible: true, weeks: expand(clean, weeks, rirStart, rirEnd, deload, useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES) }, split: fix(days), mode: "feedback", effort: "rir" }));
+    const done = (r: void | Promise<void>) => { void Promise.resolve(r).then(dropDraft); return r; };
+    if (flex) return done(onSave((id): Generated => ({ meso: { id, name: name.trim(), flexible: true, weeks: expand(clean, weeks, rirStart, rirEnd, deload, useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES) }, split: fix(days), mode: "feedback", effort: "rir" })));
     const second = rotate ? fix(splitB ?? days) : null;
     const g = expandLayouts(clean, weeks, rirStart, rirEnd, deload, fix(days), second, useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES);
-    return onSave((id): Generated => ({ meso: { id, name: name.trim(), weeks: g.weeks }, split: g.split, mode: "feedback", effort: "rir" }));
+    return done(onSave((id): Generated => ({ meso: { id, name: name.trim(), weeks: g.weeks }, split: g.split, mode: "feedback", effort: "rir" })));
   };
   return (
     <div className="stack-lg">
+      {restored && <div className="row between wrap" role="status"><span className="small">Your unsaved program is back where you left it.</span><button className="btn sm ghost" onClick={startOver}>Start over</button></div>}
       <label className="field"><span>Program name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field"><span>Start from a template (optional, replaces the sessions below)</span>
         <select className="input" value="" onChange={(e) => e.target.value && fromTemplate(e.target.value)}><option value="">Blank</option>{TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -184,7 +235,7 @@ export function ProgramBuilder({ onSave, saveLabel = "Save program", onCancel, i
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={deload} onChange={(e) => setDeload(e.target.checked)} /><span>Final week is a deload (half the sets, more reps in reserve)</span></label>
       <div className="row">
         <button className="btn primary" disabled={!valid} onClick={() => void submit()}>{saveLabel}</button>
-        {onCancel && <button className="btn ghost" onClick={onCancel}>Cancel</button>}
+        {onCancel && <button className="btn ghost" onClick={() => { dropDraft(); onCancel(); }}>Cancel</button>}
       </div>
       {!valid && <p className="faint xs">Give every session a unique name and at least one exercise.</p>}
     </div>

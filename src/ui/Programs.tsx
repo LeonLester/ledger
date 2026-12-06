@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CoachInbox } from "./CoachInbox";
 import { Upload } from "lucide-react";
 import { SamplePicker } from "./Samples";
@@ -7,7 +7,7 @@ import { LIFTS, LIFT_LABEL } from "../data/catalog";
 import { buildSplit, TEMPLATES, type Template } from "../data/templates";
 import { PROGRAMS, trainingMaxes, type Maxes, type Program } from "../data/programs";
 import { Seg, Sheet } from "./common";
-import { ProgramBuilder } from "./Builder";
+import { ProgramBuilder, draftSynced, hasLocalDraft } from "./Builder";
 
 const Stepper = ({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) => (
   <div className="field"><span>{label}</span>
@@ -66,14 +66,15 @@ function PlConfig({ p, onClose, onDone }: { p: Program; onClose: () => void; onD
 }
 
 export function ProgramPicker({ onDone }: { onDone: () => void }) {
-  const [tab, setTab] = useState<"split" | "pl" | "custom">("split");
+  const [tab, setTab] = useState<"split" | "pl" | "custom">(() => (hasLocalDraft("program") ? "custom" : "split"));
   const { createProgram } = useStore();
+  useEffect(() => { let on = true; void draftSynced("program").then((h) => { if (on && h) setTab((cur) => (cur === "split" ? "custom" : cur)); }); return () => { on = false; }; }, []);
   const [t, setT] = useState<Template | null>(null);
   const [p, setP] = useState<Program | null>(null);
   return (
     <div className="stack">
       <Seg full value={tab} onChange={setTab} options={[{ v: "split", label: "Splits" }, { v: "pl", label: "Powerlifting" }, { v: "custom", label: "Custom" }]} label="Program type" />
-      {tab === "custom" ? <ProgramBuilder saveLabel="Start this program" onSave={async (g) => { await createProgram(g); onDone(); }} /> : <div className="panel list">
+      {tab === "custom" ? <ProgramBuilder draftKey="program" saveLabel="Start this program" onSave={async (g) => { await createProgram(g); onDone(); }} /> : <div className="panel list">
         {tab === "split" ? TEMPLATES.map((x) => (
           <button key={x.id} className="sess-row" onClick={() => setT(x)}><div><div className="name" style={{ fontSize: "1.3rem" }}>{x.name}</div><div className="dim small">{x.blurb}</div></div><span className="pill">{x.opts ? "Custom" : `${x.sessions} days`}</span></button>
         )) : PROGRAMS.map((x) => (

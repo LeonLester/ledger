@@ -26,7 +26,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], navigateFallbackDenylist: [/^\/api\//],
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"], globIgnores: ["**/roboto-{cyrillic,cyrillic-ext,math,symbols,vietnamese}-*"], navigateFallbackDenylist: [/^\/api\//],
         // the pose model and WASM runtime are large, so they are cached the first time pose tracking runs instead of at install
         runtimeCaching: [{ urlPattern: /^\/(mediapipe|models)\//, handler: "CacheFirst", options: { cacheName: "pose", expiration: { maxEntries: 8 } } }],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

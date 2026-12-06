@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { db } from "./db";
 import { markAllDirty, resetRemote } from "./sync";
 import { setFormulas } from "./lib/formulas";
-import seedJson from "./data/seed.json";
+import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
 import { linkPrev, moveGroup, relabel, runs } from "./lib/groups";
 import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, Session, Settings, SetLog, Unit } from "./types";
@@ -16,7 +16,9 @@ import { buildFitNotes, parseFitNotes, FN_MESO, FN_PREFIX, type FnSummary } from
 import { TEMPLATES } from "./data/templates";
 import type { Generated } from "./data/templates";
 
-const seed = seedJson as unknown as Seed;
+const seed = baseJson as unknown as Pick<Seed, "targets" | "landmarks" | "split">;
+/** The sample history is large, so it is fetched only when someone loads it. */
+const fullSeed = async () => (await import("./data/seed.json")).default as unknown as Seed;
 const ATHLETE = "me";
 const DEFAULTS: Settings = {
   athleteId: ATHLETE, mode: "feedback", unit: "kg", bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25], restSec: 150,
@@ -194,6 +196,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async loadSample() {
+    const seed = await fullSeed();
     const sessions: Session[] = seed.sessions.map((s) => ({ ...s, athleteId: ATHLETE, status: "done" as const }));
     const maxWeek = Math.max(...sessions.filter((s) => s.meso === DEFAULTS.activeMeso).map((s) => s.week));
     await db.transaction("rw", [db.settings, db.mesos, db.sessions, db.kv, db.feedback, db.adjustments, db.bodyweight], async () => {
