@@ -13,7 +13,7 @@ import { CoachInbox } from "./CoachInbox";
 import type { SplitRow } from "../data/templates";
 
 export function Plan() {
-  const { mesos, settings, adjustments, muscleOf, setSettings, feedback, split: globalSplit, saveSplit, saveMeso, say } = useStore();
+  const { mesos, settings, adjustments, muscleOf, setSettings, feedback, split: globalSplit, saveSplit, saveMeso, say, sessions } = useStore();
   const [view, setView] = useState<"plan" | "sheet" | "sets">("plan");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<SplitRow[] | null>(null);
@@ -25,6 +25,33 @@ export function Plan() {
   if (picking) return <div className="stack-lg"><div className="page-head"><div><h1>New program</h1><p className="sub">It becomes your active block. Earlier blocks and logs stay.</p></div><button className="btn ghost" onClick={() => setPicking(false)}>Cancel</button></div><ProgramPicker onDone={() => setPicking(false)} /></div>;
   if (!meso) return null;
   if (editing) return <div className="stack-lg"><div className="page-head"><div><h1>Edit sessions</h1><p className="sub">{meso.name}</p></div></div><MesoEditor meso={meso} week={week} onClose={() => setEditing(false)} /></div>;
+  const nWeeks = meso.weeks.length;
+  const lastDeload = meso.deload !== false && nWeeks > 2;
+  /** Adds a week as a copy of the selected one (or the week before the deload when the deload is selected). It goes in ahead of the deload unless that week already has logs or feedback, which are tied to the week number. */
+  const addWeek = () => {
+    const src = meso.weeks.find((w) => w.week === week && !(lastDeload && w.week === nWeeks)) ?? meso.weeks[lastDeload ? nWeeks - 2 : nWeeks - 1];
+    if (!src) return;
+    const used = sessions.some((x) => x.meso === meso.id && x.week >= nWeeks) || adjustments.some((a) => a.meso === meso.id && a.week >= nWeeks) || feedback.some((f) => f.meso === meso.id && f.week >= nWeeks);
+    const before = lastDeload && !used;
+    const no = before ? nWeeks : nWeeks + 1;
+    const copy = { ...JSON.parse(JSON.stringify(src)), week: no };
+    const weeks = before ? [...meso.weeks.slice(0, nWeeks - 1), copy, { ...meso.weeks[nWeeks - 1], week: nWeeks + 1 }] : [...meso.weeks, copy];
+    const at = no - 1, srcAt = src.week - 1;
+    const volTargets = meso.volTargets ? Object.fromEntries(Object.entries(meso.volTargets).map(([m, v]) => { const a = v.slice(); while (a.length < nWeeks) a.push(null); a.splice(at, 0, a[srcAt] ?? null); return [m, a]; })) : undefined;
+    saveMeso({ ...meso, weeks, ...(volTargets ? { volTargets } : {}) });
+    if (before && settings.activeMeso === meso.id && settings.week === nWeeks) setSettings({ week: nWeeks + 1 });
+    setWeek(no);
+    say(before ? `Week ${no} added before the deload, a copy of week ${src.week}` : `Week ${no} added, a copy of week ${src.week}`);
+  };
+  const canDrop = nWeeks > 1 && !sessions.some((x) => x.meso === meso.id && x.week === nWeeks) && !adjustments.some((a) => a.meso === meso.id && a.week === nWeeks) && !feedback.some((f) => f.meso === meso.id && f.week === nWeeks);
+  const dropWeek = () => {
+    if (!confirm(`Remove week ${nWeeks} from ${meso.name}? Nothing is logged in it.`)) return;
+    const volTargets = meso.volTargets ? Object.fromEntries(Object.entries(meso.volTargets).map(([m, v]) => [m, v.slice(0, nWeeks - 1)])) : undefined;
+    saveMeso({ ...meso, weeks: meso.weeks.slice(0, -1), ...(volTargets ? { volTargets } : {}) });
+    if (week === nWeeks) setWeek(nWeeks - 1);
+    if (settings.activeMeso === meso.id && settings.week === nWeeks) setSettings({ week: nWeeks - 1 });
+    say(`Week ${nWeeks} removed`);
+  };
   const base = meso.weeks.find((w) => w.week === week);
   const own = base?.split;
   const split = own ?? globalSplit;
@@ -38,6 +65,8 @@ export function Plan() {
       <div className="row wrap">
         <Seg value={mesoId} onChange={(v) => { setMesoId(v); setWeek(1); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Mesocycle" />
         <Seg value={week} onChange={setWeek} options={meso.weeks.map((w) => ({ v: w.week, label: `W${w.week}` }))} label="Week" />
+        <button className="btn sm" onClick={addWeek}>Add week</button>
+        {canDrop && <button className="btn sm ghost" onClick={dropWeek}>Remove last week</button>}
       </div>
       {mesoId !== settings.activeMeso && <div className="row"><span className="dim small">This is an earlier block.</span><button className="btn sm" onClick={() => setSettings({ activeMeso: mesoId, week })}>Make it active</button></div>}
 
