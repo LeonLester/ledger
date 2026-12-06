@@ -1,0 +1,35 @@
+import { jointProfile, leverProfile, torqueNm } from "../src/lib/leverpath.ts";
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const near = (a, b, e) => Math.abs(a - b) <= e;
+// 3 reps, 30 fps. The force point moves 60 cm along a 45 degree line. The load rises 0.5 cm per cm of travel at first, 1.5 at the end.
+const px = 0.5; // cm per px
+const pts = (fn) => { const L = [], F = []; for (let i = 0; i <= 270; i++) { const t = i / 30, ph = (t % 3) / 3, u = ph < 0.5 ? ph * 2 : 2 - ph * 2; const [s, h] = fn(u); L.push({ t, x: 100, y: 400 - h / px }); F.push({ t, x: 200 + (s * Math.SQRT1_2) / px, y: 300 - (s * Math.SQRT1_2) / px }); } return { L, F }; };
+// travel s = 60u, rise h = 60 * (0.5u + 0.5u^2) -> slope 0.5 at start, 1.5 at end
+const a = pts((u) => [60 * u, 60 * (0.5 * u + 0.5 * u * u)]);
+const r = leverProfile(a.L, a.F, px);
+ok(r && r.reps.length === 3, "finds 3 reps");
+ok(near(r.travel, 60, 4), "force point travel is 60 cm, got " + r?.travel);
+ok(near(r.rise, 60, 4), "load rise is 60 cm, got " + r?.rise);
+ok(near(r.ratio, 1, 0.05) && r.verdict === "even", "mean ratio 1");
+ok(r.prof[0] < 0.75 && r.prof[9] > 1.25 && r.prof[0] < r.prof[5] && r.prof[5] < r.prof[9], "curve rises from 0.5 to 1.5: " + r.prof.map((v) => v.toFixed(2)).join(" "));
+const b = pts((u) => [60 * u, 90 * u]);
+const rb = leverProfile(b.L, b.F, px);
+ok(near(rb.ratio, 1.5, 0.08) && rb.verdict === "disadvantage", "ratio 1.5 is a disadvantage, got " + rb?.ratio);
+ok(rb.prof.every((v) => near(v, 1.5, 0.15)), "flat curve at 1.5");
+ok(leverProfile(a.L.slice(0, 4), a.F.slice(0, 4), px) === null, "too short gives null");
+const flat = a.L.map((p) => ({ ...p, y: 400 }));
+ok(leverProfile(flat, a.F, px) === null, "load that never rises gives null");
+// joint 20 cm to the side of a vertical push: lever arm 20 cm all the way, angle read back
+const fr = a.L.map((p, i) => ({ ang: { knee: 90 + (i % 90) / 3 }, pos: { knee: [20, 0] } }));
+const jp = jointProfile(r, fr, ["knee", "hip"]);
+ok(jp.length === 1 && jp[0].id === "knee", "joint with no frames is left out");
+const f45 = a.F[a.F.length - 1];
+ok(jp[0].arm.length === 10 && jp[0].ang.length === 10, "ten steps per joint");
+ok(near(torqueNm(100, 20), 196.2, 0.1), "100 kg on a 20 cm arm is 196 N m");
+const v = pts((u) => [60 * u, 60 * u]);
+const vf = v.L.map(() => ({ ang: { hip: 100 }, pos: { hip: [0, 0] } }));
+const vr = leverProfile(v.L, v.F.map((p) => ({ ...p, x: 200 })), px);
+const jv = jointProfile(vr, vf.map((x, i) => ({ ang: x.ang, pos: { hip: [30, 0] } })), ["hip"]);
+ok(jv.length === 1 && jv[0].arm.every((x) => near(x, 30, 3)), "vertical push, joint 30 cm to the side: arm 30 cm, got " + jv[0]?.arm.join(" "));
+if (fails) process.exit(1); console.log("lever path tests ok");

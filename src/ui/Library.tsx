@@ -7,8 +7,9 @@ import { muscleColor } from "../lib/groups";
 import { suggestContrib } from "../lib/muscles";
 import { defaultIncrement } from "../lib/math";
 import { DEFAULT_RIR_TYPES } from "../lib/rir";
-import type { ExerciseDef, Unit } from "../types";
+import type { ExerciseDef, MechSpec, Unit } from "../types";
 import { DecBox, Seg, Sheet } from "./common";
+import { LeverCurves, LeverVideoTool } from "./LeverVideo";
 import { distFit, extraLoad, r1, trueRes } from "../lib/mech";
 
 const SHARES = [0.25, 0.33, 0.5, 0.75, 1];
@@ -78,13 +79,15 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
   const def = name ? library[name] : undefined;
   const [f, setF] = useState({
     name: def?.name ?? initialName ?? "", muscle: def?.muscle ?? "", unit: (def?.unit ?? "kg") as Unit, step: String(def?.increment ?? 2.5),
-    bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "",
+    bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "", filler: !!def?.filler,
   });
   const [pg, setPg] = useState<{ kind: ProgKind; hold: number; step: number | null; maxSets: number | null; pct: number; ref: number | null; per: number }>({ kind: def?.prog?.kind ?? "double", hold: def?.prog?.hold ?? 3, step: def?.prog?.step ?? null, maxSets: def?.prog?.maxSets ?? null, pct: def?.prog?.pct ?? 75, ref: def?.prog?.ref ?? null, per: def?.prog?.pctPerRep ?? 1 });
   const [mode, setMode] = useState<"none" | "dist" | "arm">(def?.ma ? def.ma.kind ?? "dist" : def?.lever ? "arm" : "none");
   const [ma, setMa] = useState({ dxVer: def?.ma?.dxVer ?? def?.lever?.loadArm ?? 0, dx: def?.ma?.dx ?? def?.lever?.userArm ?? 0 });
   const bwNow = useStore.getState().extrasOf(name ?? "").bw ?? (useStore.getState().bodyweight.length ? [...useStore.getState().bodyweight].sort((x, y) => x.date.localeCompare(y.date)).slice(-1)[0].kg : 0);
   const [probe, setProbe] = useState(100);
+  const [video, setVideo] = useState(false);
+  const [meas, setMeas] = useState<MechSpec | null>(def?.ma?.prof ? def.ma : null);
   const extra = extraLoad({ base: num(f.base) || 0, bwf: f.bwf, bw: bwNow, unit: f.unit });
   const types = useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES;
   const [rows, setRows] = useState<{ m: string; f: number }[]>(Object.entries(def?.contrib ?? {}).map(([m, v]) => ({ m, f: v })));
@@ -101,8 +104,8 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
     const contrib = Object.fromEntries(rows.filter((r) => r.m.trim() && r.m.trim() !== f.muscle.trim() && r.f > 0).map((r) => [r.m.trim(), r.f]));
     setExercise(key, {
       muscle: f.muscle.trim(), unit: f.unit, increment: num(f.step) || defaultIncrement(f.unit),
-      contrib: Object.keys(contrib).length ? contrib : undefined, bwf: f.bwf || undefined, base: num(f.base) || undefined, note: f.note.trim() || undefined, rirType: f.rirType || undefined,
-      ma: mode !== "none" && distFit(ma) ? { dxVer: ma.dxVer, dx: ma.dx, kind: mode } : undefined,
+      contrib: Object.keys(contrib).length ? contrib : undefined, bwf: f.bwf || undefined, base: num(f.base) || undefined, note: f.note.trim() || undefined, rirType: f.rirType || undefined, filler: f.filler || undefined,
+      ma: mode !== "none" && distFit(ma) ? { dxVer: ma.dxVer, dx: ma.dx, kind: mode, ...(meas && meas.dxVer === ma.dxVer && meas.dx === ma.dx ? { prof: meas.prof, joints: meas.joints, at: meas.at } : {}) } : undefined,
       lever: undefined,
       prog: pg.kind === "double" ? undefined : { kind: pg.kind, ...(pg.kind === "step" ? { hold: pg.hold, step: pg.step ?? undefined } : {}), ...(pg.kind === "triple" && pg.maxSets ? { maxSets: pg.maxSets } : {}), ...(pg.kind === "amrap" ? { pctPerRep: pg.per } : {}), ...(pg.kind === "pct" ? { pct: pg.pct, ref: pg.ref ?? undefined } : {}) },
     });
@@ -180,6 +183,9 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
                 : "Measure both from the pivot, in any unit. It is the same ratio as the distances: plates 120 cm out and handle 80 cm out means 1.5 kg at the handle per kg of plates, with the arm level. For the change through the arc, use Machines."}</p>
             </>
           )}
+          <button className="btn" onClick={() => setVideo(!video)}>{video ? "Close video measure" : "Measure from video"}</button>
+          {video && <LeverVideoTool onApply={(m) => { setMode("dist"); setMa({ dxVer: m.dxVer, dx: m.dx }); setMeas(m); setVideo(false); say("Curves filled in. Save the exercise to keep them."); }} />}
+          {meas && !video && meas.dxVer === ma.dxVer && meas.dx === ma.dx && <LeverCurves ma={meas} plates={probe} />}
           {(mode !== "none" && distFit(ma) || extra !== 0) && (
             <div className="row" style={{ alignItems: "end" }}>
               <label className="field" style={{ width: 110 }}><span>Weight ({f.unit})</span><DecBox value={probe} min={-500} max={2000} label="Example weight" onCommit={(n) => setProbe(n ?? 100)} /></label>
@@ -188,9 +194,19 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
           )}
         </div>
 
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={f.filler} onChange={(e) => setF({ ...f, filler: e.target.checked })} /><span>Filler: I can do this while I wait for equipment</span></label>
+
         <label className="field"><span>Note shown every time you log this exercise</span><textarea className="input" style={{ minHeight: 84, padding: 8 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Seat setting, grip, pin position" /></label>
 
         <button className="btn primary" onClick={save}>{name ? "Save" : "Add to library"}</button>
+        {name && Object.keys(library).length > 1 && (
+          <label className="field"><span>Same exercise as another one? Merge into</span>
+            <select className="input" value="" onChange={(e) => { const to = e.target.value; if (to && confirm(`Merge ${name} into ${to}? Plans and logs move to ${to}, and ${name} leaves the library.`)) { renameExercise(name, to); say(`${name} merged into ${to}`); onClose(); } }}>
+              <option value="">Choose an exercise</option>
+              {Object.keys(library).filter((k) => k !== name).sort().map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+          </label>
+        )}
         {name && def && onDuplicate && <button className="btn" onClick={() => {
           let k = 1; while (library[`${name} (${k})`]) k++;
           const copy = `${name} (${k})`; setExercise(copy, { ...def, name: copy }); say(`Duplicated as ${copy}. Rename it to tell the machines apart.`); onDuplicate(copy);

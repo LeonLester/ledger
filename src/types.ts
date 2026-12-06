@@ -24,7 +24,7 @@ export interface ExLog { letter: string; exercise: string; unit: Unit | null; ri
 export interface Muscle3 { pump: number; workload: number }
 export interface Session {
   id: string; athleteId: string; meso: string; week: number; name: string;
-  date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** note for the whole session */ note?: string;
+  date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** an out-of-program session, added by the lifter (travel, a different gym) */ extra?: boolean; /** name of the planned session this one stands in for */ replaces?: string; /** note for the whole session */ note?: string;
 }
 export interface Feedback {
   id: string; athleteId: string; sessionId: string; meso: string; week: number; muscle: string;
@@ -42,7 +42,14 @@ export interface LeverSpec {
   path: "arc" | "fixed"; /** fixed pull direction in degrees from level */ pull: number;
 }
 /** how far the load rises and how far the limb travels, any length unit: true resistance is the logged load times rise over travel */
-export interface MechSpec { dxVer: number; dx: number; /** the two numbers are distances travelled or lever arm lengths; the ratio is the same */ kind?: "dist" | "arm" }
+/** a joint through the stroke, read at ten even steps of the force point's travel: its angle in degrees and the distance from the joint to the line of the resistance in cm */
+export interface JointCurve { id: string; ang: number[]; arm: number[] }
+export interface MechSpec {
+  dxVer: number; dx: number; /** the two numbers are distances travelled or lever arm lengths; the ratio is the same */ kind?: "dist" | "arm";
+  /** from video: kg felt per kg of plates in each tenth of the stroke */ prof?: number[];
+  /** from video: joint angles and resistance lever arms in each tenth of the stroke */ joints?: JointCurve[];
+  /** when it was measured */ at?: number;
+}
 export type ProgKind = "double" | "dynamic" | "triple" | "linear" | "step" | "amrap" | "pct";
 /** how the next session's load is chosen for one exercise */
 export interface ProgSpec { kind: ProgKind; /** step: sessions to stay on a load */ hold?: number; /** step: kg added per step */ step?: number; /** triple: most sets before the load goes up */ maxSets?: number; /** amrap: percent added to the next load for every rep above the planned reps on the last set */ pctPerRep?: number; /** pct: percent of the reference 1RM, and that 1RM in kg (blank = best estimate from the log) */ pct?: number; ref?: number }
@@ -51,6 +58,7 @@ export interface ExerciseDef {
   /** secondary muscles and the share of a set each one earns (0 to 1) */ contrib?: Record<string, number>;
   /** share of bodyweight that counts as load (pull-up 1, dip 0.9) */ bwf?: number;
   /** kg on the implement with no plates, for example a leg press sled */ base?: number;
+  /** a filler: can be done early whenever the planned equipment is taken, for example calves on an upper body day */ filler?: boolean;
   /** note shown every time this exercise is logged */ note?: string;
   /** RIR type a new plan row starts with */ rirType?: string;
   /** load progression scheme, double progression when missing */ prog?: ProgSpec;
@@ -60,7 +68,7 @@ export interface ExerciseDef {
 
 export interface Settings {
   athleteId: string; mode: Mode; unit: Unit; bar: number; plates: number[]; restSec: number;
-  theme: "auto" | "dark" | "light"; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
+  restNotify?: boolean; theme: "auto" | "dark" | "light"; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
   fx?: import("./lib/formulas").Formulas; onboarded?: boolean; effort?: "rir" | "rpe"; sex?: "m" | "f"; tms?: Partial<Record<LiftKey, number>>; liftMap?: Partial<Record<LiftKey, string>>;
 }
 export interface Seed {
