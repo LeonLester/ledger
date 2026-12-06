@@ -65,12 +65,13 @@ export function useVerifyLink() {
 /** Small status chip: how many changes wait to sync, or that the device is offline. Tap to retry. */
 export function SyncChip() {
   const { status, pending, error } = useSync();
+  const say = useStore((s) => s.say);
   if (status === "idle" && pending === 0) return null;
   const off = status === "offline", bad = status === "error";
   const text = status === "syncing" ? "Syncing" : off ? `Offline${pending ? `, ${pending} waiting` : ""}` : bad ? `Not synced${pending ? `, ${pending} waiting` : ""}` : `${pending} waiting`;
   return (
-    <button className={`syncchip ${off ? "warn" : bad ? "bad" : ""}`} onClick={() => void syncNow()} title={error ?? "Tap to sync now"} aria-label={`${text}. Tap to sync now.`}>
-      {off ? <CloudOff size={14} /> : <RefreshCw size={14} className={status === "syncing" ? "spin" : ""} />}{text}
+    <button className={`syncchip ${off ? "warn" : bad ? "bad" : ""}`} onClick={() => { void syncNow(); say(error && bad ? `${text}. ${error}` : `${text}. Syncing now`); }} title={error ?? "Tap to sync now"} aria-label={`${text}. Tap to sync now.`}>
+      {off ? <CloudOff size={14} /> : <RefreshCw size={14} className={status === "syncing" ? "spin" : ""} />}<span className="sc-t">{text}</span>{pending > 0 && <span className="sc-n num">{pending}</span>}
     </button>
   );
 }
