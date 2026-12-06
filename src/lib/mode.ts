@@ -7,10 +7,10 @@ export const useAdvanced = create<{ pref: boolean | null; set(v: boolean): void 
   pref: read(),
   set: (v) => { try { localStorage.setItem(KEY, v ? "1" : "0"); } catch { /* blocked */ } set({ pref: v }); },
 }));
-/** True when the full toolset should show. The default follows the role: coaches yes, clients no. */
-export const useShowAdvanced = (role: "athlete" | "coach" | undefined) => {
+/** True when the full toolset should show. An admin's setting on the account wins. Otherwise the device choice, then the role: coaches yes, clients no. */
+export const useShowAdvanced = (user: { role: "athlete" | "coach"; tools?: boolean | null } | null | undefined) => {
   const pref = useAdvanced((s) => s.pref);
-  return pref ?? role === "coach";
+  return user?.tools ?? pref ?? user?.role === "coach";
 };
 /** Screens a client sees in simple mode. */
 export const SIMPLE_TABS = new Set(["train", "plan", "progress", "more"]);

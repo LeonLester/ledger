@@ -169,7 +169,7 @@ export function More() {
   const [samples, setSamples] = useState(false);
   const [code, setCode] = useState("");
   const acct = useSync();
-  const showAll = useShowAdvanced(acct.user?.role);
+  const showAll = useShowAdvanced(acct.user);
   const setAdv = useAdvanced((x) => x.set);
   const file = useRef<HTMLInputElement>(null);
   const muscles = [...new Set(Object.values(library).map((d) => d.muscle))].sort();
@@ -221,8 +221,8 @@ export function More() {
           <label className="field" style={{ flex: 2 }}><span>Plates per side (kg)</span><input className="input num" defaultValue={settings.plates.join(", ")} onBlur={(e) => setSettings({ plates: e.target.value.split(/[ ,]+/).map(Number).filter((n) => n > 0) })} /></label></div>
         <div className="field"><span>Effort scale</span><Seg full value={settings.effort ?? "rir"} onChange={(effort) => setSettings({ effort })} options={[{ v: "rir", label: "RIR" }, { v: "rpe", label: "RPE" }]} label="Effort scale" /></div>
         <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-          <input type="checkbox" style={{ marginTop: 4 }} checked={showAll} onChange={(e) => setAdv(e.target.checked)} />
-          <span><span>Show all tools</span><div className="faint xs">Adds Volume, Exercises, Machines, Rep max and the experimental bar path, pose and scale tools. Off keeps the app to Train, Plan, Progress and More.</div></span>
+          <input type="checkbox" style={{ marginTop: 4 }} checked={showAll} disabled={acct.user?.tools != null} onChange={(e) => setAdv(e.target.checked)} />
+          <span><span>Show all tools</span><div className="faint xs">Adds Volume, Exercises, Machines, Rep max and the experimental bar path, pose and scale tools. Off keeps the app to Train, Plan, Progress and More.{acct.user?.tools != null ? " Set for your account by the admin." : ""}</div></span>
         </label>
         <div className="field"><span>Theme</span><Seg full value={settings.theme} onChange={(theme) => { setSettings({ theme }); }} options={[{ v: "auto", label: "System" }, { v: "dark", label: "Dark" }, { v: "light", label: "Light" }]} /></div>
         <div className="field"><span>Language</span><Seg full value={getLang()} onChange={(l) => l !== getLang() && setLang(l)} options={[{ v: "en", label: "English" }, { v: "el", label: "Ελληνικά" }]} label="Language" /></div>

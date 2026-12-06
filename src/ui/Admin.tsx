@@ -4,7 +4,7 @@ import { api } from "../api";
 import { HOME } from "../native";
 import { useStore } from "../store";
 
-interface U { id: string; name: string; email: string; role: "athlete" | "coach"; created: number; google: number; password: number; verified: number; coach: string | null; last: number | null; clients: number }
+interface U { id: string; name: string; email: string; role: "athlete" | "coach"; created: number; tools: number | null; google: number; password: number; verified: number; coach: string | null; last: number | null; clients: number }
 interface Req { id: string; name: string; email: string; note: string | null; created: number }
 interface Inv { id: string; token: string; email: string | null; note: string | null; created: number; expires: number; used: number | null; usedBy: string | null }
 interface Overview { stats: { users: number; coaches: number; week: number }; users: U[]; requests: Req[]; invites: Inv[] }
@@ -83,13 +83,14 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <input className="input" placeholder="Find a name or email" aria-label="Find a user" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="lib-scroll" tabIndex={0} aria-label="Users table">
           <table className="lib">
-            <thead><tr><th className="lib-n">Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Active</th><th>Via</th><th /></tr></thead>
+            <thead><tr><th className="lib-n">Name</th><th>Email</th><th>Role</th><th>Tools</th><th>Joined</th><th>Active</th><th>Via</th><th /></tr></thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
                   <td className="lib-n" title={u.name}>{u.name}</td>
                   <td style={{ padding: "0 8px" }}>{u.email}{!u.verified && <span className="pill warn" style={{ marginLeft: 8 }}>Unverified</span>}</td>
                   <td style={{ padding: "0 8px" }}>{u.role}{u.role === "coach" ? ` (${u.clients})` : u.coach ? `, ${u.coach}` : ""}</td>
+                  <td style={{ padding: "0 8px" }}><select className="input" style={{ minHeight: 32, padding: "0 4px" }} aria-label={`Tools for ${u.name}`} value={u.tools == null ? "default" : u.tools === 1 ? "all" : "basic"} onChange={(e) => void act("/api/admin/tools", { userId: u.id, kind: e.target.value }, `Tools set for ${u.name}`)}><option value="default">Default</option><option value="all">All tools</option><option value="basic">Basic only</option></select></td>
                   <td style={{ padding: "0 8px" }}>{day(u.created)}</td>
                   <td style={{ padding: "0 8px" }}>{day(u.last)}</td>
                   <td style={{ padding: "0 8px" }}>{[u.google ? "Google" : "", u.password ? "Password" : ""].filter(Boolean).join(" + ")}</td>

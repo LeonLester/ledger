@@ -46,7 +46,7 @@ function EffCell({ rir, rpe, placeholder, label, onChange }: { rir: number | nul
 
 export function SessionView({ id }: { id: string }) {
   const st = useStore();
-  const showAdv = useShowAdvanced(useSync((s) => s.user?.role));
+  const showAdv = useShowAdvanced(useSync((s) => s.user));
   const { sessions, settings, mesos, adjustments, library, feedback, muscleOf, closeSession, updateEx, toggleSet, bodyweight, split } = st;
   const sess = sessions.find((s) => s.id === id);
   const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" } | null>(null);

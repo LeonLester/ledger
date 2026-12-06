@@ -72,11 +72,11 @@ async function limited(db: D1Database, key: string, limit: number, windowSec: nu
 }
 const ipOf = (req: Request) => req.headers.get("cf-connecting-ip") ?? "";
 
-interface User { id: string; email: string; name: string; role: "athlete" | "coach"; coach_id: string | null; invite: string | null; google_sub?: string | null; email_verified?: number; consent?: number | null; notify?: number }
+interface User { id: string; email: string; name: string; role: "athlete" | "coach"; coach_id: string | null; invite: string | null; google_sub?: string | null; email_verified?: number; consent?: number | null; notify?: number; tools?: number | null }
 /** Admins are listed by email in the ADMIN_EMAILS secret. Only a Google-verified sign-in counts, so nobody can claim an admin address by signing up with it. */
 let ADMINS: string[] = [];
 const isAdmin = (u: User) => !!u.google_sub && ADMINS.includes(u.email.toLowerCase());
-const pub = (u: User, coachName?: string | null) => ({ id: u.id, email: u.email, name: u.name, role: u.role, coachId: u.coach_id, coachName: coachName ?? null, invite: u.role === "coach" ? u.invite : null, admin: isAdmin(u), emailVerified: !!u.email_verified, consent: u.consent ?? null, notify: u.notify !== 0 });
+const pub = (u: User, coachName?: string | null) => ({ id: u.id, email: u.email, name: u.name, role: u.role, coachId: u.coach_id, coachName: coachName ?? null, invite: u.role === "coach" ? u.invite : null, admin: isAdmin(u), emailVerified: !!u.email_verified, consent: u.consent ?? null, notify: u.notify !== 0, tools: u.tools == null ? null : u.tools === 1 });
 
 /** A short device name from the User-Agent, shown in the list of signed-in devices. */
 function deviceLabel(req: Request) {
@@ -422,7 +422,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   if (path.startsWith("/api/admin/")) {
     if (!isAdmin(me)) return fail(403, "Admins only.");
     if (path === "/api/admin/overview" && req.method === "GET") {
-      const users = (await db.prepare(`SELECT u.id, u.name, u.email, u.role, u.created, u.google_sub IS NOT NULL AS google, u.hash != '' AS password, u.email_verified AS verified, c.name AS coach,
+      const users = (await db.prepare(`SELECT u.id, u.name, u.email, u.role, u.created, u.google_sub IS NOT NULL AS google, u.hash != '' AS password, u.email_verified AS verified, u.tools, c.name AS coach,
         (SELECT MAX(updated) FROM docs d WHERE d.user_id = u.id) AS last,
         (SELECT COUNT(*) FROM users k WHERE k.coach_id = u.id) AS clients
         FROM users u LEFT JOIN users c ON c.id = u.coach_id ORDER BY u.created DESC LIMIT 1000`).all<Record<string, unknown>>()).results;
@@ -447,6 +447,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
       const uid = String(b.userId ?? "");
       if (b.approve) await db.prepare("UPDATE users SET role = 'coach', invite = COALESCE(invite, ?) WHERE id = ?").bind(code(), uid).run();
       await db.prepare("DELETE FROM coach_requests WHERE user_id = ?").bind(uid).run();
+      return json({ ok: true });
+    }
+    if (path === "/api/admin/tools" && req.method === "POST") {
+      const v = b.kind === "all" ? 1 : b.kind === "basic" ? 0 : b.kind === "default" ? null : undefined;
+      if (v === undefined) return fail(400, "Unknown setting.");
+      await db.prepare("UPDATE users SET tools = ? WHERE id = ?").bind(v, String(b.userId ?? "")).run();
+      await poke(env, String(b.userId ?? ""));
       return json({ ok: true });
     }
     if (path === "/api/admin/reset" && req.method === "POST") {

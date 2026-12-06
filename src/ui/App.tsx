@@ -33,7 +33,7 @@ function Drawer({ tab, onPick, onClose }: { tab: string; onPick: (t: string) => 
   const { user } = useSync();
   const avatar = useStore((s) => s.avatar);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
-  const adv = useShowAdvanced(user?.role);
+  const adv = useShowAdvanced(user);
   const items = [...TABS.filter((t) => (t.id !== "coach" || user?.role === "coach") && (adv || SIMPLE_TABS.has(t.id) || t.id === "coach")).map(({ id, label, Icon }) => ({ id: id as string, label, Icon })), ...(user?.admin ? [{ id: "admin", label: "Admin", Icon: Shield }] : [])];
   return (
     <div className="drawer-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -104,7 +104,7 @@ export function App() {
   const [entry, setEntry] = useState<"login" | "signup" | null>(() => (landingOk ? null : /#signup|invite=|coach=/.test(location.hash) ? "signup" : "login"));
   useEffect(() => { const h = (e: Event) => setTab((e as CustomEvent<"admin">).detail); window.addEventListener("ledger:tab", h); return () => window.removeEventListener("ledger:tab", h); }, []);
   const { phase, user } = useSync();
-  const adv = useShowAdvanced(user?.role);
+  const adv = useShowAdvanced(user);
   const unread = useSync(unreadCount);
   useVerifyLink();
   useEffect(() => { if (tab === "train" && !openSession) markSeen(); }, [tab, openSession, unread]);
