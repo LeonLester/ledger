@@ -60,7 +60,10 @@ let ctx: AudioContext | null = null;
 /** Call from a tap: unlocks audio for the beep and asks once for notification permission. */
 export async function primeAlarm() {
   try { ctx = ctx ?? new AudioContext(); if (ctx.state === "suspended") await ctx.resume(); } catch { /* no audio */ }
-  if (!isNative) return;
+  if (!isNative) {
+    try { if (restNotify && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission(); } catch { /* unsupported */ }
+    return;
+  }
   try {
     const p = await LocalNotifications.checkPermissions();
     const r = p.display === "granted" ? p : await LocalNotifications.requestPermissions();
@@ -72,8 +75,27 @@ export async function primeAlarm() {
   } catch { /* permission or plugin missing */ }
 }
 
+let restNotify = true;
+let webTimer: ReturnType<typeof setTimeout> | undefined;
+export const setRestNotify = (on: boolean) => { restNotify = on; if (!on) void cancelRest(); };
+
+/** Browser: a notification when the rest ends. Only shown while the page is hidden, because the page rings by itself when you are looking at it. */
+async function showWebRest() {
+  if (document.visibilityState === "visible") return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const o = { body: "Next set", tag: "rest", icon: "/icon-192.png", requireInteraction: false };
+    if (reg) await reg.showNotification("Rest over", o); else new Notification("Rest over", o);
+  } catch { /* notifications blocked */ }
+}
+
 export async function scheduleRest(at: number) {
-  if (!isNative) return;
+  if (!restNotify) return;
+  if (!isNative) {
+    clearTimeout(webTimer);
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") webTimer = setTimeout(() => void showWebRest(), Math.max(0, at - Date.now()));
+    return;
+  }
   try {
     await LocalNotifications.cancel({ notifications: [{ id: REST_ID }] });
     await LocalNotifications.schedule({ notifications: [{ id: REST_ID, title: "Rest over", body: "Next set", channelId: "rest", schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true }] });
@@ -81,6 +103,7 @@ export async function scheduleRest(at: number) {
 }
 
 export async function cancelRest() {
+  clearTimeout(webTimer);
   if (!isNative) return;
   try { await LocalNotifications.cancel({ notifications: [{ id: REST_ID }] }); } catch { /* none pending */ }
 }

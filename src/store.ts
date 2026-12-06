@@ -3,8 +3,8 @@ import { db } from "./db";
 import { markAllDirty, resetRemote } from "./sync";
 import { setFormulas } from "./lib/formulas";
 import seedJson from "./data/seed.json";
-import { cancelRest, primeAlarm, scheduleRest } from "./native";
-import { linkPrev, relabel, runs } from "./lib/groups";
+import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
+import { linkPrev, moveGroup, relabel, runs } from "./lib/groups";
 import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, Session, Settings, SetLog, Unit } from "./types";
 import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
@@ -61,11 +61,15 @@ interface State {
   extrasOf(ex: string): Pick<ExLog, "bwf" | "base" | "bw">;
   suggestAllContrib(): number;
   startSession(week: number, name: string): string;
+  /** an out-of-program session in a week, optionally standing in for a planned one */
+  addExtraSession(week: number, name: string, replaces?: string): string;
   closeSession(): void;
   updateEx(sessionId: string, idx: number, fn: (e: ExLog) => ExLog): void;
   toggleSet(sessionId: string, exIdx: number, setIdx: number): void;
   addExercise(sessionId: string, name: string, link?: boolean): void;
   linkExercise(sessionId: string, idx: number, link: boolean): void;
+  /** moves the exercise group (a superset moves whole) that contains idx one group up or down; letters stay as planned */
+  moveGroup(sessionId: string, idx: number, dir: -1 | 1): void;
   setSessionNote(sessionId: string, note: string): void;
   removeExercise(name: string): void;
   renameExercise(from: string, to: string): boolean;
@@ -252,6 +256,14 @@ export const useStore = create<State>((set, get) => ({
     return n;
   },
 
+  addExtraSession(week, name, replaces) {
+    const { settings, sessions } = get();
+    const id = `${settings.activeMeso}w${week}-x${Date.now().toString(36)}`;
+    const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name: name.trim().slice(0, 60) || "Extra session", date: isoDate(new Date()), status: "active", exercises: [], started: Date.now(), extra: true, ...(replaces ? { replaces } : {}) };
+    set({ sessions: [...sessions, s], openSession: id });
+    persistSession(s);
+    return id;
+  },
   startSession(week, name) {
     const { mesos, settings, sessions, library } = get();
     const id = `${settings.activeMeso}w${week}-${name}`;
@@ -286,6 +298,15 @@ export const useStore = create<State>((set, get) => ({
     const sessions = get().sessions.map((s) => {
       if (s.id !== sessionId) return s;
       const next = { ...s, exercises: s.exercises.map((e, i) => (i === idx ? fn(e) : e)) };
+      persistSession(next);
+      return next;
+    });
+    set({ sessions });
+  },
+  moveGroup(sessionId, idx, dir) {
+    const sessions = get().sessions.map((s) => {
+      if (s.id !== sessionId) return s;
+      const next = { ...s, exercises: moveGroup(s.exercises, idx, dir) };
       persistSession(next);
       return next;
     });
@@ -450,6 +471,7 @@ export const useStore = create<State>((set, get) => ({
     const total = sec ?? get().settings.restSec;
     const until = Date.now() + total * 1000;
     set({ rest: { until, total } });
+    setRestNotify(get().settings.restNotify !== false);
     void primeAlarm().then(() => scheduleRest(until));
   },
   stopRest() { set({ rest: null }); void cancelRest(); },

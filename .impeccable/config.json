@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-11-15T17:56:48.417Z",
         "reason": "Agent: gitignored Capacitor copy of dist; app palette is graphite and chalk per DESIGN.md, light theme is user-selectable"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/styles.css"
+        ],
+        "createdAt": "2026-11-26T12:45:04.532Z",
+        "reason": "assistant: .drawer is the full-height phone menu panel; its border-right is a neutral 1px hairline (--line) marking the panel edge, not a coloured accent stripe on a card"
       }
     ]
   }

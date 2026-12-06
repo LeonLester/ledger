@@ -1,0 +1,11 @@
+import { moveGroup } from "../.test-order-lib.mjs";
+const L = (...l) => l.map((letter) => ({ letter }));
+const names = (a) => a.map((x) => x.letter).join(",");
+const eq = (a, b, m) => { if (a !== b) { console.error("FAIL", m, a, b); process.exit(1); } };
+const base = L("A1", "B1", "B2", "C1");
+eq(names(moveGroup(base, 3, -1)), "A1,C1,B1,B2", "calves jumps above the superset");
+eq(names(moveGroup(base, 1, 1)), "A1,C1,B1,B2", "superset moves whole, from its first member");
+eq(names(moveGroup(base, 2, -1)), "B1,B2,A1,C1", "superset moves whole, from its second member");
+eq(moveGroup(base, 0, -1), base, "top stays");
+eq(moveGroup(base, 3, 1), base, "bottom stays");
+console.log("order tests ok");

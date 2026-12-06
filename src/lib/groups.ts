@@ -51,3 +51,15 @@ export function muscleColor(m: string): string {
   if (/^(Hamstrings|Glutes|Erectors)/.test(m)) return "#ffd966";
   return "#d5a6bd";
 }
+
+/** Moves the group (a superset moves whole) that holds item idx one group up or down. Letters are left as they are. */
+export function moveGroup<T extends L>(items: T[], idx: number, dir: -1 | 1): T[] {
+  const r = runs(items);
+  const groups: T[][] = [];
+  let at = 0;
+  items.forEach((e, i) => { if (r[i].first) groups.push([]); groups[groups.length - 1].push(e); if (i === idx) at = groups.length - 1; });
+  const to = at + dir;
+  if (to < 0 || to >= groups.length) return items;
+  [groups[at], groups[to]] = [groups[to], groups[at]];
+  return groups.flat();
+}

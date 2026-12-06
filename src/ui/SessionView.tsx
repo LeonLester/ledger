@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, StickyNote, Ruler, Trash2, Unlink2, Video } from "lucide-react";
+import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video } from "lucide-react";
 import { muscleColor, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { TechSheet } from "./Technique";
@@ -16,6 +16,8 @@ import { SessionComments } from "./CoachInbox";
 import type { ExLog, SetLog } from "../types";
 import { IntBox, Seg, Sheet } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
+
+const clock = (ms: number) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`; };
 
 function RepsCell({ s, placeholder, onChange }: { s: SetLog; placeholder: string; onChange: (v: { reps: number | null; myo?: number[] }) => void }) {
   const [t, setT] = useState(repsText(s));
@@ -52,6 +54,10 @@ export function SessionView({ id }: { id: string }) {
   const [adding, setAdding] = useState(false);
   const [linkNew, setLinkNew] = useState(false);
   const [sessionNote, setSessionNote] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const live = sess?.status === "active" && !!sess.started;
+  useEffect(() => { if (!live) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [live]);
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState<{ kind: "add" | "swap"; i: number; name: string } | null>(null);
   const allMuscles = useAllMuscles();
@@ -84,7 +90,7 @@ export function SessionView({ id }: { id: string }) {
     <div>
       <header className="top">
         <button className="btn ghost icon" onClick={closeSession} aria-label="Back to sessions"><ArrowLeft /></button>
-        <div><h2 style={{ lineHeight: 1 }}>{sess.name}</h2><div className="dim small">Week {sess.week}, {done} of {total} sets</div></div>
+        <div><h2 style={{ lineHeight: 1 }}>{sess.name}</h2><div className="dim small">Week {sess.week}, {done} of {total} sets{sess.started ? <span className="num">, {clock((sess.status === "done" ? sess.finished ?? now : now) - sess.started)}</span> : null}</div></div>
         {readOnly ? <button className="btn" onClick={() => st.reopenSession(id)}>Edit</button> : <button className="btn primary" onClick={() => (settings.mode === "sheet" ? st.finishSession(id, {}) : setFinishing(true))}>Finish</button>}
       </header>
 
@@ -92,6 +98,28 @@ export function SessionView({ id }: { id: string }) {
       <button className="note-line session-note" onClick={() => setSessionNote(true)} aria-label="Session note">
         {sess.note ? <span><b>Session:</b> {sess.note}</span> : <span className="faint">{readOnly ? "No session note" : "Add a note for this session"}</span>}
       </button>
+      {!readOnly && sess.exercises.length > 1 ? (
+        <button className="btn sm ghost" style={{ marginBottom: 16 }} onClick={() => setOrdering(true)}><ArrowUpDown size={16} /> Change order</button>
+      ) : null}
+      {ordering && (
+        <Sheet title="Exercise order" onClose={() => setOrdering(false)}>
+          <p className="dim small">Do a filler exercise while a machine is taken. Letters stay as planned, and a superset moves as one.</p>
+          <div className="panel list">
+            {sess.exercises.map((ex, i) => grp[i].first && (
+              <div key={ex.letter + ex.exercise + i} className="row between" style={{ padding: 8 }}>
+                <div style={{ minWidth: 0 }}>
+                  {sess.exercises.slice(i, i + grp[i].size).map((m) => <div key={m.letter} className="small"><b className="num">{m.letter}</b> {m.exercise}{library[m.exercise]?.filler ? <span className="faint"> (filler)</span> : null}{m.sets.some((s) => s.done) ? <span className="faint"> (started)</span> : null}</div>)}
+                </div>
+                <div className="row">
+                  <button className="btn ghost icon sm" aria-label={`Move ${ex.exercise} up`} disabled={i === 0} onClick={() => st.moveGroup(id, i, -1)}><ChevronUp size={18} /></button>
+                  <button className="btn ghost icon sm" aria-label={`Move ${ex.exercise} down`} disabled={i + grp[i].size >= sess.exercises.length} onClick={() => st.moveGroup(id, i, 1)}><ChevronDown size={18} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <button className="btn primary" onClick={() => setOrdering(false)}>Done</button>
+        </Sheet>
+      )}
       {sessionNote && (
         <Sheet title="Session note" onClose={() => setSessionNote(false)}>
           <textarea className="input" style={{ minHeight: 110, padding: 8 }} defaultValue={sess.note ?? ""} placeholder="Sleep, energy, injuries, gym crowd, anything that explains the day" onBlur={(e) => st.setSessionNote(id, e.target.value.trim())} />
@@ -129,7 +157,7 @@ export function SessionView({ id }: { id: string }) {
             <div className="ex-head">
               <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
               <div className="ex-name">{ex.exercise}</div>
-              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}</span>
+              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{def?.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}</span>
               <div className="row tools">
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>

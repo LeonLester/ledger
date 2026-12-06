@@ -1,13 +1,15 @@
-import { ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Check, Plus } from "lucide-react";
 import { useStore } from "../store";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
 import { SessionView } from "./SessionView";
-import { ModeMenu } from "./common";
+import { ModeMenu, Sheet } from "./common";
 import { installUpdate } from "../native";
 import { CoachInbox } from "./CoachInbox";
 
 export function Train() {
-  const { update, openSession, settings, mesos, sessions, adjustments, split, feedback, muscleOf, setSettings, startSession, resolveFeedback } = useStore();
+  const { update, openSession, settings, mesos, sessions, adjustments, split, feedback, muscleOf, setSettings, startSession, resolveFeedback, addExtraSession } = useStore();
+  const [adding, setAdding] = useState<{ name: string; replaces: string } | null>(null);
   if (openSession) return <SessionView id={openSession} />;
   const meso = mesos.find((m) => m.id === settings.activeMeso);
   if (!meso) return null;
@@ -19,9 +21,11 @@ export function Train() {
   const activeIds = new Set(sessions.filter((s) => s.status === "active").map((s) => s.id));
   const today = new Date().toLocaleDateString("en-US", { weekday: "long" });
   const flex = !!meso.flexible;
+  const extras = sessions.filter((s) => s.extra && s.meso === meso.id && s.week === week);
+  const replaced = new Set(extras.map((s) => s.replaces).filter(Boolean));
   const todaySess = flex ? undefined : weekSplit.find((s) => s.day === today)?.session;
   const todayName = planned.find((p) => p.name === todaySess || (todaySess === "Legs 1" && p.name === "Lower 1") || (todaySess === "Legs 2" && p.name === "Lower 2") || (!!todaySess && p.name.startsWith(todaySess + " ")))?.name;
-  const nextUp = flex ? planned.find((p) => !doneIds.has(`${meso.id}w${week}-${p.name}`))?.name : undefined;
+  const nextUp = flex ? planned.find((p) => !doneIds.has(`${meso.id}w${week}-${p.name}`) && !replaced.has(p.name))?.name : undefined;
   const suggestions = feedback.filter((f) => f.state === "pending" && f.delta != null && f.delta !== 0);
   const emph = (n: string) => flex ? undefined : weekSplit.find((s) => s.session === n || (n.startsWith("Lower") && s.session === n.replace("Lower", "Legs")))?.emphasis;
 
@@ -79,13 +83,33 @@ export function Train() {
               <div className="row">
                 {p.name === todayName && state !== "done" && <span className="pill acc">Today</span>}
                 {flex && p.name === nextUp && state !== "done" && <span className="pill acc">Next up</span>}
-                {state === "done" ? <span className="pill ok"><Check size={14} /> Logged</span> : state === "active" ? <span className="pill acc">In progress</span> : <span className="sess-state" aria-label="Not started" />}
+                {state !== "done" && replaced.has(p.name) ? <span className="pill">Replaced</span> : state === "done" ? <span className="pill ok"><Check size={14} /> Logged</span> : state === "active" ? <span className="pill acc">In progress</span> : <span className="sess-state" aria-label="Not started" />}
               </div>
             </button>
           );
         })}
         {planned.length === 0 && <div className="empty">No sessions planned for this week.</div>}
+        {extras.map((x) => (
+          <button key={x.id} className="sess-row" onClick={() => useStore.setState({ openSession: x.id })}>
+            <div><div className="name">{x.name}</div><div className="dim small">Added by you{x.replaces ? `, instead of ${x.replaces}` : ", on top of the plan"}</div></div>
+            {x.status === "done" ? <span className="pill ok"><Check size={14} /> Logged</span> : <span className="pill acc">In progress</span>}
+          </button>
+        ))}
       </section>
+      <button className="btn" onClick={() => setAdding({ name: "", replaces: "" })}><Plus size={16} /> Add a different session</button>
+      {adding && (
+        <Sheet title="Add a session" onClose={() => setAdding(null)}>
+          <p className="dim small">For a trip, a different gym or an unplanned day. You pick the exercises as you go.</p>
+          <label className="field"><span>Name</span><input className="input" autoFocus value={adding.name} placeholder="Hotel gym" onChange={(e) => setAdding({ ...adding, name: e.target.value })} /></label>
+          <label className="field"><span>Does it replace a planned session?</span>
+            <select className="input" value={adding.replaces} onChange={(e) => setAdding({ ...adding, replaces: e.target.value })}>
+              <option value="">No, it is on top of the plan</option>
+              {planned.filter((p) => !doneIds.has(`${meso.id}w${week}-${p.name}`)).map((p) => <option key={p.name} value={p.name}>Replaces {p.name}</option>)}
+            </select>
+          </label>
+          <button className="btn primary" onClick={() => { addExtraSession(week, adding.name, adding.replaces || undefined); setAdding(null); }}>Start session</button>
+        </Sheet>
+      )}
       {flex && planned.length > 0 && !nextUp && week < weeks[weeks.length - 1] && <button className="btn primary" onClick={() => setSettings({ week: week + 1 })}>Week {week} is done. Go to week {week + 1}</button>}
       {flex && <p className="faint xs">No fixed weekdays: train the sessions in order, whenever you can. The next one is marked.</p>}
     </div>
