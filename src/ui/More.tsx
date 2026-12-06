@@ -4,7 +4,7 @@ import { DEFAULT_RIR_TYPES } from "../lib/rir";
 import { getLang, setLang } from "../i18n";
 import { useStore } from "../store";
 import { sessionDate, sortSessions } from "../lib/selectors";
-import { DecBox, IntBox, MODE_NAMES, ModeMenu, Seg } from "./common";
+import { DecBox, Fold, IntBox, MODE_NAMES, ModeMenu, Seg, useView } from "./common";
 import { SamplePicker } from "./Samples";
 import { FitNotesImport } from "./FitNotesImport";
 import { DEFAULT_WARM, E1RM_LABEL, E1RM_TEXT, SCORE_LABEL, checkFormula, est1rm, formulas, parseWarm, warmText, compile, type E1rmKey, type ScoreKey } from "../lib/formulas";
@@ -27,8 +27,8 @@ function RirTypes() {
   const put = (t: typeof types) => setSettings({ rirTypes: t });
   const upd = (i: number, p: Partial<(typeof types)[number]>) => put(types.map((t, k) => (k === i ? { ...t, ...p } : t)));
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="RIR types">
-      <div><h3>RIR types</h3><p className="dim small">Give each kind of exercise its own effort target across a block. In Plan you choose a type per exercise and per training day, and its {rpe ? "RPE" : "RIR"} moves from the first week to the last build week. A deload week sits above the start.</p></div>
+    <section className="stack" aria-label="RIR types">
+      <div><p className="dim small">Give each kind of exercise its own effort target across a block. In Plan you choose a type per exercise and per training day, and its {rpe ? "RPE" : "RIR"} moves from the first week to the last build week. A deload week sits above the start.</p></div>
       <div className="stack" style={{ gap: 8 }}>
         <div className="row xs faint" style={{ flexWrap: "nowrap", gap: 8 }}><span style={{ flex: 1 }}>Name</span><span style={{ width: 64, textAlign: "center" }}>First week</span><span style={{ width: 64, textAlign: "center" }}>Last week</span><span style={{ width: 36 }} /></div>
         {types.map((t, i) => (
@@ -73,14 +73,14 @@ function ProfilePhoto() {
 function MyoSettings() {
   const { settings, setSettings } = useStore();
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="Myo-reps">
-      <div><h3>Myo-reps</h3><p className="dim small">Tap a set number while logging to make it a myo-rep set: do your reps, rest a few seconds, add a mini-set, and repeat. These settings decide how such a set counts toward weekly volume and how long the rests are.</p></div>
+    <section className="stack" aria-label="Myo-reps">
+      <div><p className="dim small">Tap a set number while logging to make it a myo-rep set: do your reps, rest a few seconds, add a mini-set, and repeat. These settings decide how such a set counts toward weekly volume and how long the rests are.</p></div>
       <div className="row" style={{ alignItems: "end" }}>
         <label className="field" style={{ flex: 1 }}><span>A myo set counts as (sets)</span><DecBox label="A myo set counts as (sets)" min={0} max={5} value={settings.myoSet ?? 1} onCommit={(n) => n != null && setSettings({ myoSet: n })} /></label>
         <label className="field" style={{ flex: 1 }}><span>Each mini-set adds (sets)</span><DecBox label="Each mini-set adds (sets)" min={0} max={2} value={settings.myoMini ?? 0} onCommit={(n) => n != null && setSettings({ myoMini: n })} /></label>
       </div>
       <label className="field"><span>Rest between mini-sets (seconds)</span><IntBox label="Rest between mini-sets (seconds)" min={5} max={120} value={settings.myoRest ?? 15} onCommit={(n) => n != null && setSettings({ myoRest: n })} /></label>
-      <p className="faint xs">Example: 1 and 0 counts every myo set as one set. 0.5 and 0 counts it as half a set. 1 and 0.25 counts an activation set plus 4 mini-sets as 2 sets. This only changes the Volume tab.</p>
+      <p className="faint xs">Example: 1 and 0 counts every myo set as one set. 0.5 and 0 counts it as half a set. 1 and 0.25 counts an activation set plus 4 mini-sets as 2 sets. This only changes the Volume view in Progress.</p>
     </section>
   );
 }
@@ -106,8 +106,7 @@ function MealcostLink() {
   const say = useStore((s) => s.say);
   const [code, setCode] = useState("");
   return (
-    <section className="panel stack" style={{ padding: 16 }}>
-      <h3>Mealcost</h3>
+    <section className="stack">
       {mc.linked ? (
         <>
           <p className="small">Connected. Your weigh-ins from Mealcost appear in Progress, Bodyweight and feed PR checks and strength scores. {mc.count ? `${mc.count} weigh-ins` : ""}{mc.last ? `, last read ${new Date(mc.last).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}.</p>
@@ -141,8 +140,7 @@ function FormulaSettings() {
   const text = fx.e1rm === "custom" ? custom : E1RM_TEXT[fx.e1rm];
   const f = (() => { try { return compile(text); } catch { return null; } })();
   return (
-    <section className="panel stack" style={{ padding: 16 }}>
-      <h3>Formulas</h3>
+    <section className="stack">
       <p className="dim small">These drive every estimate: e1RM on charts and PR checks, the rep max table, strength scores and warm-ups.</p>
       <label className="field"><span>Estimated 1RM formula</span>
         <select className="input" value={fx.e1rm} onChange={(e) => patch({ e1rm: e.target.value as E1rmKey })}>{(Object.keys(E1RM_LABEL) as E1rmKey[]).map((k) => <option key={k} value={k}>{E1RM_LABEL[k]}{k !== "custom" ? `: ${E1RM_TEXT[k]}` : ""}</option>)}</select></label>
@@ -166,6 +164,7 @@ function FormulaSettings() {
 export function More() {
   const st = useStore();
   const { settings, setSettings, library, sessions, split, muscleOf } = st;
+  const [view, setView] = useView("more", "profile", ["profile", "training", "data"] as const);
   const [samples, setSamples] = useState(false);
   const [code, setCode] = useState("");
   const acct = useSync();
@@ -190,9 +189,9 @@ export function More() {
 
   return (
     <div className="stack-lg">
-      <div className="page-head"><div><h1>More</h1><p className="sub">Settings and your data.</p></div></div>
+      <div className="page-head"><div><h1>More</h1></div><Seg full value={view} onChange={setView} label="Section" options={[{ v: "profile", label: "Profile" }, { v: "training", label: "Training" }, { v: "data", label: "Data" }]} /></div>
 
-
+      {view === "profile" && <>
       <section className="panel stack" style={{ padding: 16 }}>
         <h3>Account</h3>
         <div><b>{acct.user?.name}</b><div className="dim small">{acct.user?.email}{acct.user?.role === "coach" ? ", coach" : ""}</div></div>
@@ -209,8 +208,21 @@ export function More() {
           <button className="btn danger" onClick={() => confirm("Delete your account and all synced data? This cannot be undone. The copy on this device stays until you erase it.") && api("/api/account", undefined, "DELETE").then(() => logout(false)).catch((e) => st.say(e.message))}>Delete account</button></div>
       </section>
 
-      {acct.user?.role === "athlete" && <IntakeForm />}
 
+      <section className="panel stack" style={{ padding: 16 }}>
+        <h3>App</h3>
+        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          <input type="checkbox" style={{ marginTop: 4 }} checked={showAll} disabled={acct.user?.tools != null} onChange={(e) => setAdv(e.target.checked)} />
+          <span><span>Show all tools</span><div className="faint xs">Adds Volume and the Library (exercises, machines, rep max) with the experimental bar path, pose and scale tools. Off keeps the app to Train, Plan, Progress and More.{acct.user?.tools != null ? " Set for your account by the admin." : ""}</div></span>
+        </label>
+        <div className="field"><span>Theme</span><Seg full value={settings.theme} onChange={(theme) => { setSettings({ theme }); }} options={[{ v: "auto", label: "System" }, { v: "dark", label: "Dark" }, { v: "light", label: "Light" }]} /></div>
+        <div className="field"><span>Language</span><Seg full value={getLang()} onChange={(l) => l !== getLang() && setLang(l)} options={[{ v: "en", label: "English" }, { v: "el", label: "Ελληνικά" }]} label="Language" /></div>
+      </section>
+
+      {acct.user?.role === "athlete" && <IntakeForm />}
+      </>}
+
+      {view === "training" && <>
       <section className="panel stack" style={{ padding: 16 }}>
         <h3>Training</h3>
         <div className="row between"><div><b>Progression mode</b><div className="dim small">{MODE_NAMES[settings.mode] ?? settings.mode}</div></div><ModeMenu value={settings.mode} onChange={(mode) => setSettings({ mode })} /></div>
@@ -220,42 +232,14 @@ export function More() {
         <div className="row"><label className="field" style={{ flex: 1 }}><span>Bar (kg)</span><DecBox label="Bar (kg)" min={1} max={100} value={settings.bar} onCommit={(n) => n != null && setSettings({ bar: n })} /></label>
           <label className="field" style={{ flex: 2 }}><span>Plates per side (kg)</span><input className="input num" defaultValue={settings.plates.join(", ")} onBlur={(e) => setSettings({ plates: e.target.value.split(/[ ,]+/).map(Number).filter((n) => n > 0) })} /></label></div>
         <div className="field"><span>Effort scale</span><Seg full value={settings.effort ?? "rir"} onChange={(effort) => setSettings({ effort })} options={[{ v: "rir", label: "RIR" }, { v: "rpe", label: "RPE" }]} label="Effort scale" /></div>
-        <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-          <input type="checkbox" style={{ marginTop: 4 }} checked={showAll} disabled={acct.user?.tools != null} onChange={(e) => setAdv(e.target.checked)} />
-          <span><span>Show all tools</span><div className="faint xs">Adds Volume, Exercises, Machines, Rep max and the experimental bar path, pose and scale tools. Off keeps the app to Train, Plan, Progress and More.{acct.user?.tools != null ? " Set for your account by the admin." : ""}</div></span>
-        </label>
-        <div className="field"><span>Theme</span><Seg full value={settings.theme} onChange={(theme) => { setSettings({ theme }); }} options={[{ v: "auto", label: "System" }, { v: "dark", label: "Dark" }, { v: "light", label: "Light" }]} /></div>
-        <div className="field"><span>Language</span><Seg full value={getLang()} onChange={(l) => l !== getLang() && setLang(l)} options={[{ v: "en", label: "English" }, { v: "el", label: "Ελληνικά" }]} label="Language" /></div>
       </section>
 
+      <Fold title="Myo-reps" hint="How a myo set counts toward volume"><MyoSettings /></Fold>
+      <Fold title="RIR types" hint="Effort targets across a block"><RirTypes /></Fold>
+      <Fold title="Formulas" hint="e1RM, strength score and warm-ups"><FormulaSettings /></Fold>
+      </>}
 
-      <MyoSettings />
-      <RirTypes />
-      <FormulaSettings />
-      <MealcostLink />
-
-
-      {!isNative && (
-        <section className="panel stack" style={{ padding: 16 }}>
-          <h3>Get the app</h3>
-          <p className="dim small">Android: download the APK, open it and allow installs from your browser when asked. Updates then install from inside the app. iPhone and iPad: in Safari tap Share, then Add to Home Screen. On a computer, use the install icon in the address bar.</p>
-          <a className="btn primary" style={{ justifySelf: "start" }} href={APK_URL}><Download size={18} /> Download for Android</a>
-        </section>
-      )}
-
-      <section className="panel stack" style={{ padding: 16 }}>
-        <h3>App updates</h3>
-        <p className="dim small">Version: build {BUILD}{isNative ? " (Android app)" : ""}. {canUpdate ? "Updates download from GitHub and install over the current app. Your data stays." : "The web app updates itself. Reload after a new release if it has not already."}</p>
-        {st.updateNote && <p className="small" role="status">{st.updateNote}</p>}
-        <div className="row wrap"><button className="btn" onClick={async () => {
-          try {
-            if (canUpdate) { const u = await checkUpdate(true); useStore.setState({ update: u, updateNote: u && !u.available ? `You have the latest version (build ${u.current}).` : u ? `Build ${u.latest} is ready.` : "" }); }
-            else { const r = await checkWebUpdate(); useStore.setState({ updateNote: r === "unsupported" ? "Update checks work once the app is installed from the website." : "Checked. If a newer version exists it installs and reloads in a moment." }); }
-          } catch { useStore.setState({ updateNote: "Could not check for updates. Try again when online." }); }
-        }}>Check for updates</button>
-        {st.update?.available && <button className="btn primary" onClick={() => installUpdate(st.update!.url).then((r) => r.needsPermission && st.say("Allow installs from Ledger, then tap Download again")).catch(() => st.say("Could not download the update."))}>Download build {st.update.latest}</button>}</div>
-      </section>
-
+      {view === "data" && <>
       <section className="panel stack" style={{ padding: 16 }}>
         <h3>Your data</h3>
         <p className="dim small">Your log is stored on this device, works offline and syncs to your account. A backup file is still worth keeping. <a href="/privacy.html" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>Privacy notice</a>.</p>
@@ -272,6 +256,30 @@ export function More() {
         {samples && <SamplePicker onClose={() => setSamples(false)} />}
         <button className="btn danger" style={{ justifySelf: "start" }} onClick={() => confirm("Erase all your data, on this device and in your account? Back up first if you want to keep it.") && st.resetAll()}>Erase all data</button>
       </section>
+
+      <Fold title="Mealcost" hint="Read your weigh-ins from Mealcost"><MealcostLink /></Fold>
+
+      <section className="panel stack" style={{ padding: 16 }}>
+        <h3>App updates</h3>
+        <p className="dim small">Version: build {BUILD}{isNative ? " (Android app)" : ""}. {canUpdate ? "Updates download from GitHub and install over the current app. Your data stays." : "The web app updates itself. Reload after a new release if it has not already."}</p>
+        {st.updateNote && <p className="small" role="status">{st.updateNote}</p>}
+        <div className="row wrap"><button className="btn" onClick={async () => {
+          try {
+            if (canUpdate) { const u = await checkUpdate(true); useStore.setState({ update: u, updateNote: u && !u.available ? `You have the latest version (build ${u.current}).` : u ? `Build ${u.latest} is ready.` : "" }); }
+            else { const r = await checkWebUpdate(); useStore.setState({ updateNote: r === "unsupported" ? "Update checks work once the app is installed from the website." : "Checked. If a newer version exists it installs and reloads in a moment." }); }
+          } catch { useStore.setState({ updateNote: "Could not check for updates. Try again when online." }); }
+        }}>Check for updates</button>
+        {st.update?.available && <button className="btn primary" onClick={() => installUpdate(st.update!.url).then((r) => r.needsPermission && st.say("Allow installs from Ledger, then tap Download again")).catch(() => st.say("Could not download the update."))}>Download build {st.update.latest}</button>}</div>
+      </section>
+
+      {!isNative && (
+        <section className="panel stack" style={{ padding: 16 }}>
+          <h3>Get the app</h3>
+          <p className="dim small">Android: download the APK, open it and allow installs from your browser when asked. Updates then install from inside the app. iPhone and iPad: in Safari tap Share, then Add to Home Screen. On a computer, use the install icon in the address bar.</p>
+          <a className="btn primary" style={{ justifySelf: "start" }} href={APK_URL}><Download size={18} /> Download for Android</a>
+        </section>
+      )}
+      </>}
     </div>
   );
 }

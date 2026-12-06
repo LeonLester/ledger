@@ -1,5 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, MoreVertical, X } from "lucide-react";
+import { Check, ChevronDown, MoreVertical, X } from "lucide-react";
+
+/** A view choice that is remembered per screen, so coming back to Progress or More opens where you were. */
+export function useView<T extends string>(key: string, first: T, valid: readonly T[]): [T, (v: T) => void] {
+  const [v, set] = useState<T>(() => { try { const s = localStorage.getItem(`ledger.view.${key}`) as T | null; return s && valid.includes(s) ? s : first; } catch { return first; } });
+  return [valid.includes(v) ? v : first, (n: T) => { set(n); try { localStorage.setItem(`ledger.view.${key}`, n); } catch { /* storage blocked */ } }];
+}
+
+/** A settings group that stays folded until you open it, with a line saying what is inside. */
+export function Fold({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <details className="panel fold">
+      <summary><span><b>{title}</b>{hint && <span className="faint xs">{hint}</span>}</span><ChevronDown size={18} aria-hidden="true" /></summary>
+      <div className="fold-body stack">{children}</div>
+    </details>
+  );
+}
 
 export function Seg<T extends string | number>({ value, options, onChange, full, accent, label }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; full?: boolean; accent?: boolean; label?: string }) {
   return (

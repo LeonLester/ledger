@@ -5,7 +5,10 @@ import { useData } from "../lib/view";
 import type { Session } from "../types";
 import { bestE1rm, fmtW, topSet, workedSets } from "../lib/math";
 import { sessionDate, sortSessions } from "../lib/selectors";
-import { LineChart, Seg } from "./common";
+import { LineChart, Seg, useView } from "./common";
+import { Volume } from "./Volume";
+import { useSync } from "../sync";
+import { useShowAdvanced } from "../lib/mode";
 import { Records, Strength } from "./Strength";
 
 const COLORS = ["var(--accent)", "var(--grn)", "var(--yel)", "var(--red)", "#b36bff", "#2ec4d6"];
@@ -120,7 +123,7 @@ function Trends() {
   const dateRanges = [{ v: 1, label: "1M" }, { v: 3, label: "3M" }, { v: 6, label: "6M" }, { v: 12, label: "1Y" }, { v: 0, label: "All" }];
   return (
     <div className="stack-lg">
-      <p className="sub">Estimated 1RM by the {E1RM_LABEL[formulas().e1rm]} formula (change it under More, Formulas). Pin-stack lifts chart the pin position.</p>
+      <p className="sub">Estimated 1RM by the {E1RM_LABEL[formulas().e1rm]} formula (change it under More, Training). Pin-stack lifts chart the pin position.</p>
       <section className="stack">
         <LiftPicker options={counts} value={chosen} onChange={setSel} />
         {chosen.length > 1 && <Seg value={rel ? "rel" : "abs"} onChange={(v) => setRel(v === "rel")} label="Scale" options={[{ v: "abs", label: "Actual load" }, { v: "rel", label: "% of first" }]} />}
@@ -156,11 +159,14 @@ function Trends() {
 }
 
 export function Progress() {
-  const [view, setView] = useState<"trends" | "strength" | "records">("trends");
+  const adv = useShowAdvanced(useSync((s) => s.user));
+  const views = adv ? (["trends", "volume", "strength", "records"] as const) : (["trends", "strength", "records"] as const);
+  const [view, setView] = useView<"trends" | "volume" | "strength" | "records">("progress", "trends", views);
+  const all = [{ v: "trends", label: "Trends" }, { v: "volume", label: "Volume" }, { v: "strength", label: "Strength" }, { v: "records", label: "Records" }] as const;
   return (
     <div className="stack-lg">
-      <div className="page-head"><div><h1>Progress</h1></div><Seg value={view} onChange={setView} label="View" options={[{ v: "trends", label: "Trends" }, { v: "strength", label: "Strength" }, { v: "records", label: "Records" }]} /></div>
-      {view === "trends" ? <Trends /> : view === "strength" ? <Strength /> : <Records />}
+      <div className="page-head"><div><h1>Progress</h1></div><Seg full value={view} onChange={setView} label="View" options={all.filter((o) => (views as readonly string[]).includes(o.v)).map((o) => ({ v: o.v, label: o.label }))} /></div>
+      {view === "trends" ? <Trends /> : view === "volume" ? <Volume /> : view === "strength" ? <Strength /> : <Records />}
     </div>
   );
 }

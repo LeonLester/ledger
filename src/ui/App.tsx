@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { BarChart3, CalendarRange, Dumbbell, LogOut, Menu, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Calculator, Ruler, Settings2, Shield, TrendingUp, Users, X } from "lucide-react";
+import { CalendarRange, Dumbbell, LogOut, Menu, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Settings2, Shield, TrendingUp, Users, X } from "lucide-react";
 import { useStore } from "../store";
 import { Train } from "./Train";
 import { Plan } from "./Plan";
@@ -15,19 +15,16 @@ import { SIMPLE_TABS, useShowAdvanced } from "../lib/mode";
 import { syncMealcost } from "../mealcost";
 
 /** Screens that are not the first thing you see load on demand, so the log opens sooner on a slow phone. */
-const Volume = lazy(() => import("./Volume").then((m) => ({ default: m.Volume })));
 const Progress = lazy(() => import("./Progress").then((m) => ({ default: m.Progress })));
 const Coach = lazy(() => import("./Coach").then((m) => ({ default: m.Coach })));
-const Exercises = lazy(() => import("./Tools").then((m) => ({ default: m.Exercises })));
-const Machines = lazy(() => import("./Tools").then((m) => ({ default: m.Machines })));
-const RepMax = lazy(() => import("./RepMax").then((m) => ({ default: m.RepMax })));
+const LibraryHub = lazy(() => import("./Tools").then((m) => ({ default: m.LibraryHub })));
 const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
 
 const TABS = [
   { id: "train", label: "Train", Icon: Dumbbell }, { id: "plan", label: "Plan", Icon: CalendarRange },
-  { id: "volume", label: "Volume", Icon: BarChart3 }, { id: "progress", label: "Progress", Icon: TrendingUp }, { id: "coach", label: "Clients", Icon: Users }, { id: "exercises", label: "Exercises", Icon: LibraryIcon, side: true }, { id: "machines", label: "Machines", Icon: Ruler, side: true }, { id: "repmax", label: "Rep max", Icon: Calculator, side: true }, { id: "more", label: "More", Icon: Settings2 },
-] as readonly { id: string; label: string; Icon: typeof Dumbbell; side?: boolean }[];
-type TabId = "train" | "plan" | "volume" | "progress" | "coach" | "exercises" | "machines" | "repmax" | "more";
+  { id: "progress", label: "Progress", Icon: TrendingUp }, { id: "library", label: "Library", Icon: LibraryIcon }, { id: "coach", label: "Clients", Icon: Users }, { id: "more", label: "More", Icon: Settings2 },
+] as readonly { id: string; label: string; Icon: typeof Dumbbell }[];
+type TabId = "train" | "plan" | "progress" | "library" | "coach" | "more";
 
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
 
@@ -144,7 +141,7 @@ export function App() {
           <button className="nav-toggle" aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button>
         </div>
         {TABS.filter((t) => (t.id !== "coach" || user?.role === "coach") && (adv || SIMPLE_TABS.has(t.id) || t.id === "coach")).map(({ id, label, Icon }) => (
-          <button key={id} className={TABS.find((t) => t.id === id)?.side ? "side-only" : undefined} aria-current={tab === id ? "page" : undefined} title={collapsed ? label : undefined} onClick={() => { setTab(id as TabId); if (id !== "train") useStore.getState().closeSession(); }}><span className="ico"><Icon size={22} strokeWidth={2.2} />{id === "train" && unread > 0 && <i className="dot" aria-label={`${unread} new messages`} />}</span><span className="nav-label">{label}</span></button>
+          <button key={id} aria-current={tab === id ? "page" : undefined} title={collapsed ? label : undefined} onClick={() => { setTab(id as TabId); if (id !== "train") useStore.getState().closeSession(); }}><span className="ico"><Icon size={22} strokeWidth={2.2} />{id === "train" && unread > 0 && <i className="dot" aria-label={`${unread} new messages`} />}</span><span className="nav-label">{label}</span></button>
         ))}
         {user && (
           <div className="nav-extra nav-account">
@@ -160,8 +157,8 @@ export function App() {
       {drawer && <Drawer tab={tab} onClose={() => setDrawer(false)} onPick={(t) => { setTab(t as typeof tab); useStore.getState().closeSession(); setDrawer(false); }} />}
       <main className="main" id="main" data-open={openSession ? "1" : undefined}>
         {!openSession && <><VerifyBanner /><SyncChip /></>}
-        <Boundary reset={tab}><Suspense fallback={<p className="dim small" role="status">Loading</p>}>{noProgram && ["train", "plan", "volume", "progress"].includes(tab) ? <Welcome /> : <>
-          {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "volume" && <Volume />}{tab === "progress" && <Progress />}{tab === "coach" && <Coach />}{tab === "exercises" && <Exercises />}{tab === "machines" && <Machines />}{tab === "repmax" && <RepMax />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Suspense></Boundary>
+        <Boundary reset={tab}><Suspense fallback={<p className="dim small" role="status">Loading</p>}>{noProgram && ["train", "plan", "progress"].includes(tab) ? <Welcome /> : <>
+          {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "progress" && <Progress />}{tab === "library" && <LibraryHub />}{tab === "coach" && <Coach />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Suspense></Boundary>
       </main>
       <RestBar />
       {toast && <div className="toast" role="status">{toast}</div>}

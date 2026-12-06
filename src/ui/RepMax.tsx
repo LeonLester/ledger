@@ -24,7 +24,7 @@ export function RepMax() {
   const needBw = !!def?.bwf && bw == null;
   return (
     <div className="stack-lg">
-      <div className="page-head"><div><h1>Rep max</h1><p className="sub">Enter one hard set and see the load for every rep count.</p></div></div>
+      <p className="sub">Enter one hard set and see the load for every rep count.</p>
       <section className="panel stack" style={{ padding: 16 }}>
         <label className="field"><span>Exercise</span>
           <select className="input" value={name} onChange={(e) => setName(e.target.value)}>

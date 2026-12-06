@@ -90,7 +90,7 @@ export function SetsPlanner({ meso }: { meso: Meso }) {
           <button className="btn primary" onClick={suggest}><Wand2 size={16} /> Suggest sets to match</button>
           <button className="btn ghost" disabled={!Object.keys(targets).length} onClick={() => { save({ ...meso, volTargets: undefined }); say("Targets cleared"); }}>Clear targets</button>
         </div>
-        <p className="faint xs">Suggested sets change whole sets per exercise, keep every exercise at 1 to 12 sets and leave percentage-based lifts alone. Targets also show in the Volume tab.</p>
+        <p className="faint xs">Suggested sets change whole sets per exercise, keep every exercise at 1 to 12 sets and leave percentage-based lifts alone. Targets also show in the Volume view of Progress.</p>
       </section>
 
       <section className="stack">

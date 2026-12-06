@@ -19,7 +19,7 @@ export function Volume() {
 
   return (
     <div className="stack-lg">
-      <div className="page-head"><div><h1>Volume</h1><p className="sub">Hard sets per muscle against the target from your periodization sheet. A secondary muscle earns a share of each set, set per exercise in the exercise library.</p></div></div>
+      <p className="sub">Hard sets per muscle against the target from your periodization sheet. A secondary muscle earns a share of each set, set per exercise in the exercise library.</p>
       <div className="weekbar">
         <button className="btn icon" aria-label="Previous week" disabled={week <= weeks[0]} onClick={() => setSettings({ week: week - 1 })}><ChevronLeft /></button>
         <div className="wk">{meso.name}, week {week}</div>
@@ -51,7 +51,7 @@ export function Volume() {
           {muscles.map((m) => <tr key={m}><td>{m}</td>{weeks.map((w) => { const v = heat(m, w), t = meso.volTargets?.[m]?.[w - 1] ?? weekTarget(m, w, targets); const r = t ? v / t : 0;
             return <td key={w} className="c" style={{ background: v ? `color-mix(in srgb, var(--accent) ${Math.min(55, r * 40)}%, transparent)` : undefined }}>{v ? fmtSets(v) : ""}</td>; })}</tr>)}
         </tbody></table></div></section>
-      <p className="faint xs">{Object.keys(library).length} exercises mapped to muscles. Fix a wrong mapping under More, Exercise library.</p>
+      <p className="faint xs">{Object.keys(library).length} exercises mapped to muscles. Fix a wrong mapping under Library, Exercises.</p>
     </div>
   );
 }
