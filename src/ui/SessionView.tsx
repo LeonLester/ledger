@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video } from "lucide-react";
+import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer } from "lucide-react";
 import { muscleColor, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { TechSheet } from "./Technique";
@@ -11,10 +11,11 @@ import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
 import { bestE1rm, defaultIncrement, fmtW, isMyo, PLATE_COLORS, plateLoad, warmups, workedSets } from "../lib/math";
 import { effectiveSessions, feedbackDelta, pumpLabels, sorenessLabels, suggestTarget, workloadLabels } from "../lib/progression";
-import { exHistory, lastLog, parseReps, repsText, sortSessions } from "../lib/selectors";
+import { exHistory, lastLog, parseReps, repsText, restFor, sortSessions } from "../lib/selectors";
+import { clock as clockSec } from "../lib/timed";
 import { SessionComments } from "./CoachInbox";
 import type { ExLog, SetLog } from "../types";
-import { IntBox, Seg, Sheet } from "./common";
+import { IntBox, Seg, Sheet, TimeBox } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
 
 const clock = (ms: number) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`; };
@@ -48,7 +49,7 @@ function EffCell({ rir, rpe, placeholder, label, onChange }: { rir: number | nul
 function ToolLegend() {
   const [gone, setGone] = useState(() => { try { return localStorage.getItem("ledger.toolhint") === "1"; } catch { return false; } });
   if (gone) return null;
-  const items = [[Flame, "Warm-up sets"], [Disc3, "Plate calculator"], [Repeat, "Swap exercise"], [StickyNote, "Note"]] as const;
+  const items = [[Flame, "Warm-up sets"], [Disc3, "Plate calculator"], [Repeat, "Swap exercise"], [StickyNote, "Note"], [Timer, "Rest time"], [Trash2, "Remove from session"]] as const;
   return (
     <div className="tool-legend" role="note">
       <ul>{items.map(([Icon, label]) => <li key={label}><Icon size={16} aria-hidden="true" />{label}</li>)}</ul>
@@ -62,11 +63,12 @@ export function SessionView({ id }: { id: string }) {
   const showAdv = useShowAdvanced(useSync((s) => s.user));
   const { sessions, settings, mesos, adjustments, library, feedback, muscleOf, closeSession, updateEx, toggleSet, bodyweight, split } = st;
   const sess = sessions.find((s) => s.id === id);
-  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" } | null>(null);
+  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [linkNew, setLinkNew] = useState(false);
   const [sessionNote, setSessionNote] = useState(false);
+  const [sessionRest, setSessionRest] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [now, setNow] = useState(Date.now());
   const live = sess?.status === "active" && !!sess.started;
@@ -111,9 +113,12 @@ export function SessionView({ id }: { id: string }) {
       <button className="note-line session-note" onClick={() => setSessionNote(true)} aria-label="Session note">
         {sess.note ? <span><b>Session:</b> {sess.note}</span> : <span className="faint">{readOnly ? "No session note" : "Add a note for this session"}</span>}
       </button>
-      {!readOnly && sess.exercises.length > 1 ? (
-        <button className="btn sm ghost" style={{ marginBottom: 16 }} onClick={() => setOrdering(true)}><ArrowUpDown size={16} /> Change order</button>
-      ) : null}
+      {!readOnly && (
+        <div className="row" style={{ marginBottom: 16, gap: 4 }}>
+          {sess.exercises.length > 1 && <button className="btn sm ghost" onClick={() => setOrdering(true)}><ArrowUpDown size={16} /> Change order</button>}
+          <button className="btn sm ghost" onClick={() => setSessionRest(true)}><Timer size={16} /> Rest {clockSec(sess.rest ?? settings.restSec)}{sess.rest != null ? "" : ", default"}</button>
+        </div>
+      )}
       {!readOnly && <ToolLegend />}
       {ordering && (
         <Sheet title="Exercise order" onClose={() => setOrdering(false)}>
@@ -132,6 +137,14 @@ export function SessionView({ id }: { id: string }) {
             ))}
           </div>
           <button className="btn primary" onClick={() => setOrdering(false)}>Done</button>
+        </Sheet>
+      )}
+      {sessionRest && (
+        <Sheet title="Rest for this session" onClose={() => setSessionRest(false)}>
+          <label className="field"><span>Rest after each set (min:sec)</span><TimeBox label="Rest after each set" min={5} value={sess.rest ?? settings.restSec} onCommit={(s) => st.setSessionRest(id, s)} /></label>
+          <p className="faint xs">Applies to every exercise today, unless one has its own rest below. Your default is {clockSec(settings.restSec)}, set in More.</p>
+          {sess.rest != null && <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => st.setSessionRest(id, undefined)}>Use the default again</button>}
+          <button className="btn primary" onClick={() => setSessionRest(false)}>Done</button>
         </Sheet>
       )}
       {sessionNote && (
@@ -171,15 +184,17 @@ export function SessionView({ id }: { id: string }) {
             <div className="ex-head">
               <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
               <div className="ex-name">{ex.exercise}</div>
-              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}</span>
+              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Plate calculator" onClick={() => setMenu({ i, kind: "plates" })}><Disc3 size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Swap exercise" onClick={() => setMenu({ i, kind: "swap" })}><Repeat size={17} /></button>
+                <button className="btn ghost icon sm" aria-label="Rest time" onClick={() => setMenu({ i, kind: "rest" })}><Timer size={17} color={ex.rest != null || def?.rest != null ? "var(--accent)" : undefined} /></button>
                 <button className="btn ghost icon sm" aria-label="Note" onClick={() => setMenu({ i, kind: "note" })}><StickyNote size={17} color={ex.note || def?.note ? "var(--accent)" : undefined} /></button>
                 {showAdv && <button className="btn ghost icon sm" aria-label="Machine mechanical advantage" onClick={() => setMenu({ i, kind: "lever" })}><Ruler size={17} color={def?.lever ? "var(--accent)" : undefined} /></button>}
                 {showAdv && <button className="btn ghost icon sm" aria-label="Technique and bar path" onClick={() => setMenu({ i, kind: "tech" })}><Video size={17} color={ex.tech || ex.paths?.length ? "var(--accent)" : undefined} /></button>}
+                {!readOnly && <button className="btn ghost icon sm" aria-label={`Remove ${ex.exercise} from this session`} onClick={() => { if (confirm(`Remove ${ex.exercise} from this session? Your program is not changed.`)) { st.removeFromSession(id, i); st.say(`${ex.exercise} removed from this session`); } }}><Trash2 size={17} /></button>}
               </div>
               </div>
             </div>
@@ -257,6 +272,18 @@ export function SessionView({ id }: { id: string }) {
                 <label className="field"><span>Only this session</span>
                   <textarea className="input" style={{ minHeight: 84, padding: 8 }} defaultValue={ex.note ?? ""} placeholder="How it felt today, what to change" onBlur={(e) => updateEx(id, i, (x) => ({ ...x, note: e.target.value.trim() || null }))} /></label>
                 <p className="faint xs">Both show on the logger as soon as they are written. The first one returns every time you log this exercise.</p>
+                <button className="btn primary" onClick={() => setMenu(null)}>Done</button>
+              </Sheet>
+            )}
+            {menu?.i === i && menu.kind === "rest" && (
+              <Sheet title={`Rest: ${ex.exercise}`} onClose={() => setMenu(null)}>
+                <label className="field"><span>Only this session (min:sec)</span>
+                  <TimeBox label="Rest after each set, this session" min={5} value={ex.rest ?? sess.rest ?? def?.rest ?? settings.restSec} onCommit={(s) => updateEx(id, i, (x) => ({ ...x, rest: s }))} /></label>
+                {ex.rest != null && <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => updateEx(id, i, (x) => ({ ...x, rest: undefined }))}>Clear this session's rest</button>}
+                <label className="field"><span>Always for this exercise (min:sec)</span>
+                  <TimeBox label="Rest after each set, always" min={5} value={def?.rest ?? settings.restSec} onCommit={(s) => st.setExercise(ex.exercise, { rest: s })} /></label>
+                {def?.rest != null && <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => st.setExercise(ex.exercise, { rest: undefined })}>Stop using an always-rest</button>}
+                <p className="faint xs">The timer starts after the last set of an exercise or superset. This session's rest wins over the session setting, then over "always". The default is {clockSec(settings.restSec)}. In a superset the longest rest counts.</p>
                 <button className="btn primary" onClick={() => setMenu(null)}>Done</button>
               </Sheet>
             )}

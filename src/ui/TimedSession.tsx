@@ -4,7 +4,7 @@ import { useStore } from "../store";
 import type { TimedBlock } from "../types";
 import { beep, buzz, primeAlarm, ringNow } from "../native";
 import { blockSec, clock, newBlock, parseClock, phaseAt, phases, spoken } from "../lib/timed";
-import { DecBox, IntBox, Sheet } from "./common";
+import { DecBox, IntBox, Sheet, TimeBox } from "./common";
 
 type Tally = Map<number, { sec: number; rounds: number }>;
 
@@ -20,14 +20,6 @@ function tally(list: ReturnType<typeof phases>, elapsed: number): Tally {
     m.set(p.block, t);
   }
   return m;
-}
-
-/** A time typed as 90, 1:30 or 2m. Shows the clock form and keeps the old value when the text is not a time. */
-function TimeBox({ label, value, onCommit, min = 0 }: { label: string; value: number; onCommit: (s: number) => void; min?: number }) {
-  const [t, setT] = useState(clock(value));
-  useEffect(() => setT(clock(value)), [value]);
-  return <input className="input num" inputMode="numeric" aria-label={label} value={t} onChange={(e) => setT(e.target.value)} onFocus={(e) => e.target.select()}
-    onBlur={() => { const s = parseClock(t); if (s != null && s >= min && s <= 6 * 3600) onCommit(s); else setT(clock(value)); }} />;
 }
 
 function BlockEditor({ block, onSave, onClose }: { block: TimedBlock; onSave: (b: TimedBlock) => void; onClose: () => void }) {

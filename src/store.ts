@@ -9,7 +9,7 @@ import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, 
 import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
-import { exHistory, lastLog, mesoNum } from "./lib/selectors";
+import { exHistory, lastLog, mesoNum, restFor } from "./lib/selectors";
 import { CAT, LIFT_NAME } from "./data/catalog";
 import { sampleYear } from "./data/sampleYear";
 import { buildFitNotes, parseFitNotes, FN_MESO, FN_PREFIX, type FnSummary } from "./lib/fitnotes";
@@ -77,7 +77,11 @@ interface State {
   linkExercise(sessionId: string, idx: number, link: boolean): void;
   /** moves the exercise group (a superset moves whole) that contains idx one group up or down; letters stay as planned */
   moveGroup(sessionId: string, idx: number, dir: -1 | 1): void;
+  /** drops one exercise from this session only; the plan and the library are not touched */
+  removeFromSession(sessionId: string, idx: number): void;
   setSessionNote(sessionId: string, note: string): void;
+  /** seconds of rest after each set for the whole session, or undefined to use the app setting */
+  setSessionRest(sessionId: string, sec: number | undefined): void;
   removeExercise(name: string): void;
   renameExercise(from: string, to: string): boolean;
   finishSession(id: string, fb: Record<string, { pump: number; workload: number }>): void;
@@ -335,6 +339,15 @@ export const useStore = create<State>((set, get) => ({
     });
     set({ sessions });
   },
+  removeFromSession(sessionId, idx) {
+    const sessions = get().sessions.map((s) => {
+      if (s.id !== sessionId) return s;
+      const next = { ...s, exercises: s.exercises.filter((_, i) => i !== idx) };
+      persistSession(next);
+      return next;
+    });
+    set({ sessions });
+  },
   linkExercise(sessionId, idx, link) {
     const sessions = get().sessions.map((s) => {
       if (s.id !== sessionId) return s;
@@ -372,6 +385,10 @@ export const useStore = create<State>((set, get) => ({
     const sessions = get().sessions.map((x) => { if (x.id !== sessionId) return x; const n = { ...x, note: note || undefined }; persistSession(n); return n; });
     set({ sessions });
   },
+  setSessionRest(sessionId, sec) {
+    const sessions = get().sessions.map((x) => { if (x.id !== sessionId) return x; const n = { ...x, rest: sec }; persistSession(n); return n; });
+    set({ sessions });
+  },
   removeExercise(name) {
     const library = { ...get().library }; delete library[name];
     set({ library }); void db.kv.put({ key: "library", value: library });
@@ -401,7 +418,12 @@ export const useStore = create<State>((set, get) => ({
         return { ...s, done };
       }),
     }));
-    if (started && lastOfGroup) get().startRest();
+    if (started && lastOfGroup) {
+      const s = get().sessions.find((x) => x.id === sessionId);
+      const members = s ? s.exercises.slice(exIdx - (runs(list)[exIdx]?.pos ?? 0), exIdx + 1) : [];
+      // a superset rests once, for as long as its longest member asks
+      get().startRest(members.length && s ? Math.max(...members.map((m) => restFor(s, m, get().library, get().settings.restSec))) : undefined);
+    }
   },
 
   finishSession(id, fb) {

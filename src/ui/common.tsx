@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, MoreVertical, X } from "lucide-react";
+import { clock, parseClock } from "../lib/timed";
 
 /** A view choice that is remembered per screen, so coming back to Progress or More opens where you were. */
 export function useView<T extends string>(key: string, first: T, valid: readonly T[]): [T, (v: T) => void] {
@@ -35,11 +36,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     f(); v.addEventListener("resize", f); v.addEventListener("scroll", f);
     return () => { v.removeEventListener("resize", f); v.removeEventListener("scroll", f); };
   }, []);
+  /** callers pass a new onClose on every render, and a screen with a running clock renders every second: keep the latest in a ref so the sheet does not re-run its setup (and steal focus from the field you are typing in) each time */
+  const closeRef = useRef(onClose); closeRef.current = onClose;
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k); ref.current?.focus();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    window.addEventListener("keydown", k);
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, []);
   return (
     <div className="scrim" style={vv ? { top: vv.top, height: vv.h, bottom: "auto" } : undefined} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet stack" style={vv ? { maxHeight: vv.h * 0.92 } : undefined} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
@@ -126,4 +130,12 @@ export function ModeMenu({ value, onChange }: { value: string; onChange: (v: "sh
       )}
     </div>
   );
+}
+
+/** A time typed as 90, 1:30 or 2m. Shows the clock form and keeps the old value when the text is not a time. */
+export function TimeBox({ label, value, onCommit, min = 0 }: { label: string; value: number; onCommit: (s: number) => void; min?: number }) {
+  const [t, setT] = useState(clock(value));
+  useEffect(() => setT(clock(value)), [value]);
+  return <input className="input num" inputMode="numeric" aria-label={label} value={t} onChange={(e) => setT(e.target.value)} onFocus={(e) => e.target.select()}
+    onBlur={() => { const s = parseClock(t); if (s != null && s >= min && s <= 6 * 3600) onCommit(s); else setT(clock(value)); }} />;
 }

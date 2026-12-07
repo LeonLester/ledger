@@ -22,7 +22,7 @@ export interface Meso { id: string; name: string; weeks: PlanWeek[]; deload?: bo
 export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; done?: boolean; tr?: number | null; amrap?: boolean }
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
-export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[] }
+export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[]; /** seconds of rest after each set, for this session only */ rest?: number }
 /**
  * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
  * is intervals, one 1800 s round with no rest is steady cardio. Seconds everywhere.
@@ -40,7 +40,7 @@ export interface Routine { id: string; name: string; blocks: TimedBlock[] }
 export interface Muscle3 { pump: number; workload: number }
 export interface Session {
   id: string; athleteId: string; meso: string; week: number; name: string;
-  date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** an out-of-program session, added by the lifter (travel, a different gym) */ extra?: boolean; /** name of the planned session this one stands in for */ replaces?: string; /** note for the whole session */ note?: string;
+  date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** an out-of-program session, added by the lifter (travel, a different gym) */ extra?: boolean; /** name of the planned session this one stands in for */ replaces?: string; /** note for the whole session */ note?: string; /** seconds of rest after each set, for this whole session */ rest?: number;
   /** a timed session (cardio, mobility, intervals) has blocks on a clock instead of exercises with sets */ kind?: "timed"; blocks?: TimedBlock[];
 }
 export interface Feedback {
@@ -76,6 +76,7 @@ export interface ExerciseDef {
   /** share of bodyweight that counts as load (pull-up 1, dip 0.9) */ bwf?: number;
   /** kg on the implement with no plates, for example a leg press sled */ base?: number;
   /** note shown every time this exercise is logged */ note?: string;
+  /** seconds of rest after each set of this exercise, every session */ rest?: number;
   /** RIR type a new plan row starts with */ rirType?: string;
   /** load progression scheme, double progression when missing */ prog?: ProgSpec;
   /** vertical rise of the load over limb travel, gives the true resistance */ ma?: MechSpec;

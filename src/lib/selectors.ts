@@ -64,3 +64,8 @@ export function sessionDate(s: Session, mesoStart: string | null, split: { day: 
 
 /** Short label for a mesocycle chip: "PPL, block 3" becomes "Block 3". */
 export const mesoLabel = (name: string) => { const t = name.includes(", ") ? name.slice(name.lastIndexOf(", ") + 2) : name; return t.charAt(0).toUpperCase() + t.slice(1); };
+
+/** Seconds of rest after a set. The most specific choice wins: this exercise today, then the whole session, then the exercise's own setting, then the app setting. */
+export function restFor(sess: Pick<Session, "rest">, ex: Pick<ExLog, "rest" | "exercise">, library: Record<string, { rest?: number } | undefined>, fallback: number): number {
+  return ex.rest ?? sess.rest ?? library[ex.exercise]?.rest ?? fallback;
+}
