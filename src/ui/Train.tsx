@@ -27,7 +27,10 @@ export function Train() {
   const replaced = new Set(extras.map((s) => s.replaces).filter(Boolean));
   const todaySess = flex ? undefined : weekSplit.find((s) => s.day === today)?.session;
   const todayName = planned.find((p) => p.name === todaySess || (todaySess === "Legs 1" && p.name === "Lower 1") || (todaySess === "Legs 2" && p.name === "Lower 2") || (!!todaySess && p.name.startsWith(todaySess + " ")))?.name;
-  const nextUp = flex ? planned.find((p) => !doneIds.has(`${meso.id}w${week}-${p.name}`) && !replaced.has(p.name))?.name : undefined;
+  const nextPlanned = planned.find((p) => !doneIds.has(`${meso.id}w${week}-${p.name}`) && !replaced.has(p.name))?.name;
+  const nextUp = flex ? nextPlanned : undefined;
+  /** with fixed weekdays, mark the first unlogged session too, unless today's session is still waiting and already says Today */
+  const markNext = flex ? nextUp : todayName && !doneIds.has(`${meso.id}w${week}-${todayName}`) ? undefined : nextPlanned;
   const suggestions = feedback.filter((f) => f.state === "pending" && f.delta != null && f.delta !== 0);
   const emph = (n: string) => flex ? undefined : weekSplit.find((s) => s.session === n || (n.startsWith("Lower") && s.session === n.replace("Lower", "Legs")))?.emphasis;
 
@@ -80,11 +83,11 @@ export function Train() {
             <button key={p.name} className="sess-row" onClick={() => startSession(week, p.name)}>
               <div>
                 <div className="name">{p.name}</div>
-                <div className="dim small">{p.items.length} exercises, {sets} sets{emph(p.name) ? `, ${emph(p.name)}` : ""}</div>
+                <div className="dim small">{p.items.length} exercises, {sets} sets{emph(p.name) ? `, focus: ${emph(p.name)}` : ""}</div>
               </div>
               <div className="row">
                 {p.name === todayName && state !== "done" && <span className="pill acc">Today</span>}
-                {flex && p.name === nextUp && state !== "done" && <span className="pill acc">Next up</span>}
+                {p.name === markNext && state === "todo" && <span className="pill acc">Next up</span>}
                 {state !== "done" && replaced.has(p.name) ? <span className="pill">Replaced</span> : state === "done" ? <span className="pill ok"><Check size={14} /> Logged</span> : state === "active" ? <span className="pill acc">In progress</span> : <span className="sess-state" aria-label="Not started" />}
               </div>
             </button>

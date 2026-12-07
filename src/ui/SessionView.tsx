@@ -44,6 +44,19 @@ function EffCell({ rir, rpe, placeholder, label, onChange }: { rir: number | nul
     onChange={(e) => { const v = e.target.value.replace(",", "."); setT(v); if (v === "" || (/^\d+(\.\d?)?$/.test(v) && !v.endsWith("."))) onChange(parse(v)); }} />;
 }
 
+/** Names the icon buttons on each exercise once, so a new user does not have to guess. Dismissed for good with one tap. */
+function ToolLegend() {
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem("ledger.toolhint") === "1"; } catch { return false; } });
+  if (gone) return null;
+  const items = [[Flame, "Warm-up sets"], [Disc3, "Plate calculator"], [Repeat, "Swap exercise"], [StickyNote, "Note"]] as const;
+  return (
+    <div className="tool-legend" role="note">
+      <ul>{items.map(([Icon, label]) => <li key={label}><Icon size={16} aria-hidden="true" />{label}</li>)}</ul>
+      <button className="btn sm ghost" onClick={() => { try { localStorage.setItem("ledger.toolhint", "1"); } catch { /* storage blocked */ } setGone(true); }}>Got it</button>
+    </div>
+  );
+}
+
 export function SessionView({ id }: { id: string }) {
   const st = useStore();
   const showAdv = useShowAdvanced(useSync((s) => s.user));
@@ -101,6 +114,7 @@ export function SessionView({ id }: { id: string }) {
       {!readOnly && sess.exercises.length > 1 ? (
         <button className="btn sm ghost" style={{ marginBottom: 16 }} onClick={() => setOrdering(true)}><ArrowUpDown size={16} /> Change order</button>
       ) : null}
+      {!readOnly && <ToolLegend />}
       {ordering && (
         <Sheet title="Exercise order" onClose={() => setOrdering(false)}>
           <p className="dim small">Do a filler exercise while a machine is taken. Letters stay as planned, and a superset moves as one.</p>

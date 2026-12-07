@@ -71,7 +71,7 @@ export function SyncChip() {
   const text = status === "syncing" ? "Syncing" : off ? `Offline${pending ? `, ${pending} waiting` : ""}` : bad ? `Not synced${pending ? `, ${pending} waiting` : ""}` : `${pending} waiting`;
   return (
     <button className={`syncchip ${off ? "warn" : bad ? "bad" : ""}`} onClick={() => { void syncNow(); say(error && bad ? `${text}. ${error}` : `${text}. Syncing now`); }} title={error ?? "Tap to sync now"} aria-label={`${text}. Tap to sync now.`}>
-      {off ? <CloudOff size={14} /> : <RefreshCw size={14} className={status === "syncing" ? "spin" : ""} />}<span className="sc-t">{text}</span>{pending > 0 && <span className="sc-n num">{pending}</span>}
+      {off ? <CloudOff size={14} /> : <RefreshCw size={14} className={status === "syncing" ? "spin" : ""} />}<span className="sc-t">{text}</span>{pending > 0 && <><span className="sc-n num">{pending}</span><span className="sc-w">waiting</span></>}
     </button>
   );
 }
