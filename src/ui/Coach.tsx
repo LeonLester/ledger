@@ -29,9 +29,11 @@ export function Coach() {
   const [open, setOpen] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const load = useCallback(() => api<{ clients: Row[] }>("/api/coach/clients").then((r) => setRows(r.clients)).catch((e) => say(e.message)), [say]);
+  /** one function for the life of the screen: a new one on every render would reload the open client and wipe what you were typing */
+  const closeClient = useCallback(() => setOpen(null), []);
   useEffect(() => { if (!open) void load(); }, [open, load]);
   useEffect(() => { const h = () => { if (!open) void load(); }; window.addEventListener("ledger:poke", h); return () => window.removeEventListener("ledger:poke", h); }, [open, load]);
-  if (open) return <ClientDetail id={open} archived={!!rows?.find((r) => r.id === open)?.archived} onBack={() => setOpen(null)} />;
+  if (open) return <ClientDetail id={open} archived={!!rows?.find((r) => r.id === open)?.archived} onBack={closeClient} />;
   return (
     <div className="stack-lg">
       <div className="page-head"><div><h1>Clients</h1><p className="sub">Athletes registered under you. Their logs sync to you automatically.</p></div></div>
@@ -69,12 +71,13 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
   const { client, set } = useViewing();
   const [tab, setTab] = useState<"log" | "progress" | "sheet" | "program" | "profile" | "assign">("log");
   const [sheetMeso, setSheetMeso] = useState("");
+  const backRef = useRef(onBack); backRef.current = onBack;
   const load = useCallback(async () => {
     try {
       const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"] }>(`/api/coach/clients/${id}/data`);
       set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments });
-    } catch (e) { say((e as Error).message); onBack(); }
-  }, [id, set, say, onBack]);
+    } catch (e) { say((e as Error).message); backRef.current(); }
+  }, [id, set, say]);
   useEffect(() => { void load(); return () => set(null); }, [load, set]);
   // live: the client's own room tells this screen the moment they log a set or reply
   const loadRef = useRef(load); loadRef.current = load;
