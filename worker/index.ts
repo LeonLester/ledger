@@ -1,6 +1,8 @@
 /// <reference path="./env.d.ts" />
 /** Ledger API: accounts, sync and coaching on Cloudflare Workers + D1. Static assets are served by the assets binding. */
 
+import { emailKey } from "./email";
+
 const enc = new TextEncoder();
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -210,9 +212,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
   /* ---- Password reset and email verification ---- */
   if (path === "/api/password/forgot" && req.method === "POST") {
     const b = await body<{ email?: string }>();
-    const em = clean(b.email, 200).toLowerCase();
+    const em = emailKey(clean(b.email, 200));
     if ((ip && (await limited(db, `forgot:${ip}`, 8, 3600))) || (await limited(db, `forgotE:${em}`, 3, 3600))) return tooMany(3600);
-    const u = await db.prepare("SELECT id, email FROM users WHERE email = ?").bind(em).first<{ id: string; email: string }>();
+    const u = await db.prepare("SELECT id, email FROM users WHERE email_key = ?").bind(em).first<{ id: string; email: string }>();
     if (u) {
       const t = await mailToken(db, u.id, "reset", 1);
       await sendMail(env, u.email, "Reset your Ledger password", `Open this link within an hour to choose a new password:\n\n${ORIGIN}/#reset=${t}\n\nIf you did not ask for this, ignore this message. Your password stays the same.`);
@@ -261,7 +263,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (b.invite) {
       const inv = await findInvite(b.invite);
       if (!inv) return fail(400, "That invite link has expired or was already used. Ask for a new one.");
-      if (inv.email && inv.email.toLowerCase() !== email) return fail(400, `This invite is for ${inv.email}. Use that address.`);
+      if (inv.email && emailKey(inv.email) !== emailKey(email)) return fail(400, `This invite is for ${inv.email}. Use that address.`);
       if (inv.role === "coach") role = "coach";
       inviteId = inv.id;
     } else if (b.coachKey) {
@@ -272,10 +274,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (!c) return fail(400, "That coach code was not found. Check it or leave it blank.");
       coach = c.id;
     }
-    if (await db.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first()) return fail(409, "An account with this email already exists. Log in instead.");
+    const exists = () => fail(409, "An account with this email already exists. Log in instead.");
+    if (await db.prepare("SELECT 1 FROM users WHERE email_key = ? OR email = ?").bind(emailKey(email), email).first()) return exists();
     const uid = id(), salt = rand(16);
-    await db.prepare("INSERT INTO users (id,email,name,salt,hash,role,coach_id,invite,created) VALUES (?,?,?,?,?,?,?,?,?)")
-      .bind(uid, email, name, b64(salt), await hashPw(b.password, salt), role, coach, role === "coach" ? code() : null, Date.now()).run();
+    try {
+      await db.prepare("INSERT INTO users (id,email,email_key,name,salt,hash,role,coach_id,invite,created) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .bind(uid, email, emailKey(email), name, b64(salt), await hashPw(b.password, salt), role, coach, role === "coach" ? code() : null, Date.now()).run();
+    } catch { return exists(); } // two sign-ups at once: the unique index on email_key lets only one through
     if (inviteId) await db.prepare("UPDATE invites SET used_by = ?, used = ? WHERE id = ?").bind(uid, Date.now(), inviteId).run();
     const u = (await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first<User>())!;
     await sendVerify(env, db, u);
@@ -284,9 +289,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   if (path === "/api/login" && req.method === "POST") {
     const b = await body<{ email: string; password: string }>();
-    const em = clean(b.email, 200).toLowerCase();
+    const em = emailKey(clean(b.email, 200));
     if ((ip && (await limited(db, `login:${ip}`, 20, 900))) || (await limited(db, `loginE:${em}`, 10, 900))) return tooMany(900);
-    const row = await db.prepare("SELECT * FROM users WHERE email = ?").bind(em).first<User & { salt: string; hash: string }>();
+    const row = await db.prepare("SELECT * FROM users WHERE email_key = ?").bind(em).first<User & { salt: string; hash: string }>();
     if (row && !row.hash) return fail(401, "This account signs in with Google. Use the Continue with Google button.");
     const ok = row && String(b.password ?? "").length <= 200 && safeEq(await hashPw(String(b.password ?? ""), unb64(row.salt)), row.hash);
     if (!row || !ok) return fail(401, "Email or password is not right.");
@@ -329,16 +334,21 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (!["https://accounts.google.com", "accounts.google.com"].includes(String(claims.iss)) || claims.aud !== env.GOOGLE_CLIENT_ID || !claims.sub || !claims.email || !verified || (claims.exp ?? 0) * 1000 < Date.now()) return back("claims");
     const email = claims.email.toLowerCase();
     const inv = invTok ? await findInvite(invTok) : null;
-    const invOk = !!inv && (!inv.email || inv.email.toLowerCase() === email);
+    const invOk = !!inv && (!inv.email || emailKey(inv.email) === emailKey(email));
     let u = await db.prepare("SELECT * FROM users WHERE google_sub = ?").bind(claims.sub).first<User>();
     if (!u) {
-      const byMail = await db.prepare("SELECT * FROM users WHERE email = ?").bind(email).first<User>();
-      if (byMail) { await db.prepare("UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?").bind(claims.sub, byMail.id).run(); u = byMail; } // Google has verified this address
-      else {
+      const byMail = await db.prepare("SELECT * FROM users WHERE email_key = ?").bind(emailKey(email)).first<User>();
+      if (byMail) {
+        // Google has proved this person owns the address. An account made with a password but never confirmed by email may have been
+        // created by someone else who typed this address, so drop that password and sign every device out before the owner takes over.
+        if (!byMail.email_verified) await db.batch([db.prepare("UPDATE users SET salt = '', hash = '' WHERE id = ?").bind(byMail.id), db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(byMail.id), db.prepare("DELETE FROM mail_tokens WHERE user_id = ?").bind(byMail.id)]);
+        await db.prepare("UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?").bind(claims.sub, byMail.id).run();
+        u = byMail;
+      } else {
         const c = coachCode ? await db.prepare("SELECT id FROM users WHERE invite = ? AND role = 'coach'").bind(coachCode).first<{ id: string }>() : null;
         const uid = id();
-        await db.prepare("INSERT INTO users (id,email,name,salt,hash,role,coach_id,invite,created,google_sub,email_verified) VALUES (?,?,?,?,?,?,?,?,?,?,1)")
-          .bind(uid, email, clean(claims.name, 80) || email.split("@")[0], "", "", invOk && inv!.role === "coach" ? "coach" : "athlete", c?.id ?? null, invOk && inv!.role === "coach" ? code() : null, Date.now(), claims.sub).run();
+        await db.prepare("INSERT INTO users (id,email,email_key,name,salt,hash,role,coach_id,invite,created,google_sub,email_verified) VALUES (?,?,?,?,?,?,?,?,?,?,?,1)")
+          .bind(uid, email, emailKey(email), clean(claims.name, 80) || email.split("@")[0], "", "", invOk && inv!.role === "coach" ? "coach" : "athlete", c?.id ?? null, invOk && inv!.role === "coach" ? code() : null, Date.now(), claims.sub).run();
         u = (await db.prepare("SELECT * FROM users WHERE id = ?").bind(uid).first<User>())!;
       }
     }
