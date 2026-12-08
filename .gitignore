@@ -19,3 +19,4 @@ marketing/
 .test-fitnotes.mjs
 public/mediapipe
 .test-*.mjs
+.test-vault.zip

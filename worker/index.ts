@@ -3,6 +3,9 @@
 
 import { emailKey } from "./email";
 import { addDays, anchorOf, cleanSchedule, ics, planned, todayISO, type SplitRow } from "../src/lib/calendar";
+import { cleanUrl } from "../src/lib/url";
+import { MAX_NOTE, SECTION_KEYS } from "../src/lib/notes";
+import { nightly, syncAll, syncClient, vaultOn, webhook } from "./vault";
 
 const enc = new TextEncoder();
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -189,7 +192,6 @@ const clean = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
 const KINDS = new Set(["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "kv"]);
 const MAX_DOC = 900_000;
 
-async function handle(req: Request, env: Env): Promise<Response> {
 /**
  * The plan as a calendar file, for a calendar app that subscribes to a link. It reads the documents the app syncs and runs the same
  * code as the calendar screen, so the dates match. Only workouts still to do are listed, and only from yesterday on.
@@ -213,6 +215,7 @@ async function feed(db: D1Database, userId: string): Promise<string> {
   return ics(list, { name: "Ledger workouts", time: schedule.t, mins: schedule.mins ?? 75, link: ORIGIN });
 }
 
+async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -223,7 +226,9 @@ async function feed(db: D1Database, userId: string): Promise<string> {
   if (ip && (await limited(db, `api:${ip}`, 600, 60))) return tooMany(60);
   const body = async <T,>() => (await req.json().catch(() => ({}))) as T;
 
-  if (path === "/api/config") return json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), mail: !!env.EMAIL });
+  /** GitHub calls this when the vault repo changes. It proves who it is with a signature, not a login. */
+  if (path === "/api/vault/webhook" && req.method === "POST") return webhook(req, env);
+
   /** The calendar link is its own key: whoever has it can read the workout names and dates, nothing else. */
   const feedMatch = /^\/api\/cal\/([\w-]{20,64})\.ics$/.exec(path);
   if (feedMatch && req.method === "GET") {
@@ -232,6 +237,7 @@ async function feed(db: D1Database, userId: string): Promise<string> {
     return new Response(await feed(db, u.id), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=900", "content-disposition": 'inline; filename="ledger.ics"' } });
   }
 
+  if (path === "/api/config") return json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), mail: !!env.EMAIL });
 
   /** Client errors land in the Worker logs (Cloudflare dashboard, Observability) so a crash is seen before the client reports it. */
   if (path === "/api/log" && req.method === "POST") {
@@ -426,7 +432,6 @@ async function feed(db: D1Database, userId: string): Promise<string> {
     return env.HUB.get(env.HUB.idFromName(room)).fetch(req);
   }
 
-  if (path === "/api/me") return json({ user: pub(me, await coachName(db, me.coach_id)) });
   /* ---- Calendar link: create, replace or turn off the private link a calendar app subscribes to ---- */
   if (path === "/api/cal") {
     const link = (t: string | null) => json({ url: t ? `${ORIGIN}/api/cal/${t}.ics` : null });
@@ -435,6 +440,7 @@ async function feed(db: D1Database, userId: string): Promise<string> {
     if (req.method === "DELETE") { await db.prepare("UPDATE users SET cal_token = NULL WHERE id = ?").bind(me.id).run(); return link(null); }
   }
 
+  if (path === "/api/me") return json({ user: pub(me, await coachName(db, me.coach_id)) });
   if (path === "/api/logout" && req.method === "POST") {
     await db.prepare("DELETE FROM tokens WHERE hash = ?").bind(await sha((req.headers.get("authorization") ?? "").slice(7))).run();
     return json({ ok: true });
@@ -559,7 +565,7 @@ async function feed(db: D1Database, userId: string): Promise<string> {
 
   if (path === "/api/account" && req.method === "DELETE") {
     await db.batch([db.prepare("DELETE FROM docs WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM mail_tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM coach_requests WHERE user_id = ?").bind(me.id),
-      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
+      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
       db.prepare("UPDATE users SET coach_id = NULL WHERE coach_id = ?").bind(me.id), db.prepare("DELETE FROM users WHERE id = ?").bind(me.id)]);
     return json({ ok: true });
   }
@@ -589,7 +595,8 @@ async function feed(db: D1Database, userId: string): Promise<string> {
     const assignments = (await db.prepare("SELECT a.id, a.name, a.payload, a.note, a.state, a.created, u.name AS coach FROM assignments a JOIN users u ON u.id = a.coach_id WHERE a.client_id = ? ORDER BY a.created DESC LIMIT 30").bind(me.id).all<{ id: string; name: string; payload: string; note: string | null; state: string; created: number; coach: string }>()).results
       .map((a) => ({ ...a, payload: JSON.parse(a.payload) }));
     const comments = (await db.prepare("SELECT c.id, c.session_id AS sessionId, c.body, c.created, c.from_client AS fromClient, c.kind, c.ref, u.name AS coach FROM comments c JOIN users u ON u.id = c.coach_id WHERE c.client_id = ? ORDER BY c.created DESC LIMIT 100").bind(me.id).all()).results;
-    return json({ docs: rows.map((r) => ({ kind: r.kind, id: r.doc_id, data: r.data ? JSON.parse(r.data) : null, ts: r.ts, deleted: !!r.deleted })), cursor, more, assignments, comments, user: pub(me, await coachName(db, me.coach_id)) });
+    const forms = (await db.prepare("SELECT id, exercise, url, title, note, created FROM form_links WHERE client_id = ? ORDER BY created DESC LIMIT 500").bind(me.id).all()).results;
+    return json({ docs: rows.map((r) => ({ kind: r.kind, id: r.doc_id, data: r.data ? JSON.parse(r.data) : null, ts: r.ts, deleted: !!r.deleted })), cursor, more, assignments, comments, forms, user: pub(me, await coachName(db, me.coach_id)) });
   }
 
   if (path === "/api/assignments/accept" && req.method === "POST") {
@@ -625,7 +632,12 @@ async function feed(db: D1Database, userId: string): Promise<string> {
       }).sort((a, b) => b.attention - a.attention || a.name.localeCompare(b.name));
       return json({ clients: out });
     }
-    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log))?$/.exec(path);
+    if (path === "/api/coach/vault" && req.method === "GET") return json({ enabled: vaultOn(env) && isAdmin(me), repo: vaultOn(env) && isAdmin(me) ? env.GITHUB_REPO : null });
+    if (path === "/api/coach/vault/sync" && req.method === "POST") {
+      if (!vaultOn(env) || !isAdmin(me)) return fail(400, "Vault sync is not set up.");
+      try { return json({ ok: true, ...(await syncAll(env, me.id)) }); } catch (e) { console.error("vault sync failed", String(e)); return fail(502, "GitHub did not accept the sync. Check the token and repo name, then try again."); }
+    }
+    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log|forms|notes))?$/.exec(path);
     if (m) {
       const client = await db.prepare("SELECT id, name, email FROM users WHERE id = ? AND coach_id = ?").bind(m[1], me.id).first<{ id: string; name: string; email: string }>();
       if (!client) return fail(404, "Client not found.");
@@ -638,15 +650,18 @@ async function feed(db: D1Database, userId: string): Promise<string> {
         const comments = (await db.prepare("SELECT id, session_id AS sessionId, body, created, from_client AS fromClient FROM comments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 300").bind(client.id, me.id).all()).results;
         await db.prepare("UPDATE comments SET unseen = 0 WHERE client_id = ? AND coach_id = ? AND from_client = 1 AND unseen = 1").bind(client.id, me.id).run();
         const assignments = (await db.prepare("SELECT id, name, note, state, created FROM assignments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 30").bind(client.id, me.id).all()).results;
-        return json({ client, data: out, comments, assignments, days });
+        const forms = (await db.prepare("SELECT id, exercise, url, title, note, created FROM form_links WHERE client_id = ? AND coach_id = ? ORDER BY exercise, created DESC LIMIT 1000").bind(client.id, me.id).all()).results;
+        const notes = (await db.prepare("SELECT id, section, body, created, updated FROM client_notes WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 1000").bind(client.id, me.id).all()).results;
+        return json({ client, data: out, comments, assignments, forms, notes, days });
       }
       if (m[2] === "program" && req.method === "POST") {
         // The coach edits the weeks of one of the client's blocks. Only the plan changes: logged sessions, settings and the block's other fields stay as they are.
         const b = await body<{ mesoId?: string; name?: string; weeks?: unknown; note?: string }>();
         const weeks = b.weeks as { week: unknown; sessions: unknown }[] | undefined;
         const num = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1000);
-        const okItem = (i: any) => i && typeof i.exercise === "string" && i.exercise.length > 0 && i.exercise.length <= 80 && typeof i.letter === "string" && i.letter.length <= 6 && typeof i.sets === "number" && i.sets >= 0 && i.sets <= 30 && num(i.repLo) && num(i.repHi) && num(i.rir);
-        const okWeeks = Array.isArray(weeks) && weeks.length > 0 && weeks.length <= 30 && weeks.every((w: any) => typeof w.week === "number" && Array.isArray(w.sessions) && w.sessions.length <= 14 && w.sessions.every((s: any) => typeof s.name === "string" && s.name.length > 0 && s.name.length <= 60 && Array.isArray(s.items) && s.items.length <= 40 && s.items.every(okItem)));
+        const okLink = (v: unknown) => v === undefined || v === null || v === "" || (typeof v === "string" && cleanUrl(v) === v);
+        const okItem = (i: any) => i && okLink(i.link) && typeof i.exercise === "string" && i.exercise.length > 0 && i.exercise.length <= 80 && typeof i.letter === "string" && i.letter.length <= 6 && typeof i.sets === "number" && i.sets >= 0 && i.sets <= 30 && num(i.repLo) && num(i.repHi) && num(i.rir);
+        const okWeeks = Array.isArray(weeks) && weeks.length > 0 && weeks.length <= 30 && weeks.every((w: any) => typeof w.week === "number" && Array.isArray(w.sessions) && w.sessions.length <= 14 && w.sessions.every((s: any) => okLink(s.video) && typeof s.name === "string" && s.name.length > 0 && s.name.length <= 60 && Array.isArray(s.items) && s.items.length <= 40 && s.items.every(okItem)));
         if (typeof b.mesoId !== "string" || !okWeeks) return fail(400, "That program is not valid.");
         const row = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'mesos' AND doc_id = ? AND deleted = 0").bind(client.id, b.mesoId).first<{ data: string }>();
         if (!row) return fail(404, "That block was not found.");
@@ -710,6 +725,53 @@ async function feed(db: D1Database, userId: string): Promise<string> {
         await poke(env, client.id);
         return json({ ok: true, saved: comments.length });
       }
+      if (m[2] === "forms" && req.method === "POST") {
+        // The coach saves a form review video for one exercise. A client can have many per exercise; each gets a title and an optional note.
+        const b = await body<{ exercise?: string; url?: string; title?: string; note?: string }>();
+        const exercise = clean(b.exercise, 80), url2 = cleanUrl(b.url);
+        if (!exercise) return fail(400, "Choose the exercise first.");
+        if (!url2) return fail(400, "That is not a web link. Paste the full address, for example https://youtu.be/...");
+        const count = (await db.prepare("SELECT COUNT(*) AS n FROM form_links WHERE client_id = ? AND coach_id = ?").bind(client.id, me.id).first<{ n: number }>())?.n ?? 0;
+        if (count >= 1000) return fail(400, "That client has the most form links allowed. Delete old ones first.");
+        const fid = id();
+        await db.prepare("INSERT INTO form_links (id,coach_id,client_id,exercise,url,title,note,created) VALUES (?,?,?,?,?,?,?,?)").bind(fid, me.id, client.id, exercise, url2, clean(b.title, 120) || null, clean(b.note, 500) || null, Date.now()).run();
+        await poke(env, client.id);
+        if (isAdmin(me)) await syncClient(env, me.id, client.id);
+        return json({ ok: true, id: fid });
+      }
+      if (m[2] === "forms" && req.method === "DELETE") {
+        const b = await body<{ id?: string }>();
+        await db.prepare("DELETE FROM form_links WHERE id = ? AND client_id = ? AND coach_id = ?").bind(String(b.id ?? ""), client.id, me.id).run();
+        await poke(env, client.id);
+        if (isAdmin(me)) await syncClient(env, me.id, client.id);
+        return json({ ok: true });
+      }
+      if (m[2] === "notes" && req.method === "POST") {
+        // Private to the coach: never part of the client's sync. A fixed section holds one text (empty deletes it); "log" adds a dated entry.
+        const b = await body<{ section?: string; body?: string }>();
+        const section = String(b.section ?? ""), text = String(b.body ?? "").trim().slice(0, MAX_NOTE), now = Date.now();
+        if (section !== "log" && !SECTION_KEYS.includes(section)) return fail(400, "That note section does not exist.");
+        if (section === "log") {
+          if (!text) return fail(400, "Write something first.");
+          const n = (await db.prepare("SELECT COUNT(*) AS n FROM client_notes WHERE client_id = ? AND coach_id = ? AND section = 'log'").bind(client.id, me.id).first<{ n: number }>())?.n ?? 0;
+          if (n >= 1000) return fail(400, "This client has the most log entries allowed. Delete old ones first.");
+          const nid = id();
+          await db.prepare("INSERT INTO client_notes (id,coach_id,client_id,section,body,created,updated) VALUES (?,?,?,?,?,?,?)").bind(nid, me.id, client.id, "log", text, now, now).run();
+          if (isAdmin(me)) await syncClient(env, me.id, client.id);
+          return json({ ok: true, id: nid });
+        }
+        const nid = `${client.id}:${me.id}:${section}`;
+        if (!text) await db.prepare("DELETE FROM client_notes WHERE id = ? AND coach_id = ?").bind(nid, me.id).run();
+        else await db.prepare("INSERT INTO client_notes (id,coach_id,client_id,section,body,created,updated) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, updated = excluded.updated").bind(nid, me.id, client.id, section, text, now, now).run();
+        if (isAdmin(me)) await syncClient(env, me.id, client.id);
+        return json({ ok: true, id: nid });
+      }
+      if (m[2] === "notes" && req.method === "DELETE") {
+        const b = await body<{ id?: string }>();
+        await db.prepare("DELETE FROM client_notes WHERE id = ? AND client_id = ? AND coach_id = ?").bind(String(b.id ?? ""), client.id, me.id).run();
+        if (isAdmin(me)) await syncClient(env, me.id, client.id);
+        return json({ ok: true });
+      }
       if (m[2] === "archive" && req.method === "POST") {
         const b = await body<{ archived?: boolean }>();
         await db.prepare("UPDATE users SET coach_archived = ? WHERE id = ?").bind(b.archived === false ? 0 : 1, client.id).run();
@@ -763,4 +825,6 @@ export default {
     if (res.status === 101) return res; // a WebSocket handshake cannot be copied into a new Response
     return harden(req, res, env);
   },
+  /** Once a night: take in vault edits and write the notes out again, in case a webhook was missed. */
+  async scheduled(_e: unknown, env: Env): Promise<void> { await nightly(env); },
 };

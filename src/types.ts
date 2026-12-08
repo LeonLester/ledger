@@ -14,8 +14,10 @@ export interface PlanItem {
   filler?: boolean;
   /** powerlifting: lift whose training max the percentages refer to */
   lift?: LiftKey; pct?: number; scheme?: SetScheme[]; desc?: string;
+  /** a coach's form or demo video for this exercise, shown to the lifter on the exercise */
+  link?: string;
 }
-export interface PlanSession { name: string; items: PlanItem[] }
+export interface PlanSession { name: string; items: PlanItem[]; /** a follow-along video for the whole session, set by the coach */ video?: string }
 export interface PlanWeek { week: number; sessions: PlanSession[]; /** set when the weekday layout differs from week to week */ split?: { day: string; session: string; emphasis: string }[] }
 export interface Meso {
   id: string; name: string; weeks: PlanWeek[]; deload?: boolean; /** no fixed weekdays: sessions run in order, whenever the lifter can train */ flexible?: boolean; /** weekly hard-set targets per muscle, one value per week (null = none) */ volTargets?: Record<string, (number | null)[]>;
@@ -117,3 +119,6 @@ export interface Seed {
   targets: Record<string, (number | null)[]>; landmarks: Record<string, { mv: number | null; mev: number | null; mav: number | null; mrv: number | null }>;
   split: { day: string; session: string; emphasis: string }[]; mobility: { session: string; letter: string; exercise: string; sets: number | null; reps: string; tempo: string | null; note: string | null }[];
 }
+
+/** A form review video a coach saved for one client and exercise. A client can have many per exercise. */
+export interface FormLink { id: string; exercise: string; url: string; title: string | null; note: string | null; created: number }

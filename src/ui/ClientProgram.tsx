@@ -7,6 +7,7 @@ import { mesoLabel } from "../lib/selectors";
 import type { Meso, PlanItem, PlanSession, PlanWeek } from "../types";
 import type { ClientView } from "../lib/view";
 import { Combo, IntBox, Seg } from "./common";
+import { cleanUrl } from "../lib/links";
 
 type Scope = "this" | "onward" | "all";
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -30,12 +31,23 @@ function applyEdit(weeks: PlanWeek[], week: number, scope: Scope, name: string, 
         if (changed("repLo")) next.repLo = a.repLo;
         if (changed("repHi")) next.repHi = a.repHi;
         if (changed("rir")) next.rir = a.rir;
+        if (changed("link")) { if (a.link) next.link = a.link; else delete next.link; }
         return next;
       });
-      for (const a of after.filter((x) => !x.was)) items.push({ letter: "", exercise: a.exercise, sets: a.sets, repLo: a.repLo, repHi: a.repHi, rir: a.rir });
+      for (const a of after.filter((x) => !x.was)) items.push({ letter: "", exercise: a.exercise, sets: a.sets, repLo: a.repLo, repHi: a.repHi, rir: a.rir, ...(a.link ? { link: a.link } : {}) });
       return { ...s, items: relabel(items) };
     }) };
   });
+}
+
+/** Sets or clears the follow-along video of the sessions called `name` in the weeks in scope. */
+function applyVideo(weeks: PlanWeek[], week: number, scope: Scope, name: string, video: string): PlanWeek[] {
+  const inScope = (w: number) => (scope === "all" ? true : scope === "this" ? w === week : w >= week);
+  return weeks.map((pw) => (!inScope(pw.week) ? pw : { ...pw, sessions: pw.sessions.map((s): PlanSession => {
+    if (s.name !== name) return s;
+    const { video: _old, ...rest } = s;
+    return video ? { ...rest, video } : rest;
+  }) }));
 }
 
 /** Edit the plan of a client's block. Changes land in the client's app at once and a note is left in their messages. */
@@ -51,6 +63,9 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Record<string, (PlanItem & { was?: string })[]>>({});
+  /** follow-along video address typed per session, waiting to be saved */
+  const [vid, setVid] = useState<Record<string, string>>({});
+  const [linkOpen, setLinkOpen] = useState<number | null>(null);
   const library = useMemo(() => Object.keys(((client.data.kv ?? []).find((r) => r.__id === "library")?.value ?? {}) as object).sort(), [client]);
   if (!meso) return <p className="dim">This client has no program yet. Assign one first.</p>;
   const w = meso.weeks.find((x) => x.week === week) ?? meso.weeks[0];
@@ -58,7 +73,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
   if (!cur) return <p className="dim">This week has no sessions.</p>;
   const key = `${mesoId}|${w.week}|${cur.name}`;
   const rows = draft[key] ?? cur.items.map((i) => ({ ...i, was: i.exercise }));
-  const dirty = Object.keys(draft).length > 0;
+  const dirty = Object.keys(draft).length > 0 || Object.keys(vid).length > 0;
   const put = (next: typeof rows) => setDraft({ ...draft, [key]: next });
   const upd = (i: number, p: Partial<PlanItem>) => put(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
 
@@ -66,13 +81,19 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
     setBusy(true);
     try {
       let weeks = clone(meso.weeks);
+      const bad = (v: string) => v.trim() !== "" && !cleanUrl(v);
+      if (Object.values(vid).some(bad) || Object.values(draft).some((rs) => rs.some((r) => bad(r.link ?? "")))) { say("A link is not a web address. Paste the full address, for example https://youtu.be/..."); setBusy(false); return; }
       for (const [k, after] of Object.entries(draft)) {
         const [, wk, name] = k.split("|");
         const src = meso.weeks.find((x) => x.week === Number(wk))!.sessions.find((s) => s.name === name)!;
-        weeks = applyEdit(weeks, Number(wk), scope, name, src.items, after.filter((r) => r.exercise.trim()).map((r) => ({ ...r, exercise: r.exercise.trim() })));
+        weeks = applyEdit(weeks, Number(wk), scope, name, src.items, after.filter((r) => r.exercise.trim()).map((r) => ({ ...r, exercise: r.exercise.trim(), link: cleanUrl(r.link ?? "") ?? undefined })));
+      }
+      for (const [k, v] of Object.entries(vid)) {
+        const [, wk, name] = k.split("|");
+        weeks = applyVideo(weeks, Number(wk), scope, name, cleanUrl(v) ?? "");
       }
       await api(`/api/coach/clients/${client.id}/program`, { mesoId, weeks, note });
-      setDraft({}); setNote(""); say(`Program updated for ${client.name}`); await reload();
+      setDraft({}); setVid({}); setNote(""); say(`Program updated for ${client.name}`); await reload();
     } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -80,7 +101,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
     <div className="stack-lg">
       <section className="panel stack" style={{ padding: 16 }}>
         <div><h3>Edit {client.name}'s program</h3><p className="dim small">Change exercises, sets, reps and effort. Their app updates as soon as you save, and they get a note in their messages. Their logged sessions are not touched.</p></div>
-        {mesos.length > 1 && <Seg value={mesoId} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
+        {mesos.length > 1 && <Seg value={mesoId} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
         <div className="row wrap">
           <Seg value={w.week} onChange={(v) => { setWeek(v); setSess(""); }} options={meso.weeks.map((x) => ({ v: x.week, label: `W${x.week}` }))} label="Week" />
           <Seg value={cur.name} onChange={setSess} options={w.sessions.map((s) => ({ v: s.name, label: s.name }))} label="Session" />
@@ -89,6 +110,8 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
 
       <section className="panel stack" style={{ padding: 16 }}>
         <div className="row between"><h3>{cur.name}, week {w.week}</h3><span className="pill">{rows.reduce((a, r) => a + r.sets, 0)} sets</span></div>
+        <label className="field"><span>Follow-along video for this session (optional)</span>
+          <input className="input" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} placeholder="https://youtube.com/watch?v=..." value={vid[key] ?? cur.video ?? ""} onChange={(e) => setVid({ ...vid, [key]: e.target.value })} /></label>
         <div className="stack" style={{ gap: 8 }}>
           <div className="pe-row pe-head xs faint"><span>Exercise</span><span>Sets</span><span>Reps</span><span>RIR</span><span /></div>
           {rows.map((r, i) => (
@@ -101,6 +124,10 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
               </div>
               <IntBox label={`RIR of ${r.exercise}`} min={0} max={20} empty value={r.rir} onCommit={(n) => upd(i, { rir: n })} />
               <button className="btn ghost icon sm" aria-label={`Remove ${r.exercise}`} onClick={() => put(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
+              <div style={{ gridColumn: "1 / -1" }}>
+                {linkOpen === i || r.link ? <input className="input" style={{ textAlign: "left" }} inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} aria-label={`Form video link for ${r.exercise || `exercise ${i + 1}`}`} placeholder="Form video link, for example https://youtu.be/..." value={r.link ?? ""} onChange={(e) => upd(i, { link: e.target.value })} />
+                  : <button className="linkbtn" style={{ marginLeft: 0 }} onClick={() => setLinkOpen(i)}>Add form video link</button>}
+              </div>
             </div>
           ))}
         </div>

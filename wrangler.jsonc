@@ -8,6 +8,7 @@
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
   "observability": { "enabled": true },
+  "triggers": { "crons": ["0 3 * * *"] },
   "vars": { "PUBLIC_ORIGIN": "https://ledger.coachleonidas.com", "GOOGLE_CLIENT_ID": "354815097557-3sef5saof4h49p1dbif4kpkdjfiom774.apps.googleusercontent.com" },
   "routes": [{ "pattern": "ledger.coachleonidas.com", "custom_domain": true }],
   "env": {

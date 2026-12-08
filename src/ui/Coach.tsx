@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { watch } from "../live";
 import { ClientProgram } from "./ClientProgram";
-import { ArrowLeft, Copy } from "lucide-react";
+import { FormReviews } from "./FormReviews";
+import { ClientNotes, downloadVault } from "./ClientNotes";
+import { ArrowLeft, Copy, Download, RefreshCw } from "lucide-react";
 import { EXPERIENCE, type Intake } from "./Account";
 import { api } from "../api";
 import { HOME } from "../native";
@@ -29,6 +31,16 @@ export function Coach() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [vault, setVault] = useState<{ enabled: boolean; repo: string | null } | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  useEffect(() => { api<{ enabled: boolean; repo: string | null }>("/api/coach/vault").then(setVault).catch(() => setVault({ enabled: false, repo: null })); }, []);
+  const syncVault = async () => {
+    setSyncing(true);
+    try {
+      const r = await api<{ files: number; applied: number; conflicts: number }>("/api/coach/vault/sync", {});
+      say(`Vault synced: ${r.applied} note${r.applied === 1 ? "" : "s"} changed from the vault${r.conflicts ? `, ${r.conflicts} to check (search for "Also edited in the vault")` : ""}`);
+    } catch (e) { say((e as Error).message); } finally { setSyncing(false); }
+  };
   const load = useCallback(() => api<{ clients: Row[] }>("/api/coach/clients").then((r) => setRows(r.clients)).catch((e) => say(e.message)), [say]);
   /** one function for the life of the screen: a new one on every render would reload the open client and wipe what you were typing */
   const closeClient = useCallback(() => setOpen(null), []);
@@ -59,6 +71,13 @@ export function Coach() {
         {rows && rows.filter((c) => !c.archived).length === 0 && <div className="empty">No clients yet. Share your coach code or invite link.</div>}
         {!rows && <div className="empty">Loading</div>}
       </section>
+      {rows && rows.length > 0 && <div className="stack" style={{ gap: 4 }}>
+        <div className="row wrap">
+          {vault?.enabled && <button className="btn sm primary" disabled={syncing} onClick={() => void syncVault()}><RefreshCw size={16} /> {syncing ? "Syncing" : "Sync Obsidian vault"}</button>}
+          <button className="btn sm" onClick={() => void downloadVault(rows, say)}><Download size={16} /> Download vault</button>
+        </div>
+        <p className="faint xs">{vault?.enabled ? "Sync takes in what you edited in Obsidian and writes the latest notes to the vault. It also runs when you save a note, when the vault changes and every night. " : ""}Download gives one note per client as a zip to unpack into a vault.</p>
+      </div>}
       {rows && rows.some((c) => c.archived) && <div className="stack">
         <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => setShowArchived(!showArchived)}>{showArchived ? "Hide" : "Show"} archived ({rows.filter((c) => c.archived).length})</button>
         {showArchived && <section className="panel list">{rows.filter((c) => c.archived).map((c) => <button key={c.id} className="sess-row" onClick={() => setOpen(c.id)}><div><div className="name">{c.name}</div><div className="dim small">Archived</div></div></button>)}</section>}
@@ -70,13 +89,13 @@ export function Coach() {
 function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean; onBack: () => void }) {
   const say = useStore((s) => s.say);
   const { client, set } = useViewing();
-  const [tab, setTab] = useState<"log" | "progress" | "sheet" | "program" | "profile" | "assign">("log");
+  const [tab, setTab] = useState<"log" | "progress" | "sheet" | "program" | "form" | "notes" | "profile" | "assign">("log");
   const [sheetMeso, setSheetMeso] = useState("");
   const backRef = useRef(onBack); backRef.current = onBack;
   const load = useCallback(async () => {
     try {
-      const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"] }>(`/api/coach/clients/${id}/data`);
-      set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments });
+      const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"]; forms: ClientView["forms"]; notes: ClientView["notes"] }>(`/api/coach/clients/${id}/data`);
+      set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments, forms: r.forms ?? [], notes: r.notes ?? [] });
     } catch (e) { say((e as Error).message); backRef.current(); }
   }, [id, set, say]);
   useEffect(() => { void load(); return () => set(null); }, [load, set]);
@@ -91,13 +110,15 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
     <div className="stack-lg">
       <div className="page-head"><div className="row" style={{ gap: 8 }}><button className="btn ghost icon" aria-label="Back to clients" onClick={onBack}><ArrowLeft /></button><div><h1>{client.name}</h1><p className="sub">{client.email}</p></div></div>
         <button className="btn sm" onClick={() => void load()}>Refresh</button></div>
-      <Seg full value={tab} onChange={setTab} label="Client view" options={[{ v: "log", label: "Log" }, { v: "progress", label: "Progress" }, { v: "sheet", label: "Sheet" }, { v: "program", label: "Program" }, { v: "profile", label: "Profile" }, { v: "assign", label: "Assign" }]} />
+      <Seg full value={tab} onChange={setTab} label="Client view" options={[{ v: "log", label: "Log" }, { v: "progress", label: "Progress" }, { v: "sheet", label: "Sheet" }, { v: "program", label: "Program" }, { v: "form", label: "Form" }, { v: "notes", label: "Notes" }, { v: "profile", label: "Profile" }, { v: "assign", label: "Assign" }]} />
       {tab === "log" && <ClientLog client={client} reload={load} />}
       {tab === "progress" && <Progress />}
       {tab === "sheet" && <div className="stack">
         {mesos.length > 1 && <Seg value={mesoId} onChange={setSheetMeso} label="Mesocycle" options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} />}
         {mesoId ? <LogSheet mesoId={mesoId} /> : <p className="dim">This client has no program yet.</p>}</div>}
       {tab === "program" && <ClientProgram client={client} reload={load} />}
+      {tab === "form" && <FormReviews client={client} reload={load} />}
+      {tab === "notes" && <ClientNotes client={client} reload={load} />}
       {tab === "profile" && <ClientProfile client={client} archived={archived} onBack={onBack} />}
       {tab === "assign" && <Assign client={client} reload={load} />}
     </div>

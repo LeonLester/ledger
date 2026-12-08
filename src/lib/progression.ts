@@ -101,7 +101,7 @@ export const workloadLabels = ["Easy", "Right", "Too much"];
 export function effectiveSessions(meso: Meso, week: number, adjustments: Adjustment[], muscleOf: (ex: string) => string): PlanSession[] {
   const w = meso.weeks.find((x) => x.week === week);
   if (!w) return [];
-  const sessions: PlanSession[] = w.sessions.map((s) => ({ name: s.name, items: s.items.map((i) => ({ ...i })) }));
+  const sessions: PlanSession[] = w.sessions.map((s) => ({ name: s.name, ...(s.video ? { video: s.video } : {}), items: s.items.map((i) => ({ ...i })) }));
   const byMuscle: Record<string, number> = {};
   for (const a of adjustments) if (a.meso === meso.id && a.week === week) byMuscle[a.muscle] = (byMuscle[a.muscle] ?? 0) + a.delta;
   for (const [muscle, delta] of Object.entries(byMuscle)) {

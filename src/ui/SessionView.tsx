@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog } from "lucide-react";
+import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { TechSheet } from "./Technique";
@@ -15,6 +15,8 @@ import { effectiveSessions, feedbackDelta, pumpLabels, sorenessLabels, suggestTa
 import { exHistory, lastLog, parseReps, repsText, restFor, sortSessions } from "../lib/selectors";
 import { clock as clockSec } from "../lib/timed";
 import { SessionComments } from "./CoachInbox";
+import { FormVideos } from "./FormVideos";
+import { hostOf, openLink } from "../lib/links";
 import type { ExLog, SetLog } from "../types";
 import { IntBox, Seg, Sheet, TimeBox } from "./common";
 import { openLearn } from "../lib/learnNav";
@@ -65,7 +67,7 @@ export function SessionView({ id }: { id: string }) {
   const showAdv = useShowAdvanced(useSync((s) => s.user));
   const { sessions, settings, mesos, adjustments, library, feedback, muscleOf, closeSession, updateEx, toggleSet, bodyweight, split } = st;
   const sess = sessions.find((s) => s.id === id);
-  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" } | null>(null);
+  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" | "form" } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [linkNew, setLinkNew] = useState(false);
@@ -78,6 +80,7 @@ export function SessionView({ id }: { id: string }) {
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState<{ kind: "add" | "swap"; i: number; name: string } | null>(null);
   const allMuscles = useAllMuscles();
+  const forms = useSync((s) => s.forms);
   const meso = mesos.find((m) => m.id === sess?.meso);
   const plan = useMemo(() => (meso && sess ? effectiveSessions(meso, sess.week, adjustments, muscleOf).find((p) => p.name === sess.name) : undefined), [meso, sess?.week, sess?.name, adjustments]);
   const prs = useMemo(() => (sess ? sessionPrs(sess, sessions, bodyweight, { mesoStart: settings.mesoStart, split }, sess.status === "active") : []), [sess, sessions, bodyweight]);
@@ -126,6 +129,9 @@ export function SessionView({ id }: { id: string }) {
         {readOnly ? <button className="btn" onClick={() => st.reopenSession(id)}>Edit</button> : <button className="btn primary" onClick={() => (settings.mode === "sheet" ? st.finishSession(id, {}) : setFinishing(true))}>Finish</button>}
       </header>
 
+      {plan?.video && (
+        <button className="btn" style={{ marginBottom: 16 }} onClick={() => void openLink(plan.video!)}><PlayCircle size={18} /> Follow along on {hostOf(plan.video)}</button>
+      )}
       <SessionComments sessionId={id} />
       <button className="note-line session-note" onClick={() => setSessionNote(true)} aria-label="Session note">
         {sess.note ? <span><b>Session:</b> {sess.note}</span> : <span className="faint">{readOnly ? "No session note" : "Add a note for this session"}</span>}
@@ -197,6 +203,8 @@ export function SessionView({ id }: { id: string }) {
         const first = ex.sets.find((s) => s.weight != null)?.weight ?? null;
         const g = grp[i];
         const col = muscleColor(muscleOf(ex.exercise));
+        const reviews = forms.filter((f) => f.exercise.trim().toLowerCase() === ex.exercise.trim().toLowerCase());
+        const demo = item?.link;
         return (
           <article className={`ex ${g.size > 1 ? `ss ${g.first ? "ss-first" : ""} ${g.last ? "ss-last" : ""}` : ""}`} key={ex.letter + ex.exercise + i} style={{ "--mc": col } as CSSProperties}>
             {g.size > 1 && g.first && <div className="ss-tag">Superset of {g.size}: alternate, rest after the last</div>}
@@ -206,6 +214,7 @@ export function SessionView({ id }: { id: string }) {
               <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
+                {(demo || reviews.length > 0) && <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color="var(--accent)" /></button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Plate calculator" onClick={() => setMenu({ i, kind: "plates" })}><Disc3 size={17} /></button>
                 {(def?.variants?.length || def?.setup?.length || vr || !readOnly) && <button className="btn ghost icon sm" aria-label="Machine and settings" onClick={() => setMenu({ i, kind: "machine" })}><Cog size={17} color={vr || setupNow.length ? "var(--accent)" : undefined} /></button>}
@@ -301,6 +310,7 @@ export function SessionView({ id }: { id: string }) {
                 <button className="btn primary" onClick={() => setMenu(null)}>Done</button>
               </Sheet>
             )}
+            {menu?.i === i && menu.kind === "form" && <FormVideos exercise={ex.exercise} demo={demo} reviews={reviews} onClose={() => setMenu(null)} />}
             {menu?.i === i && menu.kind === "rest" && (
               <Sheet title={`Rest: ${ex.exercise}`} onClose={() => setMenu(null)}>
                 <label className="field"><span>Only this session (min:sec)</span>

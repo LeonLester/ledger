@@ -1,3 +1,4 @@
+import { cleanUrl } from "./url";
 import type { Meso, PlanItem, PlanSession, PlanWeek } from "../types";
 
 /** A program file: a mesocycle, optionally with the muscle of each exercise. Either the bare mesocycle or an object with it under `meso`. */
@@ -28,6 +29,7 @@ function item(x: unknown, where: string): PlanItem {
     rir: optNum(x.rir, where, "RIR"),
   };
   if (typeof x.desc === "string" && x.desc.trim()) out.desc = x.desc.trim();
+  if (x.link !== undefined && x.link !== null && x.link !== "") { const l = cleanUrl(x.link); if (!l) fail(where, "link is not a web address"); out.link = l; }
   if (x.setsEnd !== undefined) out.setsEnd = optNum(x.setsEnd, where, "sets in the last week") ?? undefined;
   return out;
 }
@@ -36,7 +38,9 @@ function session(x: unknown, where: string): PlanSession {
   if (!isObj(x)) fail(where, "is not a session");
   if (!Array.isArray(x.items)) fail(where, "has no exercise list");
   const name = str(x.name, where, "session name");
-  return { name, items: (x.items as unknown[]).map((it, i) => item(it, `${where}, exercise ${i + 1}`)) };
+  const out: PlanSession = { name, items: (x.items as unknown[]).map((it, i) => item(it, `${where}, exercise ${i + 1}`)) };
+  if (x.video !== undefined && x.video !== null && x.video !== "") { const v = cleanUrl(x.video); if (!v) fail(where, "video is not a web address"); out.video = v; }
+  return out;
 }
 
 function week(x: unknown, i: number): PlanWeek {
