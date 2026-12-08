@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
 import { Combo, Fold, IntBox } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
-import { ArrowDown, ArrowUp, ChevronDown, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Copy, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
 import { linkPrev, muscleColor, prefix, runs } from "../lib/groups";
 import { DEFAULT_RIR_TYPES, rirForType } from "../lib/rir";
 import { setsForWeek } from "../lib/volplan";
@@ -14,6 +14,13 @@ import type { Meso, PlanItem, PlanSession } from "../types";
 
 const REST = "Rest";
 const blank = (): PlanItem => ({ letter: "~", exercise: "", sets: 3, repLo: 8, repHi: 12, rir: 2 });
+/** A name for a copy of a session that no other session has: "Upper A copy", then "Upper A copy 2". */
+const copyName = (name: string, taken: string[]) => {
+  const base = `${(name.trim() || "Session").replace(/ copy( \d+)?$/i, "")} copy`, used = new Set(taken.map((n) => n.trim().toLowerCase()));
+  let out = base;
+  for (let n = 2; used.has(out.toLowerCase()); n++) out = `${base} ${n}`;
+  return out;
+};
 const num = (v: string, d: number | null) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
 
 /** Exercise name field with a solid suggestion list you can walk with the arrow keys. */
@@ -52,6 +59,8 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
           {open && <>
           <div className="row between" style={{ gap: 8 }}>
             <input className="input" aria-label={`Session ${i + 1} name`} value={s.name} onChange={(e) => setSess(i, (x) => ({ ...x, name: e.target.value }))} style={{ fontWeight: 700 }} />
+            <button className="btn ghost icon sm" aria-label={`Duplicate ${s.name}`} title={sessions.length >= 7 ? "A program can have up to 7 sessions" : "Duplicate this session"} disabled={sessions.length >= 7}
+              onClick={() => { const copy: PlanSession = { ...JSON.parse(JSON.stringify(s)), name: copyName(s.name, sessions.map((x) => x.name)) }; onChange([...sessions.slice(0, i + 1), copy, ...sessions.slice(i + 1)]); setOpenAt(i + 1); }}><Copy size={18} /></button>
             <button className="btn ghost icon sm" aria-label={`Remove ${s.name}`} onClick={() => { onChange(sessions.filter((_, k) => k !== i)); setOpenAt(null); }}><Trash2 size={18} /></button>
           </div>
           <div className="stack" style={{ gap: 12 }}>
