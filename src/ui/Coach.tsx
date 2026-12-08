@@ -26,11 +26,17 @@ import { pumpLabels } from "../lib/progression";
 interface Row { id: string; name: string; email: string; sessions: number; lastSync: number | null; lastDone: number | null; week: number; archived: boolean; flags: { kind: "bad" | "warn" | "acc"; text: string }[]; attention: number }
 const ago = (t: number | null) => { if (!t) return "never"; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
 
+const OPEN_KEY = "ledger.coachOpen", TAB_KEY = "ledger.coachTab";
+type ClientTab = "log" | "progress" | "sheet" | "program" | "form" | "reminders" | "notes" | "profile" | "assign";
+const CLIENT_TABS: ClientTab[] = ["log", "progress", "sheet", "program", "form", "reminders", "notes", "profile", "assign"];
+
 export function Coach() {
   const { user } = useSync();
   const say = useStore((s) => s.say);
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpenId] = useState<string | null>(() => { try { return sessionStorage.getItem(OPEN_KEY); } catch { return null; } });
+  /** remembered for this tab, so a refresh or a screen reload keeps you on the client you were reading */
+  const setOpen = useCallback((id: string | null) => { setOpenId(id); try { if (id) sessionStorage.setItem(OPEN_KEY, id); else { sessionStorage.removeItem(OPEN_KEY); sessionStorage.removeItem(TAB_KEY); } } catch { /* storage blocked */ } }, []);
   const [showArchived, setShowArchived] = useState(false);
   const [vault, setVault] = useState<{ enabled: boolean; repo: string | null } | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -44,7 +50,7 @@ export function Coach() {
   };
   const load = useCallback(() => api<{ clients: Row[] }>("/api/coach/clients").then((r) => setRows(r.clients)).catch((e) => say(e.message)), [say]);
   /** one function for the life of the screen: a new one on every render would reload the open client and wipe what you were typing */
-  const closeClient = useCallback(() => setOpen(null), []);
+  const closeClient = useCallback(() => setOpen(null), [setOpen]);
   useEffect(() => { if (!open) void load(); }, [open, load]);
   useEffect(() => { const h = () => { if (!open) void load(); }; window.addEventListener("ledger:poke", h); return () => window.removeEventListener("ledger:poke", h); }, [open, load]);
   if (open) return <ClientDetail id={open} archived={!!rows?.find((r) => r.id === open)?.archived} onBack={closeClient} />;
@@ -114,7 +120,8 @@ function PendingProgram({ client, reload }: { client: ClientView; reload: () => 
 function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean; onBack: () => void }) {
   const say = useStore((s) => s.say);
   const { client, set } = useViewing();
-  const [tab, setTab] = useState<"log" | "progress" | "sheet" | "program" | "form" | "reminders" | "notes" | "profile" | "assign">("log");
+  const [tab, setTabState] = useState<ClientTab>(() => { try { const t = sessionStorage.getItem(TAB_KEY) as ClientTab | null; return t && CLIENT_TABS.includes(t) ? t : "log"; } catch { return "log"; } });
+  const setTab = (t: ClientTab) => { setTabState(t); try { sessionStorage.setItem(TAB_KEY, t); } catch { /* storage blocked */ } };
   const [sheetMeso, setSheetMeso] = useState("");
   const backRef = useRef(onBack); backRef.current = onBack;
   const load = useCallback(async () => {
