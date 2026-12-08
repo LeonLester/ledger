@@ -10,6 +10,7 @@ import { DEFAULT_RIR_TYPES } from "../lib/rir";
 import type { ExerciseDef, MechSpec, Unit } from "../types";
 import { DecBox, Seg, Sheet } from "./common";
 import { LeverCurves, LeverVideoTool } from "./LeverVideo";
+import { VariantList } from "./Machines";
 import { distFit, extraLoad, r1, trueRes } from "../lib/mech";
 
 const SHARES = [0.25, 0.33, 0.5, 0.75, 1];
@@ -194,6 +195,8 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
           )}
         </div>
 
+
+        {name ? <VariantList exercise={name} /> : <p className="faint xs">Save the exercise first, then add the machines and gyms you use for it.</p>}
 
         <label className="field"><span>Note shown every time you log this exercise</span><textarea className="input" style={{ minHeight: 84, padding: 8 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Seat setting, grip, pin position" /></label>
 

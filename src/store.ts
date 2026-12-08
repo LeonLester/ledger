@@ -10,6 +10,7 @@ import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
 import { exHistory, lastLog, mesoNum, restFor } from "./lib/selectors";
+import { pickVariant, withVariant } from "./lib/mech";
 import { CAT, LIFT_NAME } from "./data/catalog";
 import { sampleYear } from "./data/sampleYear";
 import { buildFitNotes, parseFitNotes, FN_MESO, FN_PREFIX, type FnSummary } from "./lib/fitnotes";
@@ -61,7 +62,7 @@ interface State {
   /** [muscle, share of a set] for an exercise: the primary muscle at 1, then its contributors */
   weightsOf(ex: string): [string, number][];
   /** bodyweight and base-weight fields copied onto a new logged exercise */
-  extrasOf(ex: string): Pick<ExLog, "bwf" | "base" | "bw">;
+  extrasOf(ex: string, variant?: string): Pick<ExLog, "bwf" | "base" | "bw">;
   suggestAllContrib(): number;
   startSession(week: number, name: string): string;
   /** an out-of-program session in a week, optionally standing in for a planned one */
@@ -256,8 +257,8 @@ export const useStore = create<State>((set, get) => ({
     const d = get().library[ex]; const m = d?.muscle ?? guessMuscle(ex);
     return [[m, 1], ...Object.entries(d?.contrib ?? {}).filter(([k, v]) => k !== m && v > 0) as [string, number][]];
   },
-  extrasOf(ex) {
-    const d = get().library[ex]; const out: Pick<ExLog, "bwf" | "base" | "bw"> = {};
+  extrasOf(ex, variant) {
+    const d = withVariant(get().library[ex], variant); const out: Pick<ExLog, "bwf" | "base" | "bw"> = {};
     if (d?.bwf) { out.bwf = d.bwf; const bw = get().bodyweight; out.bw = bw.length ? [...bw].sort((a, b) => a.date.localeCompare(b.date))[bw.length - 1].kg : null; }
     if (d?.base) out.base = d.base;
     return out;
@@ -312,7 +313,8 @@ export const useStore = create<State>((set, get) => ({
         const n = Math.max(1, tgt.sets ?? it.sets);
         sets = Array.from({ length: n }, (_, j) => ({ weight: tgt.perSet?.[j]?.weight ?? w, reps: null, myo: [], ...(tgt.amrapLast ? { tr: tgt.reps, amrap: j === n - 1 } : {}) }));
       }
-      return { letter: it.letter, exercise: it.exercise, ...(it.filler ? { filler: true } : {}), unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise) };
+      const variant = pickVariant(def, lastLog(it.exercise, sessions), settings.gym);
+      return { letter: it.letter, exercise: it.exercise, ...(it.filler ? { filler: true } : {}), ...(variant ? { variant } : {}), unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise, variant) };
     });
     const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name, date: isoDate(new Date()), status: "active", exercises, started: Date.now() };
     set({ sessions: [...sessions, s], openSession: id });
@@ -399,7 +401,8 @@ export const useStore = create<State>((set, get) => ({
     const w = lg?.sets[0]?.weight ?? null;
     const next = sessions.map((s) => {
       if (s.id !== sessionId) return s;
-      const ex: ExLog = { letter: "~", exercise: name, ...get().extrasOf(name), unit: library[name]?.unit ?? "kg", rir: 2, note: null, sets: [{ weight: w, reps: null, myo: [] }, { weight: w, reps: null, myo: [] }] };
+      const variant = pickVariant(library[name], lg, get().settings.gym);
+      const ex: ExLog = { letter: "~", exercise: name, ...(variant ? { variant } : {}), ...get().extrasOf(name, variant), unit: library[name]?.unit ?? "kg", rir: 2, note: null, sets: [{ weight: w, reps: null, myo: [] }, { weight: w, reps: null, myo: [] }] };
       const all = [...s.exercises, ex];
       const n = { ...s, exercises: link && s.exercises.length ? linkPrev(all, all.length - 1, true) : relabel(all) };
       persistSession(n);

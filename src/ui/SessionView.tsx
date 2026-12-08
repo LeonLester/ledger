@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer } from "lucide-react";
+import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog } from "lucide-react";
 import { muscleColor, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { TechSheet } from "./Technique";
 import { LeverSheet } from "./Lever";
 import { summarize } from "../lib/lever";
-import { extraLoad, r1, resFit, trueRes, weightFor } from "../lib/mech";
+import { extraLoad, pickVariant, r1, resFit, trueRes, variantOf, variantText, weightFor, withVariant } from "../lib/mech";
+import { MachineSheet } from "./Machines";
 import { useStore } from "../store";
 import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
@@ -63,7 +64,7 @@ export function SessionView({ id }: { id: string }) {
   const showAdv = useShowAdvanced(useSync((s) => s.user));
   const { sessions, settings, mesos, adjustments, library, feedback, muscleOf, closeSession, updateEx, toggleSet, bodyweight, split } = st;
   const sess = sessions.find((s) => s.id === id);
-  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" } | null>(null);
+  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [linkNew, setLinkNew] = useState(false);
@@ -88,16 +89,31 @@ export function SessionView({ id }: { id: string }) {
   const readOnly = sess.status === "done";
   const grp = runs(sess.exercises);
 
+  /** weights that give the same true resistance after the load maths change, or null when neither side has any */
+  const converter = (from: ReturnType<typeof resFit>, to: ReturnType<typeof resFit>, xOld: number, xNew: number, inc: number) =>
+    (w: number | null) => (w == null || (!from && !to) ? null : (() => { const r = from ? trueRes(from, w, xOld) : w; const n = to ? weightFor(to, r, xNew) : r; return Math.round(n / inc) * inc; })());
   const swapTo = (i: number, name: string) => {
     const lib = useStore.getState().library; const d = lib[name]; const lg = lastLog(name, sessions, sess);
-    const oldEx = sess.exercises[i], xOld = extraLoad(oldEx), xNew = extraLoad({ ...st.extrasOf(name), unit: d?.unit ?? "kg" });
-    const from = resFit(lib[oldEx.exercise], xOld), to = resFit(d, xNew), inc = d?.increment ?? 2.5;
+    const variant = pickVariant(d, lg, settings.gym);
+    const oldEx = sess.exercises[i], xOld = extraLoad(oldEx), xNew = extraLoad({ ...st.extrasOf(name, variant), unit: d?.unit ?? "kg" });
+    const from = resFit(withVariant(lib[oldEx.exercise], oldEx.variant), xOld), to = resFit(withVariant(d, variant), xNew), inc = d?.increment ?? 2.5;
     // keep the same true resistance when either machine has its mechanical advantage set
-    const match = (w: number | null) => (w == null || (!from && !to) ? null : (() => { const r = from ? trueRes(from, w, xOld) : w; const n = to ? weightFor(to, r, xNew) : r; return Math.round(n / inc) * inc; })());
+    const match = converter(from, to, xOld, xNew, inc);
     const matched = (from || to) && sess.exercises[i].sets.some((s) => s.weight != null);
-    updateEx(id, i, (x) => ({ ...x, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(name), exercise: name, unit: d?.unit ?? x.unit, sets: x.sets.map((s) => ({ ...s, weight: matched ? match(s.weight) : lg ? lg.sets[0]?.weight ?? null : null, reps: null, myo: [], done: false })) }));
+    updateEx(id, i, (x) => ({ ...x, variant, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(name, variant), exercise: name, unit: d?.unit ?? x.unit, sets: x.sets.map((s) => ({ ...s, weight: matched ? match(s.weight) : lg ? lg.sets[0]?.weight ?? null : null, reps: null, myo: [], done: false })) }));
     if (matched) st.say("Weights matched to the same true resistance");
     setMenu(null); setQ("");
+  };
+  /** switch the machine under one exercise: the load maths change, and logged weights follow so the true resistance stays the same */
+  const changeVariant = (i: number, vid: string | undefined) => {
+    const lib = useStore.getState().library, ex = sess.exercises[i], d = lib[ex.exercise];
+    if (vid === ex.variant) return;
+    const xOld = extraLoad(ex), xNew = extraLoad({ ...st.extrasOf(ex.exercise, vid), unit: ex.unit });
+    const from = resFit(withVariant(d, ex.variant), xOld), to = resFit(withVariant(d, vid), xNew), inc = d?.increment ?? 2.5;
+    const match = converter(from, to, xOld, xNew, inc);
+    const matched = (from || to) && ex.sets.some((s) => s.weight != null && !s.done);
+    updateEx(id, i, (x) => ({ ...x, variant: vid, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(ex.exercise, vid), sets: matched ? x.sets.map((s) => (s.done ? s : { ...s, weight: match(s.weight) })) : x.sets }));
+    if (matched) st.say("Weights matched to the same true resistance");
   };
   const patchSet = (i: number, j: number, p: Partial<SetLog>) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...p } : s)) }));
 
@@ -170,7 +186,9 @@ export function SessionView({ id }: { id: string }) {
         const item = plan?.items.find((p) => p.letter === ex.letter && p.exercise === ex.exercise) ?? plan?.items.find((p) => p.exercise === ex.exercise) ?? plan?.items[i];
         const last = lastLog(ex.exercise, sessions, sess);
         const def = library[ex.exercise];
-        const xl = extraLoad(ex), fit = resFit(def, xl);
+        const vr = variantOf(def, ex.variant);
+        const setupNow = ex.setup ?? vr?.setup ?? def?.setup ?? [];
+        const xl = extraLoad(ex), fit = resFit(withVariant(def, ex.variant), xl);
         const tgt = item ? suggestTarget(item, last, def, exHistory(ex.exercise, sessions, sess)) : null;
         const inc = def?.increment ?? defaultIncrement(ex.unit ?? "kg");
         const unit = ex.unit ?? "kg";
@@ -184,11 +202,12 @@ export function SessionView({ id }: { id: string }) {
             <div className="ex-head">
               <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
               <div className="ex-name">{ex.exercise}</div>
-              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
+              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Plate calculator" onClick={() => setMenu({ i, kind: "plates" })}><Disc3 size={17} /></button>
+                {(def?.variants?.length || def?.setup?.length || vr || !readOnly) && <button className="btn ghost icon sm" aria-label="Machine and settings" onClick={() => setMenu({ i, kind: "machine" })}><Cog size={17} color={vr || setupNow.length ? "var(--accent)" : undefined} /></button>}
                 <button className="btn ghost icon sm" aria-label="Swap exercise" onClick={() => setMenu({ i, kind: "swap" })}><Repeat size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Rest time" onClick={() => setMenu({ i, kind: "rest" })}><Timer size={17} color={ex.rest != null || def?.rest != null ? "var(--accent)" : undefined} /></button>
                 <button className="btn ghost icon sm" aria-label="Note" onClick={() => setMenu({ i, kind: "note" })}><StickyNote size={17} color={ex.note || def?.note ? "var(--accent)" : undefined} /></button>
@@ -198,6 +217,12 @@ export function SessionView({ id }: { id: string }) {
               </div>
               </div>
             </div>
+            {(vr?.note || setupNow.length > 0) && (
+              <button className="note-line" onClick={() => setMenu({ i, kind: "machine" })} aria-label={`Machine settings for ${ex.exercise}`}>
+                {setupNow.length > 0 && <span><b>Setup:</b> {setupNow.map((x) => `${x.k} ${x.v}`.trim()).join(", ")}</span>}
+                {vr?.note && <span><b>{vr.machine}:</b> {vr.note}</span>}
+              </button>
+            )}
             {(def?.note || ex.note) && (
               <button className="note-line" onClick={() => setMenu({ i, kind: "note" })} aria-label={`Edit notes for ${ex.exercise}`}>
                 {def?.note && <span><b>Always:</b> {def.note}</span>}
@@ -287,13 +312,17 @@ export function SessionView({ id }: { id: string }) {
                 <button className="btn primary" onClick={() => setMenu(null)}>Done</button>
               </Sheet>
             )}
+            {menu?.i === i && menu.kind === "machine" && (
+              <MachineSheet exercise={ex.exercise} current={ex.variant} setup={setupNow} onClose={() => setMenu(null)} onPick={(v) => changeVariant(i, v)}
+                onSetup={(items) => { updateEx(id, i, (x) => ({ ...x, setup: items })); const lib = useStore.getState().library[ex.exercise]; if (ex.variant) st.setExercise(ex.exercise, { variants: lib?.variants?.map((v) => (v.id === ex.variant ? { ...v, setup: items.length ? items : undefined } : v)) }); else st.setExercise(ex.exercise, { setup: items.length ? items : undefined }); }} />
+            )}
             {menu?.i === i && menu.kind === "lever" && <LeverSheet exercise={ex.exercise} weight={first ?? tgt?.weight ?? null} onClose={() => setMenu(null)} />}
             {menu?.i === i && menu.kind === "tech" && <TechSheet id={id} i={i} onClose={() => setMenu(null)} />}
             {menu?.i === i && menu.kind === "swap" && (
               <Sheet title={`Swap ${ex.exercise}`} onClose={() => { setMenu(null); setQ(""); }}>
                 <p className="dim small">{q ? "All exercises" : `Same muscle (${muscleOf(ex.exercise)})`}. Loads reset to the new lift's history.</p>
                 <div className="sheet-sticky stack" style={{ gap: 8 }}>
-                  <input className="input" placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <input className="input" data-nav placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
                   <button className="btn" style={{ justifySelf: "start" }} onClick={() => { setCreating({ kind: "swap", i, name: q.trim() }); setMenu(null); }}><Plus size={16} /> {q.trim() ? `Create "${q.trim()}"` : "Create a new exercise"}</button>
                 </div>
                 <div className="list">{Object.values(library).filter((d) => d.name !== ex.exercise && (q ? d.name.toLowerCase().includes(q.toLowerCase()) : d.muscle === muscleOf(ex.exercise))).sort((a, b) => a.name.localeCompare(b.name)).map((d) => {
@@ -316,7 +345,7 @@ export function SessionView({ id }: { id: string }) {
         <Sheet title="Add exercise" onClose={() => { setAdding(false); setQ(""); }}>
           {sess.exercises.length > 0 && <label className="row" style={{ gap: 8, marginBottom: 8 }}><input type="checkbox" checked={linkNew} onChange={(e) => setLinkNew(e.target.checked)} /><span className="small">Superset with {sess.exercises[sess.exercises.length - 1].exercise}</span></label>}
           <div className="sheet-sticky stack" style={{ gap: 8 }}>
-            <input className="input" placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="input" data-nav placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
             <button className="btn" style={{ justifySelf: "start" }} onClick={() => { setCreating({ kind: "add", i: -1, name: q.trim() }); setAdding(false); }}><Plus size={16} /> {q.trim() ? `Create "${q.trim()}"` : "Create a new exercise"}</button>
           </div>
           <div className="list">{Object.values(library).filter((d) => !q || d.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)).map((d) => (

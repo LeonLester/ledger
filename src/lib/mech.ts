@@ -1,4 +1,4 @@
-import type { ExLog, ExerciseDef, MechSpec } from "../types";
+import type { ExLog, ExerciseDef, MachineVariant, MechSpec } from "../types";
 import { summarize } from "./lever";
 
 /** true resistance = a * (logged weight + extra) + b. a is the load's rise over the limb's travel, or the plate arm over the handle arm. */
@@ -52,3 +52,21 @@ export function repTable(
   }
   return { e1, rows };
 }
+
+export const variantOf = (def: ExerciseDef | undefined, id: string | undefined): MachineVariant | undefined => (id ? def?.variants?.find((v) => v.id === id) : undefined);
+/** the exercise as it counts on one machine: the variant's own load maths replace the exercise's when it has any */
+export function withVariant(def: ExerciseDef | undefined, id: string | undefined): ExerciseDef | undefined {
+  const v = variantOf(def, id);
+  if (!def || !v?.load) return def;
+  return { ...def, bwf: v.load.bwf, base: v.load.base, ma: v.load.ma, lever: undefined };
+}
+/** the variant to start a log on: the one used last time when it is still offered, else the only one in the current gym */
+export function pickVariant(def: ExerciseDef | undefined, last: { variant?: string } | null | undefined, gym?: string): string | undefined {
+  const all = def?.variants ?? [];
+  if (!all.length) return undefined;
+  const here = all.filter((v) => !gym || !v.gym || v.gym === gym);
+  if (last?.variant && here.some((v) => v.id === last.variant)) return last.variant;
+  return here.length === 1 ? here[0].id : undefined;
+}
+/** short text for a variant: "Smith machine, Hammer Strength, Main gym, left one" */
+export const variantText = (v: MachineVariant) => [v.machine, v.brand, v.gym, v.label].filter(Boolean).join(", ");

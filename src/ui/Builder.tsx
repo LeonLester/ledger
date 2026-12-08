@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
-import { Fold, IntBox } from "./common";
+import { Combo, Fold, IntBox } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
 import { ArrowDown, ArrowUp, ChevronDown, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
 import { linkPrev, muscleColor, prefix, runs } from "../lib/groups";
@@ -15,23 +15,9 @@ const REST = "Rest";
 const blank = (): PlanItem => ({ letter: "~", exercise: "", sets: 3, repLo: 8, repHi: 12, rir: 2 });
 const num = (v: string, d: number | null) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
 
-/** Exercise name field with a solid suggestion list. The native datalist popup renders see-through on Android, so this draws its own. */
-function ExerciseInput({ names, value, onPick }: { names: string[]; value: string; onPick: (v: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const q = value.trim().toLowerCase();
-  const hits = useMemo(() => (open ? names.filter((n) => n.toLowerCase() !== q && (!q || n.toLowerCase().includes(q))).slice(0, 8) : []), [open, names, q]);
-  return (
-    <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
-      <input className="input" placeholder="Exercise" aria-label="Exercise" autoComplete="off" value={value} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onChange={(e) => { setOpen(true); onPick(e.target.value); }} />
-      {hits.length > 0 && (
-        <ul role="listbox" style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 30, margin: 0, padding: 4, listStyle: "none", background: "var(--s2)", border: "1px solid var(--line-strong)", borderRadius: "var(--rc)", boxShadow: "0 8px 24px rgba(0,0,0,.28)", maxHeight: 280, overflowY: "auto" }}>
-          {hits.map((n) => (
-            <li key={n} role="option" aria-selected={false} style={{ padding: "12px 8px", borderRadius: 6, cursor: "pointer" }} onPointerDown={(e) => { e.preventDefault(); onPick(n); setOpen(false); }}>{n}</li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+/** Exercise name field with a solid suggestion list you can walk with the arrow keys. */
+export function ExerciseInput({ names, value, onPick }: { names: string[]; value: string; onPick: (v: string) => void }) {
+  return <Combo names={names} value={value} onPick={onPick} placeholder="Exercise" label="Exercise" />;
 }
 
 /** Edit a list of sessions: names, exercises, sets, rep range and RIR. Used by the program builder and by the plan editor. */

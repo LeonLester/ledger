@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarRange, Dumbbell, LogOut, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Settings2, TrendingUp, Users } from "lucide-react";
+import { Bell, CalendarRange, Dumbbell, LogOut, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Settings2, TrendingUp, Users, X } from "lucide-react";
 import { useStore } from "../store";
 import { Train } from "./Train";
 import { Plan } from "./Plan";
@@ -9,7 +9,7 @@ import { canUpdate, checkUpdate, isNative, ringNow, scheduleRest, syncSystemBars
 import { Auth } from "./Auth";
 import { Landing } from "./Landing";
 import { Component, type ReactNode } from "react";
-import { logout, markSeen, resume, setAfterPull, unreadCount, useSync, watchGoogleReturn } from "../sync";
+import { dismissNotice, logout, markSeen, noticesOf, resume, setAfterPull, unreadCount, useSync, watchGoogleReturn } from "../sync";
 import { ConsentGate, SyncChip, VerifyBanner, needsConsent, useVerifyLink } from "./Account";
 import { SIMPLE_TABS, useShowAdvanced } from "../lib/mode";
 import { syncMealcost } from "../mealcost";
@@ -65,6 +65,28 @@ class Boundary extends Component<{ children: ReactNode; reset: unknown }, { err:
   }
 }
 
+
+/** What the coach did, shown on every screen until you follow it: a program waiting to be started, or a change to your plan. The button takes you to it. */
+function CoachNotices({ tab, go }: { tab: string; go: (t: TabId) => void }) {
+  const assignments = useSync((s) => s.assignments), comments = useSync((s) => s.comments), dismissed = useSync((s) => s.dismissed);
+  const list = useMemo(() => noticesOf({ assignments, comments, dismissed }).filter((n) => n.go !== tab), [assignments, comments, dismissed, tab]);
+  if (!list.length) return null;
+  return (
+    <div className="stack" style={{ gap: 8, marginBottom: 16 }} role="region" aria-label="From your coach">
+      {list.slice(0, 2).map((n) => (
+        <div key={n.id} className="panel row between wrap" style={{ padding: 12, gap: 8, borderColor: "var(--accent)" }} role="status">
+          <div className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0, flex: "1 1 220px" }}><Bell size={18} color="var(--accent)" style={{ flex: "none" }} /><div style={{ minWidth: 0 }}><b>{n.title}</b><div className="dim small" style={{ overflowWrap: "anywhere" }}>{n.text}</div></div></div>
+          <div className="row" style={{ gap: 4 }}>
+            <button className="btn sm primary" onClick={() => { go(n.go); if (n.kind === "program") dismissNotice(n.id); setTimeout(() => document.getElementById("coach-inbox")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }}>{n.kind === "assign" ? "Review and start" : "See changes"}</button>
+            <button className="btn ghost icon sm" aria-label="Dismiss" onClick={() => dismissNotice(n.id)}><X size={16} /></button>
+          </div>
+        </div>
+      ))}
+      {list.length > 2 && <p className="faint xs">And {list.length - 2} more from your coach.</p>}
+    </div>
+  );
+}
+
 export function App() {
   const { ready, settings, toast, openSession, mesos } = useStore();
   /** a reload keeps the browser's history entry, so the screen you were on comes back */
@@ -80,6 +102,12 @@ export function App() {
   const { phase, user } = useSync();
   const adv = useShowAdvanced(user);
   const unread = useSync(unreadCount);
+  const assignmentsNow = useSync((s) => s.assignments), commentsNow = useSync((s) => s.comments), dismissedNow = useSync((s) => s.dismissed);
+  const notices = useMemo(() => noticesOf({ assignments: assignmentsNow, comments: commentsNow, dismissed: dismissedNow }), [assignmentsNow, commentsNow, dismissedNow]);
+  const dots: Record<string, number> = { train: unread + notices.filter((n) => n.go === "train").length, plan: notices.filter((n) => n.go === "plan").length };
+  useEffect(() => { const h = (e: Event) => useStore.getState().say(String((e as CustomEvent).detail)); window.addEventListener("ledger:notice", h); return () => window.removeEventListener("ledger:notice", h); }, []);
+  /** opening the plan is following a plan change */
+  useEffect(() => { if (tab === "plan" && !openSession) { const ids = notices.filter((n) => n.go === "plan").map((n) => n.id); if (ids.length) dismissNotice(...ids); } }, [tab, openSession, notices]);
   useVerifyLink();
   useEffect(() => { if (tab === "train" && !openSession) markSeen(); }, [tab, openSession, unread]);
   const avatar = useStore((s) => s.avatar);
@@ -144,7 +172,7 @@ export function App() {
           <button className="nav-toggle" aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button>
         </div>
         {TABS.filter((t) => (t.id !== "coach" || user?.role === "coach") && (adv || SIMPLE_TABS.has(t.id) || t.id === "coach")).map(({ id, label, Icon }) => (
-          <button key={id} aria-current={tab === id ? "page" : undefined} title={collapsed ? label : undefined} onClick={() => { setTab(id as TabId); if (id !== "train") useStore.getState().closeSession(); }}><span className="ico"><Icon size={22} strokeWidth={2.2} />{id === "train" && unread > 0 && <i className="dot" aria-label={`${unread} new messages`} />}</span><span className="nav-label">{label}</span></button>
+          <button key={id} aria-current={tab === id ? "page" : undefined} title={collapsed ? label : undefined} onClick={() => { setTab(id as TabId); if (id !== "train") useStore.getState().closeSession(); }}><span className="ico"><Icon size={22} strokeWidth={2.2} />{dots[id] > 0 && <i className="dot" aria-label={`${dots[id]} new from your coach`} />}</span><span className="nav-label">{label}</span></button>
         ))}
         {user && (
           <div className="nav-extra nav-account">
@@ -157,7 +185,7 @@ export function App() {
         )}
       </nav>
       <main className="main" id="main" data-open={openSession ? "1" : undefined}>
-        {!openSession && <><VerifyBanner /><SyncChip /></>}
+        {!openSession && <><VerifyBanner /><CoachNotices tab={tab} go={(t) => { setTab(t); useStore.getState().closeSession(); }} /><SyncChip /></>}
         <Boundary reset={tab}><Suspense fallback={<p className="dim small" role="status">Loading</p>}>{noProgram && ["train", "plan", "progress"].includes(tab) ? <Welcome /> : <>
           {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "progress" && <Progress />}{tab === "library" && <LibraryHub />}{tab === "coach" && <Coach />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Suspense></Boundary>
       </main>

@@ -6,7 +6,7 @@ import { relabel } from "../lib/groups";
 import { mesoLabel } from "../lib/selectors";
 import type { Meso, PlanItem, PlanSession, PlanWeek } from "../types";
 import type { ClientView } from "../lib/view";
-import { IntBox, Seg } from "./common";
+import { Combo, IntBox, Seg } from "./common";
 
 type Scope = "this" | "onward" | "all";
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -89,12 +89,11 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
 
       <section className="panel stack" style={{ padding: 16 }}>
         <div className="row between"><h3>{cur.name}, week {w.week}</h3><span className="pill">{rows.reduce((a, r) => a + r.sets, 0)} sets</span></div>
-        <datalist id="client-ex">{library.map((n) => <option key={n} value={n} />)}</datalist>
         <div className="stack" style={{ gap: 8 }}>
           <div className="pe-row pe-head xs faint"><span>Exercise</span><span>Sets</span><span>Reps</span><span>RIR</span><span /></div>
           {rows.map((r, i) => (
             <div key={i} className="pe-row">
-              <input className="input" list="client-ex" aria-label={`Exercise ${i + 1}`} value={r.exercise} onChange={(e) => upd(i, { exercise: e.target.value })} />
+              <Combo names={library} label={`Exercise ${i + 1}`} value={r.exercise} onPick={(v) => upd(i, { exercise: v })} />
               <IntBox label={`Sets of ${r.exercise}`} min={0} max={30} value={r.sets} onCommit={(n) => n != null && upd(i, { sets: n })} />
               <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <IntBox label={`Lowest reps of ${r.exercise}`} min={1} max={100} empty value={r.repLo} onCommit={(n) => upd(i, { repLo: n })} />

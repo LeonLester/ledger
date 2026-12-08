@@ -137,3 +137,21 @@ export function ringNow() {
     }
   } catch { /* audio blocked */ }
 }
+
+let noticeId = 2000;
+/** A phone notification right now, for something the coach did while the app was in the background. Needs notification permission, which the rest timer already asks for. */
+export async function notifyNow(title: string, body: string) {
+  try {
+    if (!isNative) {
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      const reg = await navigator.serviceWorker?.getRegistration();
+      const o = { body, tag: "coach", icon: "/icon-192.png" };
+      if (reg) await reg.showNotification(title, o); else new Notification(title, o);
+      return;
+    }
+    const p = await LocalNotifications.checkPermissions();
+    if (p.display !== "granted") return;
+    await LocalNotifications.createChannel({ id: "coach", name: "Coach", description: "Programs and changes from your coach", importance: 4, visibility: 1, vibration: true });
+    await LocalNotifications.schedule({ notifications: [{ id: noticeId++, title, body: body.slice(0, 200), channelId: "coach", schedule: { at: new Date(Date.now() + 500) }, autoCancel: true }] });
+  } catch { /* notifications blocked */ }
+}

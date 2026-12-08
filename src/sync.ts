@@ -8,13 +8,13 @@ import { watch } from "./live";
 
 /** Offline-first sync. Rows are written locally, queued in an outbox and pushed when online. Last write wins per row. */
 export interface Assignment { id: string; name: string; payload: { meso: unknown; split: unknown; mode?: string; effort?: string; tms?: unknown }; note: string | null; state: string; created: number; coach: string }
-export interface CoachComment { id: string; sessionId: string | null; body: string; created: number; coach: string; fromClient?: number }
+export interface CoachComment { id: string; sessionId: string | null; body: string; created: number; coach: string; fromClient?: number; /** 'program' when the coach changed the plan */ kind?: string | null; /** the block that changed */ ref?: string | null }
 interface SyncUI {
   user: Account | null; phase: "out" | "booting" | "in";
   status: "idle" | "syncing" | "offline" | "error"; last: number | null; error: string | null; pending: number;
-  assignments: Assignment[]; comments: CoachComment[]; seenComments: number;
+  assignments: Assignment[]; comments: CoachComment[]; seenComments: number; /** ids of notices the client has dismissed or followed */ dismissed: string[];
 }
-export const useSync = create<SyncUI>(() => ({ user: null, phase: "out", status: "idle", last: null, error: null, pending: 0, assignments: [], comments: [], seenComments: 0 }));
+export const useSync = create<SyncUI>(() => ({ user: null, phase: "out", status: "idle", last: null, error: null, pending: 0, assignments: [], comments: [], seenComments: 0, dismissed: [] }));
 
 let uid = "";
 let applying = false;
@@ -36,8 +36,37 @@ export function markSeen() {
   useSync.setState({ seenComments: t });
   try { localStorage.setItem(seenKey(), String(t)); } catch { /* storage blocked */ }
 }
+const dismissKey = () => `ledger.notices.${uid}`;
+/** Marks a notice as followed or dismissed, on this device. */
+export function dismissNotice(...ids: string[]) {
+  const dismissed = [...new Set([...useSync.getState().dismissed, ...ids])].slice(-200);
+  useSync.setState({ dismissed });
+  try { localStorage.setItem(dismissKey(), JSON.stringify(dismissed)); } catch { /* storage blocked */ }
+}
+export type Notice = { id: string; kind: "assign" | "program"; title: string; text: string; coach: string; created: number; go: "train" | "plan" };
+const WEEK = 7 * 864e5;
+/** What the coach did that the client has not followed yet: programs waiting to be started and plan changes from the last week. */
+export function noticesOf(s: { assignments: Assignment[]; comments: CoachComment[]; dismissed: string[] }): Notice[] {
+  const gone = new Set(s.dismissed);
+  const out: Notice[] = [];
+  for (const a of s.assignments) if (a.state === "sent" && !gone.has(a.id)) out.push({ id: a.id, kind: "assign", title: `${a.coach} sent you a program`, text: `${a.name}${a.note ? `: ${a.note}` : ""}`, coach: a.coach, created: a.created, go: "train" });
+  for (const c of s.comments) if (c.kind === "program" && !c.fromClient && !gone.has(c.id) && Date.now() - c.created < WEEK) out.push({ id: c.id, kind: "program", title: `${c.coach} changed your program`, text: c.body.replace(/^I updated your program:?\.?\s*/, "").split("\n").filter(Boolean).slice(0, 3).map((l) => l.replace(/^- /, "")).join(". ") || "Open Plan to see what is new.", coach: c.coach, created: c.created, go: "plan" });
+  return out.sort((a, b) => b.created - a.created);
+}
+let knownNotices: Set<string> | null = null;
+
 /** Coach messages the client has not opened yet. */
 export const unreadCount = (s: { comments: CoachComment[]; seenComments: number }) => s.comments.filter((c) => !c.fromClient && c.created > s.seenComments).length;
+/** Tells the screen (and the phone, when the app is closed) about notices that arrived since the last sync. The first sync of a session only learns what is already there. */
+function announceNew() {
+  const now = noticesOf(useSync.getState());
+  const fresh = knownNotices ? now.filter((n) => !knownNotices!.has(n.id)) : [];
+  knownNotices = new Set([...(knownNotices ?? []), ...now.map((n) => n.id)]);
+  if (!fresh.length) return;
+  const n = fresh[0];
+  window.dispatchEvent(new CustomEvent("ledger:notice", { detail: fresh.length > 1 ? `${fresh.length} updates from your coach` : n.title }));
+  if (document.visibilityState === "hidden") void import("./native").then((m) => m.notifyNow(n.title, n.text));
+}
 let timer: ReturnType<typeof setTimeout> | undefined;
 const schedule = (ms = 2500) => { clearTimeout(timer); timer = setTimeout(() => void syncNow(), ms); };
 
@@ -90,6 +119,7 @@ export async function syncNow(): Promise<boolean> {
       } finally { applying = false; }
       try { localStorage.setItem(sinceKey(), String(r.cursor)); } catch { /* storage blocked */ }
       useSync.setState({ assignments: r.assignments, comments: r.comments });
+      announceNew();
       if (JSON.stringify(r.user) !== JSON.stringify(useSync.getState().user)) { useSync.setState({ user: r.user }); saveAuth({ token: loadAuth()?.token ?? "", user: r.user }); }
       if (!r.more && outbox.size === 0) break;
     }
@@ -138,6 +168,8 @@ export async function enterAccount(user: Account) {
   uid = user.id;
   openDb(user.id);
   try { useSync.setState({ seenComments: Number(localStorage.getItem(seenKey())) || 0 }); } catch { /* blocked */ }
+  knownNotices = null;
+  try { useSync.setState({ dismissed: JSON.parse(localStorage.getItem(dismissKey()) ?? "[]") }); } catch { useSync.setState({ dismissed: [] }); }
   try { outbox = new Map(JSON.parse(localStorage.getItem(boxKey()) ?? "[]")); } catch { outbox = new Map(); }
   useSync.setState({ pending: outbox.size });
   const first = localStorage.getItem(sinceKey()) == null;
@@ -166,7 +198,8 @@ export async function logout(tellServer = true) {
   if (tellServer) { await syncNow().catch(() => {}); try { await api("/api/logout", {}); } catch { /* offline */ } }
   clearTimeout(timer); stopLive(); stopLive = () => {};
   setToken(null); saveAuth(null); uid = "";
-  useSync.setState({ user: null, phase: "out", assignments: [], comments: [], status: "idle" });
+  knownNotices = null;
+  useSync.setState({ user: null, phase: "out", assignments: [], comments: [], status: "idle", dismissed: [] });
   await afterPull();
 }
 export async function joinCoach(code: string) {

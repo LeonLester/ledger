@@ -22,7 +22,9 @@ export interface Meso { id: string; name: string; weeks: PlanWeek[]; deload?: bo
 export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; done?: boolean; tr?: number | null; amrap?: boolean }
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
-export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[]; /** seconds of rest after each set, for this session only */ rest?: number }
+export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[]; /** seconds of rest after each set, for this session only */ rest?: number;
+  /** which machine variant of the exercise was used (id in the exercise's variants) */ variant?: string;
+  /** machine settings used in this session, for example seat height 4 */ setup?: SetupItem[] }
 /**
  * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
  * is intervals, one 1800 s round with no rest is steady cardio. Seconds everywhere.
@@ -67,6 +69,22 @@ export interface MechSpec {
   /** from video: joint angles and resistance lever arms in each tenth of the stroke */ joints?: JointCurve[];
   /** when it was measured */ at?: number;
 }
+/** one adjustment on a machine, for example seat height 4 */
+export interface SetupItem { k: string; v: string }
+/**
+ * One way to do an exercise: a machine, a brand, a gym. Calf raise on a Smith machine, on a leg press, or on the Smith with more friction in the main gym.
+ * Logs of every variant stay under the one exercise. `load` replaces the exercise's own bodyweight share, machine weight and mechanical advantage,
+ * for example when the Smith needs bodyweight counted and the leg press does not. Without it the exercise's own numbers apply.
+ */
+export interface MachineVariant {
+  id: string;
+  /** Smith machine, Leg press, Hack squat, Cable */ machine: string; brand?: string;
+  /** the gym it is in */ gym?: string;
+  /** tells two of the same machine apart, for example "left one, more friction" */ label?: string;
+  note?: string;
+  load?: { bwf?: number; base?: number; ma?: MechSpec };
+  /** what to set up on it each time: seat height, back pad, pin position */ setup?: SetupItem[];
+}
 export type ProgKind = "double" | "dynamic" | "triple" | "linear" | "step" | "amrap" | "pct";
 /** how the next session's load is chosen for one exercise */
 export interface ProgSpec { kind: ProgKind; /** step: sessions to stay on a load */ hold?: number; /** step: kg added per step */ step?: number; /** triple: most sets before the load goes up */ maxSets?: number; /** amrap: percent added to the next load for every rep above the planned reps on the last set */ pctPerRep?: number; /** pct: percent of the reference 1RM, and that 1RM in kg (blank = best estimate from the log) */ pct?: number; ref?: number }
@@ -81,11 +99,13 @@ export interface ExerciseDef {
   /** load progression scheme, double progression when missing */ prog?: ProgSpec;
   /** vertical rise of the load over limb travel, gives the true resistance */ ma?: MechSpec;
   /** lever geometry, used to show the effective load at the bottom and top */ lever?: LeverSpec;
+  /** the machines this exercise can be done on, each with its own load maths and notes */ variants?: MachineVariant[];
+  /** machine settings for the exercise when no variant is chosen: seat height, back pad */ setup?: SetupItem[];
 }
 
 export interface Settings {
   athleteId: string; mode: Mode; unit: Unit; bar: number; plates: number[]; restSec: number;
-  restNotify?: boolean; theme: "auto" | "dark" | "light"; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
+  restNotify?: boolean; /** the gym you train in now: its machines are offered first */ gym?: string; theme: "auto" | "dark" | "light"; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
   fx?: import("./lib/formulas").Formulas; onboarded?: boolean; effort?: "rir" | "rpe"; sex?: "m" | "f"; tms?: Partial<Record<LiftKey, number>>; liftMap?: Partial<Record<LiftKey, string>>;
 }
 export interface Seed {

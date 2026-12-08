@@ -52,7 +52,7 @@ export function CoachInbox() {
     } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="From your coach">
+    <section id="coach-inbox" className="panel stack" style={{ padding: 16, scrollMarginTop: 12 }} aria-label="From your coach">
       <h3>From {user.coachName ?? "your coach"}</h3>
       {pending.map((a) => (
         <div key={a.id} className="row between wrap" style={{ gap: 8 }}>

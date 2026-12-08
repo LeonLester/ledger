@@ -145,6 +145,42 @@ async function auth(req: Request, db: D1Database): Promise<User | null> {
 }
 const coachName = async (db: D1Database, cid: string | null) => (cid ? (await db.prepare("SELECT name FROM users WHERE id = ?").bind(cid).first<{ name: string }>())?.name ?? null : null);
 const code = () => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return Array.from(rand(6), (b) => a[b % a.length]).join(""); };
+
+/** A few plain lines saying what a coach changed between two versions of a block, for the client's notice. Weeks with the same change are joined: "Upper A: added Hack Squat (weeks 3-6)". */
+type PlanItemLite = { exercise: string; sets: number; repLo: number | null; repHi: number | null; rir: number | null };
+type WeekLite = { week: number; sessions: { name: string; items: PlanItemLite[] }[] };
+function planChanges(before: WeekLite[], after: WeekLite[]): string[] {
+  const found = new Map<string, number[]>();
+  const add = (t: string, w: number) => found.set(t, [...(found.get(t) ?? []), w]);
+  const reps = (i: PlanItemLite) => (i.repLo == null ? "" : i.repHi != null && i.repHi !== i.repLo ? `${i.repLo}-${i.repHi}` : String(i.repLo));
+  for (const aw of after) {
+    const bw = before.find((w) => w.week === aw.week);
+    for (const as of aw.sessions) {
+      const bs = bw?.sessions.find((s) => s.name === as.name);
+      if (!bs) { add(`${as.name}: new session`, aw.week); continue; }
+      for (const it of as.items) {
+        const old = bs.items.find((x) => x.exercise === it.exercise);
+        if (!old) { add(`${as.name}: added ${it.exercise}`, aw.week); continue; }
+        const d: string[] = [];
+        if (old.sets !== it.sets) d.push(`${old.sets} to ${it.sets} sets`);
+        if (reps(old) !== reps(it)) d.push(`reps ${reps(old) || "none"} to ${reps(it) || "none"}`);
+        if (old.rir !== it.rir) d.push(`RIR ${old.rir ?? "none"} to ${it.rir ?? "none"}`);
+        if (d.length) add(`${as.name}: ${it.exercise} ${d.join(", ")}`, aw.week);
+      }
+      for (const old of bs.items) if (!as.items.some((x) => x.exercise === old.exercise)) add(`${as.name}: removed ${old.exercise}`, aw.week);
+    }
+    for (const bs of bw?.sessions ?? []) if (!aw.sessions.some((s) => s.name === bs.name)) add(`${bs.name}: session removed`, aw.week);
+  }
+  const range = (ws: number[]) => {
+    const u = [...new Set(ws)].sort((a, b) => a - b);
+    if (u.length === after.length || u.length === 0) return "";
+    const runs: string[] = []; let a = u[0], p = u[0];
+    for (const w of [...u.slice(1), Infinity]) { if (w === p + 1) { p = w; continue; } runs.push(a === p ? `${a}` : `${a}-${p}`); a = w; p = w; }
+    return ` (${u.length === 1 ? "week" : "weeks"} ${runs.join(", ")})`;
+  };
+  const lines = [...found].map(([t, ws]) => t + range(ws));
+  return lines.length > 6 ? [...lines.slice(0, 6), `and ${lines.length - 6} more changes`] : lines;
+}
 const clean = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
 
 const KINDS = new Set(["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "kv"]);
@@ -502,7 +538,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const cursor = more ? rows[rows.length - 1].updated : now;
     const assignments = (await db.prepare("SELECT a.id, a.name, a.payload, a.note, a.state, a.created, u.name AS coach FROM assignments a JOIN users u ON u.id = a.coach_id WHERE a.client_id = ? ORDER BY a.created DESC LIMIT 30").bind(me.id).all<{ id: string; name: string; payload: string; note: string | null; state: string; created: number; coach: string }>()).results
       .map((a) => ({ ...a, payload: JSON.parse(a.payload) }));
-    const comments = (await db.prepare("SELECT c.id, c.session_id AS sessionId, c.body, c.created, c.from_client AS fromClient, u.name AS coach FROM comments c JOIN users u ON u.id = c.coach_id WHERE c.client_id = ? ORDER BY c.created DESC LIMIT 100").bind(me.id).all()).results;
+    const comments = (await db.prepare("SELECT c.id, c.session_id AS sessionId, c.body, c.created, c.from_client AS fromClient, c.kind, c.ref, u.name AS coach FROM comments c JOIN users u ON u.id = c.coach_id WHERE c.client_id = ? ORDER BY c.created DESC LIMIT 100").bind(me.id).all()).results;
     return json({ docs: rows.map((r) => ({ kind: r.kind, id: r.doc_id, data: r.data ? JSON.parse(r.data) : null, ts: r.ts, deleted: !!r.deleted })), cursor, more, assignments, comments, user: pub(me, await coachName(db, me.coach_id)) });
   }
 
@@ -570,9 +606,11 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const now = Date.now();
         await db.prepare("UPDATE docs SET data = ?, ts = ?, updated = ? WHERE user_id = ? AND kind = 'mesos' AND doc_id = ?").bind(data, now, now, client.id, b.mesoId).run();
         const note = clean(b.note, 600);
-        await db.prepare("INSERT INTO comments (id,coach_id,client_id,session_id,body,created) VALUES (?,?,?,?,?,?)").bind(id(), me.id, client.id, null, `I updated your program${note ? `: ${note}` : "."}`, now).run();
+        const changes = planChanges(((JSON.parse(row.data) as { weeks?: WeekLite[] }).weeks ?? []), weeks as WeekLite[]);
+        const text = `I updated your program${note ? `: ${note}` : "."}${changes.length ? `\n${changes.map((c) => `- ${c}`).join("\n")}` : ""}`.slice(0, 1800);
+        await db.prepare("INSERT INTO comments (id,coach_id,client_id,session_id,body,created,kind,ref) VALUES (?,?,?,?,?,?,'program',?)").bind(id(), me.id, client.id, null, text, now, b.mesoId).run();
         await poke(env, client.id);
-        await notify(env, db, client.id, `${me.name} updated your program`, `${me.name} changed your training plan${note ? `: ${note}` : "."} The new plan is already in your app.`);
+        await notify(env, db, client.id, `${me.name} updated your program`, `${me.name} changed your training plan${note ? `: ${note}` : "."}${changes.length ? `\n\n${changes.slice(0, 6).map((c) => `- ${c}`).join("\n")}` : ""}\n\nThe new plan is already in your app. Open Plan to see it.`);
         return json({ ok: true });
       }
       if (m[2] === "archive" && req.method === "POST") {

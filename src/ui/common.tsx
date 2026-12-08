@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, MoreVertical, X } from "lucide-react";
 import { clock, parseClock } from "../lib/timed";
 
@@ -26,6 +26,26 @@ export function Seg<T extends string | number>({ value, options, onChange, full,
   );
 }
 
+/** Arrow keys inside a sheet: from the search box (input marked data-nav) down through the list rows (.sess-row) and back up.
+ *  Enter in the search box picks the first row, so typing a few letters and pressing Enter is enough. */
+function listKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const t = e.target as HTMLElement;
+  const isSearch = t instanceof HTMLInputElement && t.hasAttribute("data-nav");
+  const isRow = t.classList.contains("sess-row");
+  if (!isSearch && !isRow) return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>("input[data-nav], .sess-row")].filter((el) => !(el as HTMLButtonElement).disabled);
+  const at = items.indexOf(t);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (at < 0) return;
+    e.preventDefault();
+    const next = items[Math.max(0, Math.min(items.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
+    next.focus(); next.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter" && isSearch) {
+    const first = items.find((el) => el !== t);
+    if (first) { e.preventDefault(); first.click(); }
+  }
+}
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   // follow the visible area, so an open keyboard shrinks the sheet instead of covering it
@@ -46,7 +66,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, []);
   return (
     <div className="scrim" style={vv ? { top: vv.top, height: vv.h, bottom: "auto" } : undefined} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet stack" style={vv ? { maxHeight: vv.h * 0.92 } : undefined} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
+      <div className="sheet stack" style={vv ? { maxHeight: vv.h * 0.92 } : undefined} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onKeyDown={listKeys}>
         <div className="row between"><h2>{title}</h2><button className="btn ghost icon sm" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
         {children}
       </div>
@@ -138,4 +158,36 @@ export function TimeBox({ label, value, onCommit, min = 0 }: { label: string; va
   useEffect(() => setT(clock(value)), [value]);
   return <input className="input num" inputMode="numeric" aria-label={label} value={t} onChange={(e) => setT(e.target.value)} onFocus={(e) => e.target.select()}
     onBlur={() => { const s = parseClock(t); if (s != null && s >= min && s <= 6 * 3600) onCommit(s); else setT(clock(value)); }} />;
+}
+
+/** A text field with a solid suggestion list you can walk with the arrow keys. Enter or Tab-less click picks one, Escape closes the list.
+ *  The native datalist popup renders see-through on Android, so this draws its own. `onPick` gets every typed character too. */
+export function Combo({ names, value, onPick, placeholder, label, max = 8, className = "input" }: { names: string[]; value: string; onPick: (v: string) => void; placeholder?: string; label: string; max?: number; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(-1);
+  const id = useRef(`cb${Math.random().toString(36).slice(2, 8)}`).current;
+  const q = value.trim().toLowerCase();
+  const hits = useMemo(() => (open ? names.filter((n) => n.toLowerCase() !== q && (!q || n.toLowerCase().includes(q))).slice(0, max) : []), [open, names, q, max]);
+  useEffect(() => { setAt(-1); }, [q, open]);
+  const choose = (n: string) => { onPick(n); setOpen(false); };
+  return (
+    <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+      <input className={className} placeholder={placeholder} aria-label={label} autoComplete="off" role="combobox" aria-expanded={hits.length > 0} aria-controls={`${id}-l`} aria-autocomplete="list" aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
+        value={value} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onChange={(e) => { setOpen(true); onPick(e.target.value); }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); if (!open) setOpen(true); else if (hits.length) setAt((a) => (a + 1) % hits.length); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); if (hits.length) setAt((a) => (a <= 0 ? hits.length - 1 : a - 1)); }
+          else if (e.key === "Enter" && at >= 0 && hits[at]) { e.preventDefault(); choose(hits[at]); }
+          else if (e.key === "Escape" && hits.length) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
+        }} />
+      {hits.length > 0 && (
+        <ul id={`${id}-l`} role="listbox" style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 30, margin: 0, padding: 4, listStyle: "none", background: "var(--s2)", border: "1px solid var(--line-strong)", borderRadius: "var(--rc)", boxShadow: "0 8px 24px rgba(0,0,0,.28)", maxHeight: 280, overflowY: "auto" }}>
+          {hits.map((n, i) => (
+            <li key={n} id={`${id}-${i}`} role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+              style={{ padding: "12px 8px", borderRadius: 6, cursor: "pointer", background: i === at ? "var(--s3, rgba(127,127,127,.22))" : undefined }} onPointerDown={(e) => { e.preventDefault(); choose(n); }}>{n}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
