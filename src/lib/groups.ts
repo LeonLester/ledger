@@ -43,12 +43,17 @@ export function runs(items: L[]): { first: boolean; last: boolean; size: number;
   return out;
 }
 
-/** Colours follow the training workbook: push blue, pull green, quads red, posterior chain yellow, the rest pink. */
+/** Colours follow the Log 4 legend in the training workbook: chest peach, back blue, shoulders yellow, biceps green, triceps lilac, forearms peach, quads teal, hamstrings and glutes pink, adductors grey. */
 export function muscleColor(m: string): string {
-  if (/^(Chest|Triceps|Shoulders \(Front\))/.test(m)) return "#6d9eeb";
-  if (/^(Mid Back|Back|Lumbar|Biceps)/.test(m)) return "#93c47d";
-  if (m === "Quads") return "#e06666";
-  if (/^(Hamstrings|Glutes|Erectors)/.test(m)) return "#ffd966";
+  if (/^Chest/.test(m)) return "#f4b183";
+  if (/^(Mid Back|Back|Lats|Lumbar)/.test(m)) return "#9dc3e6";
+  if (/^Shoulders/.test(m)) return "#ffd966";
+  if (/^Biceps/.test(m)) return "#a9d18e";
+  if (/^Triceps/.test(m)) return "#c9a0dc";
+  if (/^(Wrist|Forearm|Brachioradialis)/.test(m)) return "#f8cbad";
+  if (m === "Quads") return "#8fd3c8";
+  if (/^(Hamstrings|Glutes|Erectors)/.test(m)) return "#f7a8c4";
+  if (/^Adductors/.test(m)) return "#bfbfbf";
   return "#d5a6bd";
 }
 

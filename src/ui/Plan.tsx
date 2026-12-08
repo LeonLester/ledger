@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { parseProgramFile } from "../lib/programFile";
 import { ProgramPicker } from "./Programs";
 import { useStore } from "../store";
 import { mesoLabel } from "../lib/selectors";
@@ -13,13 +14,14 @@ import { CoachInbox } from "./CoachInbox";
 import type { SplitRow } from "../data/templates";
 
 export function Plan() {
-  const { mesos, settings, adjustments, muscleOf, setSettings, feedback, split: globalSplit, saveSplit, saveMeso, say, sessions } = useStore();
+  const { mesos, settings, adjustments, muscleOf, setSettings, feedback, split: globalSplit, saveSplit, saveMeso, importProgram, say, sessions } = useStore();
   const [view, setView] = useState<"plan" | "sheet" | "sets">("plan");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<SplitRow[] | null>(null);
   const [mesoId, setMesoId] = useState(settings.activeMeso);
   const [week, setWeek] = useState(settings.week);
   const [picking, setPicking] = useState(false);
+  const importFile = useRef<HTMLInputElement>(null);
   useEffect(() => { setMesoId(settings.activeMeso); setWeek(settings.week); }, [settings.activeMeso]);
   const meso = mesos.find((m) => m.id === mesoId) ?? mesos[0];
   if (picking) return <div className="stack-lg"><div className="page-head"><div><h1>New program</h1><p className="sub">It becomes your active block. Earlier blocks and logs stay.</p></div><button className="btn ghost" onClick={() => setPicking(false)}>Cancel</button></div><ProgramPicker onDone={() => setPicking(false)} /></div>;
@@ -59,7 +61,7 @@ export function Plan() {
   const ledger = adjustments.filter((a) => a.meso === mesoId).sort((a, b) => a.week - b.week);
   return (
     <div className="stack-lg">
-      <div className="page-head"><div><h1>Plan</h1><p className="sub">Your mesocycles, with feedback changes layered on top.</p></div><div className="row"><button className="btn" onClick={() => setEditing(true)}>Edit sessions</button><button className="btn" onClick={() => setPicking(true)}>New program</button></div></div>
+      <div className="page-head"><div><h1>Plan</h1><p className="sub">Your mesocycles, with feedback changes layered on top.</p></div><div className="row"><button className="btn" onClick={() => setEditing(true)}>Edit sessions</button><button className="btn" onClick={() => setPicking(true)}>New program</button><button className="btn" onClick={() => importFile.current?.click()}>Import program</button><input ref={importFile} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const id = await importProgram(parseProgramFile(await f.text())); setMesoId(id); setWeek(1); say("Program imported. Assign it from Coach."); } catch (err) { say((err as Error).message); } }} /></div></div>
       <CoachInbox />
       <Seg full value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
       <div className="row wrap">

@@ -49,6 +49,8 @@ interface State {
   addLibrary(names: string[]): void;
   sheetSets(mesoId: string, week: number, name: string, exercise: string, sets: SetLog[]): void;
   saveMeso(meso: Meso): void;
+  /** adds a program from a file as a new mesocycle; it does not become the active block. Returns its id. */
+  importProgram(file: { meso: Omit<Meso, "id">; muscles: Record<string, string> }): Promise<string>;
   deleteMeso(id: string): void;
   loadSample(): Promise<void>;
   createProgram(build: (id: string) => Generated): Promise<void>;
@@ -134,6 +136,22 @@ export const useStore = create<State>((set, get) => ({
     const row = { ...meso, athleteId: get().settings.athleteId };
     set({ mesos: get().mesos.some((m) => m.id === meso.id) ? get().mesos.map((m) => (m.id === meso.id ? row : m)) : [...get().mesos, row] });
     void db.mesos.put(row);
+  },
+  async importProgram({ meso, muscles }) {
+    const { mesos, library, settings } = get();
+    const id = `m${Math.max(0, ...mesos.map((m) => mesoNum(m.id))) + 1}`;
+    const lib = { ...library };
+    for (const w of meso.weeks) for (const sess of w.sessions) for (const it of sess.items) {
+      if (lib[it.exercise]) continue;
+      const base = CAT[it.exercise.replace(/ \(T2\)$/, "")];
+      const muscle = muscles[it.exercise] ?? base?.muscle ?? guessMuscle(it.exercise);
+      lib[it.exercise] = { name: it.exercise, muscle, unit: base?.unit ?? "kg", increment: base?.inc ?? defaultIncrement("kg") };
+    }
+    const row = { ...meso, id, athleteId: settings.athleteId };
+    await db.mesos.put(row);
+    await db.kv.put({ key: "library", value: lib });
+    set({ mesos: [...mesos, row], library: lib });
+    return id;
   },
   deleteMeso(id) { set({ mesos: get().mesos.filter((m) => m.id !== id) }); void db.mesos.delete(id); },
 

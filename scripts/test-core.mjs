@@ -129,7 +129,7 @@ ok(parseWarm("40%x8, 60 x 5")?.length === 2 && parseWarm("junk") === null, "warm
   ok(linkPrev(tri, 1, false).map((x) => x.letter).join() === "A1,B1,B2", "unlink splits the group at that exercise");
   ok(runs(L("A1", "A2", "B1")).map((r) => `${r.size}${r.last ? "L" : ""}`).join() === "2,2L,1L", "runs mark group ends");
   ok(runs(L("1", "2")).every((r) => r.size === 1), "digit-only legacy letters are not supersets");
-  ok(muscleColor("Chest") === "#6d9eeb" && muscleColor("Quads") === "#e06666" && muscleColor("Calves") === "#d5a6bd", "muscle colours");
+  ok(muscleColor("Chest") === "#f4b183" && muscleColor("Quads") === "#8fd3c8" && muscleColor("Adductors") === "#bfbfbf" && muscleColor("Calves") === "#d5a6bd", "muscle colours follow the Log 4 legend");
 }
 for (const t of TEMPLATES) {
   const y = sampleYear(t, new Date("2026-11-15T12:00:00"));
