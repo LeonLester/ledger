@@ -387,7 +387,7 @@ table.sets-grid th { text-align: center; } table.sets-grid th.lib-n { text-align
 
 /* account, coaching and status additions */
 .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; margin-bottom: 16px; border-radius: var(--rc); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-size: .92rem; }
-.syncchip { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; margin: 0 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--s1); color: var(--dim); font-size: .8rem; font-weight: 600; }
+.syncchip { position: fixed; z-index: 25; right: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; margin: 0; box-shadow: var(--shadow); border-radius: 999px; border: 1px solid var(--line); background: var(--s1); color: var(--dim); font-size: .8rem; font-weight: 600; }
 .syncchip.warn { color: var(--yel); border-color: color-mix(in srgb, var(--yel) 40%, var(--line)); }
 .syncchip.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
 @keyframes spin { to { transform: rotate(360deg); } } .spin { animation: spin 1s linear infinite; }
@@ -436,11 +436,12 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .page-head > .seg.full { flex: 1 1 100%; }
 .seg.full button { padding: 0 8px; }
 
-/* on a phone the status is a small corner badge, so it never sits under the menu button; tapping it says the full message */
+/* on a phone the status is a small badge with the count; tapping it says the full message */
 .syncchip .sc-n, .syncchip .sc-w { display: none; }
 @media (max-width: 959px) {
-  .main { position: relative; }
-  .syncchip { position: absolute; top: calc(var(--sat) + 15px); right: 16px; z-index: 5; height: 44px; min-height: 44px; margin: 0; padding: 0 12px; gap: 6px; }
+  /* floats at the bottom right, above the tab bar, and above the rest timer when one is running, so it never moves the page */
+  .syncchip { bottom: calc(var(--nav) + var(--sab) + 12px); height: 44px; min-height: 44px; padding: 0 12px; gap: 6px; }
+  body:has(.restbar) .syncchip { bottom: calc(var(--nav) + var(--sab) + 84px); }
   .syncchip .sc-t { display: none; }
   .syncchip .sc-n { display: inline; }
   .syncchip .sc-w { display: inline; font-weight: 500; }
@@ -466,7 +467,6 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .run-left { text-align: center; }
 @media (min-width: 960px) { .run-bot { max-width: 520px; width: 100%; margin: 0 auto; } }
 @media (prefers-reduced-motion: reduce) { .run { transition: none; } .run-bar i { transition: none; } }
-@media (max-width: 959px) { .main:has(.syncchip) .page-head { padding-right: 124px; } }
 .fold-head { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 12px 16px; cursor: pointer; border-radius: inherit; }
 .fold-head > span { display: grid; gap: 2px; min-width: 0; text-align: left; }
 .fold-head svg { flex: none; color: var(--faint); transition: transform .18s; }
