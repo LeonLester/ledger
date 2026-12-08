@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Radio, Square } from "lucide-react";
 import { isNative } from "../native";
 import { PLATE_M, toGray, Tracker } from "../lib/barpath";
+import { usePlate } from "./plate";
+import { PointPicker, type Mark } from "./PointPicker";
 import { SCALES, startScaleScan, type ScaleReading } from "../lib/scale";
 import { pairSamples, rate, resistanceByRom, type LiveSample } from "../lib/live";
 
@@ -63,7 +65,10 @@ export function LiveResistanceTool() {
   const [hz, setHz] = useState(0);
   const [err, setErr] = useState("");
   const [cam, setCam] = useState(false);
-  const [step, setStep] = useState<"center" | "edge" | "ready">("center");
+  const [step, setStep] = useState<"mark" | "ready">("mark");
+  const snap = useRef<HTMLCanvasElement | null>(null);
+  const [snapV, setSnapV] = useState(0);
+  const plate = usePlate(40);
   const [rec, setRec] = useState(false);
   const [lag, setLag] = useState(0.3);
   const [samples, setSamples] = useState<LiveSample[]>([]);
@@ -96,8 +101,9 @@ export function LiveResistanceTool() {
       const v = vid.current!; v.srcObject = s; await v.play();
       const H = Math.round((v.videoHeight * W) / v.videoWidth);
       cv.current!.width = W; cv.current!.height = H;
-      setCam(true); setStep("center"); mark.current = { c: null, r: 0 }; tracker.current = null;
+      setCam(true); setStep("mark"); mark.current = { c: null, r: 0 }; tracker.current = null;
       loop();
+      setTimeout(freeze, 700);
     } catch { setErr("Camera not available. Allow camera access for the app."); }
   };
 
@@ -122,17 +128,24 @@ export function LiveResistanceTool() {
     requestAnimationFrame(loop);
   };
 
-  const tap = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const b = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - b.left) * e.currentTarget.width) / b.width, y = ((e.clientY - b.top) * e.currentTarget.height) / b.height;
-    if (step === "center") { mark.current = { c: [x, y], r: 0 }; setStep("edge"); }
-    else if (step === "edge" && mark.current.c) {
-      const r = Math.max(6, Math.hypot(x - mark.current.c[0], y - mark.current.c[1]));
-      mark.current.r = r; scaleY.current = PLATE_M / 2 / r;
-      const g = cv.current!.getContext("2d", { willReadFrequently: true })!;
-      tracker.current = new Tracker(toGray(g.getImageData(0, 0, cv.current!.width, cv.current!.height).data, cv.current!.width, cv.current!.height), mark.current.c[0], mark.current.c[1], r);
-      y0.current = null; setStep("ready");
-    }
+  /** Holds the current camera frame still so the plate can be found and placed with zoom, then tracked live from that frame. */
+  const freeze = () => {
+    const c = cv.current; if (!c || !c.width) return;
+    const sc = (snap.current ??= document.createElement("canvas"));
+    sc.width = c.width; sc.height = c.height;
+    // the live canvas carries the tracking marks, so take the picture from the video itself
+    const v = vid.current; if (v) sc.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+    const g = sc.getContext("2d", { willReadFrequently: true })!;
+    plate.clear(); plate.find(toGray(g.getImageData(0, 0, sc.width, sc.height).data, sc.width, sc.height), true);
+    tracker.current = null; mark.current = { c: null, r: 0 }; y0.current = null;
+    setStep("mark"); setSnapV((n) => n + 1);
+  };
+  const confirm = () => {
+    const c = plate.circle, sc = snap.current; if (!c || !sc) return;
+    const g = sc.getContext("2d", { willReadFrequently: true })!;
+    mark.current = { c: [c.x, c.y], r: c.r }; scaleY.current = PLATE_M / 2 / c.r;
+    tracker.current = new Tracker(toGray(g.getImageData(0, 0, sc.width, sc.height).data, sc.width, sc.height), c.x, c.y, c.r);
+    y0.current = null; setStep("ready");
   };
 
   const start = () => { pos.current = []; y0.current = tracker.current ? tracker.current.y : null; recording.current = true; setRec(true); setSamples([]); };
@@ -172,13 +185,24 @@ export function LiveResistanceTool() {
       <video ref={vid} muted playsInline style={{ display: "none" }} />
       {cam && (
         <>
-          <div className="canvas-wrap"><canvas ref={cv} onPointerDown={tap} aria-label="Camera. Tap the plate centre, then its edge." /></div>
-          <p className="small" role="status">{step === "center" ? "Tap the centre of a 45 cm plate." : step === "edge" ? "Tap the outer edge of the plate." : rec ? "Recording. Do your reps." : "Ready. Press Record, do the set, then Stop."}</p>
-          <div className="row wrap">
-            <button className="btn primary" disabled={step !== "ready" || rec} onClick={start}>Record</button>
-            <button className="btn" disabled={!rec} onClick={stop}><Square size={16} /> Stop</button>
-            <button className="btn ghost" onClick={() => { setStep("center"); tracker.current = null; mark.current = { c: null, r: 0 }; }}>Re-mark plate</button>
-          </div>
+          {step === "mark" && snap.current && (
+            <>
+              <PointPicker source={snap.current} version={snapV} w={snap.current.width} h={snap.current.height} active="plate" label="Camera frame. Place the ring on the plate rim."
+                marks={[{ id: "plate", kind: "circle", x: plate.circle?.x ?? 0, y: plate.circle?.y ?? 0, r: plate.circle?.r, color: "#2f6bff", label: "45 cm plate", empty: !plate.circle } as Mark]}
+                onChange={(_, v) => plate.change(v)} candidates={plate.cands} onCandidate={plate.choose} />
+              <p className="small" role="status">{plate.circle ? "Check the ring sits on the outer rim of a 45 cm plate. Drag the centre dot to move it, the edge dot to resize, or zoom in first." : plate.cands.length ? "Tap a circled plate, or tap the centre of the plate." : "No plate found. Tap the centre of a 45 cm plate."}</p>
+              <div className="row wrap"><button className="btn primary" disabled={!plate.circle} onClick={confirm}>Use this plate</button><button className="btn" onClick={freeze}>Take a new frame</button>{plate.cands.length > 1 && <button className="btn ghost" onClick={plate.next}>Next plate</button>}</div>
+            </>
+          )}
+          <div className="canvas-wrap" style={step === "mark" ? { display: "none" } : undefined}><canvas ref={cv} aria-label="Camera with the tracked plate" /></div>
+          {step === "ready" && <p className="small" role="status">{rec ? "Recording. Do your reps." : "Ready. Press Record, do the set, then Stop."}</p>}
+          {step === "ready" && (
+            <div className="row wrap">
+              <button className="btn primary" disabled={rec} onClick={start}>Record</button>
+              <button className="btn" disabled={!rec} onClick={stop}><Square size={16} /> Stop</button>
+              <button className="btn ghost" disabled={rec} onClick={freeze}>Re-mark plate</button>
+            </div>
+          )}
         </>
       )}
       {err && <p className="small" role="alert" style={{ color: "var(--bad, #e5483c)" }}>{err}</p>}

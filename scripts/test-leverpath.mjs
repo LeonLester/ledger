@@ -1,4 +1,4 @@
-import { jointProfile, leverProfile, torqueNm } from "../src/lib/leverpath.ts";
+import { jointProfile, leverGeometry, leverProfile, pivotCheck, torqueNm } from "../src/lib/leverpath.ts";
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
 const near = (a, b, e) => Math.abs(a - b) <= e;
@@ -32,4 +32,27 @@ const vf = v.L.map(() => ({ ang: { hip: 100 }, pos: { hip: [0, 0] } }));
 const vr = leverProfile(v.L, v.F.map((p) => ({ ...p, x: 200 })), px);
 const jv = jointProfile(vr, vf.map((x, i) => ({ ang: x.ang, pos: { hip: [30, 0] } })), ["hip"]);
 ok(jv.length === 1 && jv[0].arm.every((x) => near(x, 30, 3)), "vertical push, joint 30 cm to the side: arm 30 cm, got " + jv[0]?.arm.join(" "));
+// pendulum: pivot at (180,60) px, load 230 px along the arm, push point 130 px along it, arm swings 78 to 52 degrees below horizontal, 0.5 cm/px
+{
+  const P = [180, 60], cm = 0.5, L = [], F = [];
+  for (let i = 0; i <= 225; i++) {
+    const t = i / 30, u = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 2.5), th = ((78 - 26 * u) * Math.PI) / 180;
+    L.push({ t, x: P[0] + 230 * Math.cos(th) + (i % 3 - 1) * 0.3, y: P[1] + 230 * Math.sin(th) });
+    F.push({ t, x: P[0] + 130 * Math.cos(th), y: P[1] + 130 * Math.sin(th) + (i % 2 - 0.5) * 0.3 });
+  }
+  const res = leverProfile(L, F, cm);
+  ok(res && res.reps.length === 3, "pendulum: 3 reps, got " + res?.reps.length);
+  const g = leverGeometry(L, F, cm, null);
+  ok(g && g.source === "fitted" && near(g.pivot[0], P[0], 4) && near(g.pivot[1], P[1], 4), "pivot found from the paths alone: " + g?.pivot.map((v) => v.toFixed(1)));
+  ok(g && near(g.loadArm, 115, 3) && near(g.userArm, 65, 2), `arms 115 and 65 cm: ${g?.loadArm.toFixed(1)}, ${g?.userArm.toFixed(1)}`);
+  ok(g && g.rigid, "arms keep their length, so it is a rigid lever");
+  ok(g && near(Math.abs(g.sweep), 26, 3), "arm turns 26 degrees: " + g?.sweep.toFixed(1));
+  const gm = leverGeometry(L, F, cm, [190, 66]);
+  ok(gm && gm.source === "marked" && near(gm.off, Math.hypot(10, 6) * cm, 2.5), "a pivot mark 5.8 cm off is reported as off: " + gm?.off?.toFixed(1));
+  const chk = pivotCheck(res, L, F, P);
+  ok(chk && chk.every((v, q) => near(v, res.prof[q], 0.12)), "pivot geometry gives the same curve as virtual work: " + chk?.map((v) => v.toFixed(2)).join(" ") + " vs " + res.prof.map((v) => v.toFixed(2)).join(" "));
+  // straight line travel (a sled) has no pivot
+  const SL = L.map((p) => ({ ...p, x: 100, y: 400 - (p.y - 60) })), SF = F.map((p) => ({ ...p, x: 200 + (p.y - 60) * 0.5, y: 300 - (p.y - 60) * 0.5 }));
+  ok(leverGeometry(SL, SF, cm, null) === null, "straight travel has no pivot to find");
+}
 if (fails) process.exit(1); console.log("lever path tests ok");

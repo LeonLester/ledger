@@ -495,3 +495,11 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 @media (max-width: 959px) { .page-head > :first-child { flex: 0 1 auto; } }
 .danger-zone { display: grid; gap: 8px; justify-items: start; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
 .danger-zone p { margin: 0; }
+
+/* zoomable point picker */
+.picker { position: relative; border: 1px solid var(--line-strong); border-radius: var(--rc); overflow: hidden; background: #000; }
+.picker canvas { display: block; touch-action: none; cursor: crosshair; max-width: 100%; }
+.picker-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.picker-zoom .btn { background: rgba(12, 14, 18, .78); border-color: rgba(255, 255, 255, .22); color: #fff; backdrop-filter: blur(6px); }
+.picker-zoom .btn:hover { background: rgba(12, 14, 18, .92); }
+.picker-badge { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 8px; background: rgba(12, 14, 18, .78); color: #fff; font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }

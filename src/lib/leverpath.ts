@@ -1,4 +1,5 @@
 import type { Pt } from "./barpath";
+import { fitCircle } from "./detect";
 import type { JointId } from "./joints";
 import type { JointCurve } from "../types";
 
@@ -148,3 +149,73 @@ export function jointProfile(res: LeverResult, frames: (JointFrame | null)[], id
 
 /** N·m of torque on a joint for each tenth of the stroke, from kg felt at the force point and the lever arm in cm */
 export const torqueNm = (kg: number, armCm: number) => kg * 9.81 * (armCm / 100);
+
+/** What the tracked points say about the lever itself. Lengths in cm, angles in degrees, points in frame pixels. */
+export interface LeverGeo {
+  pivot: [number, number]; source: "marked" | "fitted";
+  /** pivot to load point, and pivot to push point, averaged over the clip */
+  loadArm: number; userArm: number;
+  /** both arms keep their length, so the machine turns about this one point */
+  rigid: boolean;
+  /** angle of the push arm above horizontal at the start, and the most it turns, signed */
+  from: number; sweep: number;
+  /** the pivot the two paths imply on their own, and how far the marked one is from it */
+  fitted: [number, number] | null; off: number | null;
+}
+
+const angDiff = (a: number, b: number) => { let d = a - b; while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
+
+/**
+ * Finds the point a lever turns about. Each tracked point on a rigid lever moves on a circle round the pivot, so a circle fitted to
+ * its path gives the pivot with no marking. If both paths agree on one centre that is the pivot; if you also marked it, the two are compared.
+ */
+export function leverGeometry(load: Pt[], force: Pt[], cmPerPx: number, marked: [number, number] | null = null): LeverGeo | null {
+  const n = Math.min(load.length, force.length);
+  if (n < 8) return null;
+  const arc = (pts: Pt[]) => {
+    const q = pts.slice(0, n).map((p) => [p.x, p.y]);
+    const f = fitCircle(q); if (!f) return null;
+    // the arc has to turn enough to say where its centre is, and fit well
+    let a = Math.atan2(q[0][1] - f.y, q[0][0] - f.x), lo = 0, hi = 0, acc = 0;
+    for (const p of q) { const b = Math.atan2(p[1] - f.y, p[0] - f.x); acc += angDiff((b * 180) / Math.PI, (a * 180) / Math.PI); a = b; lo = Math.min(lo, acc); hi = Math.max(hi, acc); }
+    return hi - lo >= 10 && f.rmse <= f.r * 0.05 && f.r * cmPerPx >= 5 && f.r * cmPerPx <= 500 ? f : null;
+  };
+  const a = arc(load), b = arc(force);
+  let fitted: [number, number] | null = null;
+  if (a && b) { if (Math.hypot(a.x - b.x, a.y - b.y) <= Math.max(a.r, b.r) * 0.2) fitted = [(a.x + b.x) / 2, (a.y + b.y) / 2]; }
+  else if (a || b) { const o = (a ?? b)!; fitted = [o.x, o.y]; }
+  const P = marked ?? fitted;
+  if (!P) return null;
+  const dl = load.slice(0, n).map((p) => Math.hypot(p.x - P[0], p.y - P[1]) * cmPerPx);
+  const df = force.slice(0, n).map((p) => Math.hypot(p.x - P[0], p.y - P[1]) * cmPerPx);
+  const mean = (v: number[]) => v.reduce((t, x) => t + x, 0) / v.length;
+  const cv = (v: number[]) => { const m = mean(v); return m > 0 ? Math.sqrt(mean(v.map((x) => (x - m) ** 2))) / m : 1; };
+  const ang = force.slice(0, n).map((p) => (Math.atan2(-(p.y - P[1]), p.x - P[0]) * 180) / Math.PI);
+  let acc = 0, lo = 0, hi = 0;
+  for (let i = 1; i < ang.length; i++) { acc += angDiff(ang[i], ang[i - 1]); lo = Math.min(lo, acc); hi = Math.max(hi, acc); }
+  return {
+    pivot: [P[0], P[1]], source: marked ? "marked" : "fitted",
+    loadArm: mean(dl), userArm: mean(df), rigid: cv(dl) < 0.06 && cv(df) < 0.06,
+    from: ang[0], sweep: Math.abs(hi) >= Math.abs(lo) ? hi : lo,
+    fitted, off: marked && fitted ? Math.hypot(marked[0] - fitted[0], marked[1] - fitted[1]) * cmPerPx : null,
+  };
+}
+
+/**
+ * The same resistance curve, read from the lever geometry: for a pure turn about the pivot, with the push at right angles to the arm,
+ * kg felt per kg of plates is (sideways distance of the load from the pivot) / (distance of the push point from the pivot).
+ * Used to check the measured curve, not to replace it.
+ */
+export function pivotCheck(res: LeverResult, load: Pt[], force: Pt[], pivot: [number, number]): number[] | null {
+  const bins: number[][] = Array.from({ length: BINS }, () => []);
+  for (const r of res.reps) {
+    const base = res.series[r.a].s;
+    for (let i = r.a; i <= r.b && i < load.length && i < force.length; i++) {
+      const q = Math.min(BINS - 1, Math.floor(((res.series[i].s - base) / (r.travel || 1)) * BINS));
+      const dF = Math.hypot(force[i].x - pivot[0], force[i].y - pivot[1]);
+      if (q >= 0 && dF > 1e-6) bins[q].push(Math.abs(load[i].x - pivot[0]) / dF);
+    }
+  }
+  if (bins.some((b) => !b.length)) return null;
+  return bins.map((b) => median(b));
+}
