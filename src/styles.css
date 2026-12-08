@@ -516,3 +516,9 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .learn-table td { padding: 10px 8px 10px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; vertical-align: middle; }
 .learn-table td:last-child, .learn-table th:last-child { text-align: right; padding-right: 0; }
 .learn-table.ex table { table-layout: fixed; } .learn-table.ex th:nth-child(1) { width: 20%; } .learn-table.ex th:nth-child(2) { width: 24%; } .learn-table.ex th:nth-child(4) { width: 34%; }
+
+/* a full-width segmented control with many options (the six client tabs) keeps equal columns while they fit, then scrolls sideways instead of overflowing the page */
+.seg.full { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.seg.full::-webkit-scrollbar { display: none; }
+.seg.full button { white-space: nowrap; }
+@media (max-width: 520px) { .seg.full { padding: 3px; gap: 1px; } .seg.full button { padding: 0 5px; font-size: .8rem; } }
