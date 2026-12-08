@@ -59,6 +59,16 @@ function RestBar() {
 class Boundary extends Component<{ children: ReactNode; reset: unknown }, { err: Error | null; at: unknown }> {
   state = { err: null as Error | null, at: this.props.reset };
   static getDerivedStateFromError(err: Error) { return { err }; }
+  /** A screen's code file can be gone or half cached right after a new version goes live. Reloading fetches the new version; once per half minute, so a real fault cannot loop. */
+  componentDidCatch(err: Error) {
+    if (!/dynamically imported module|importing a module script failed|failed to fetch dynamically/i.test(err.message)) return;
+    try {
+      const last = Number(sessionStorage.getItem("ledger.chunkReload") ?? 0);
+      if (Date.now() - last < 30_000) return;
+      sessionStorage.setItem("ledger.chunkReload", String(Date.now()));
+    } catch { /* storage blocked: the Reload button is still there */ return; }
+    location.reload();
+  }
   static getDerivedStateFromProps(p: { reset: unknown }, s: { at: unknown }) { return p.reset !== s.at ? { err: null, at: p.reset } : null; }
   render() {
     if (!this.state.err) return this.props.children;
