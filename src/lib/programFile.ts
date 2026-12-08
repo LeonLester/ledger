@@ -66,6 +66,7 @@ export function parseProgramFile(text: string): ProgramFile {
   }
   const meso: ProgramFile["meso"] = { name, weeks };
   if (typeof root.flexible === "boolean") meso.flexible = root.flexible;
+  if (typeof root.cycle === "number" && Number.isInteger(root.cycle) && root.cycle >= 2 && root.cycle <= 14) meso.cycle = root.cycle;
   if (typeof root.deload === "boolean") meso.deload = root.deload;
   return { meso, muscles };
 }

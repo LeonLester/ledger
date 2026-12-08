@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { parseProgramFile } from "../lib/programFile";
 import { ProgramPicker } from "./Programs";
 import { useStore } from "../store";
 import { mesoLabel } from "../lib/selectors";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
-import { Seg } from "./common";
+import { Seg, useView } from "./common";
 import { MesoEditor, SplitEditor, evenSplit } from "./Builder";
 import { LogSheet } from "./LogSheet";
 import { SetsPlanner } from "./SetsPlanner";
@@ -12,10 +12,13 @@ import { muscleColor } from "../lib/groups";
 import type { CSSProperties } from "react";
 import { CoachInbox } from "./CoachInbox";
 import type { SplitRow } from "../data/templates";
+import { convertLayout, cycleOf, isRolling } from "../lib/calendar";
+
+const CalendarView = lazy(() => import("./CalendarView").then((m) => ({ default: m.CalendarView })));
 
 export function Plan() {
   const { mesos, settings, adjustments, muscleOf, setSettings, feedback, split: globalSplit, saveSplit, saveMeso, importProgram, say, sessions } = useStore();
-  const [view, setView] = useState<"plan" | "sheet" | "sets">("plan");
+  const [view, setView] = useView("plan", "plan", ["plan", "calendar", "sets", "sheet"] as const);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<SplitRow[] | null>(null);
   const [mesoId, setMesoId] = useState(settings.activeMeso);
@@ -54,6 +57,17 @@ export function Plan() {
     if (settings.activeMeso === meso.id && settings.week === nWeeks) setSettings({ week: nWeeks - 1 });
     say(`Week ${nWeeks} removed`);
   };
+  const rolling = isRolling(meso);
+  /** Changes how many days a program week has and rewrites the layout to match: the order of the days stays, a longer week gets rest days at the end. */
+  const setCycle = (v: string) => {
+    const to = v === "w" ? null : Number(v);
+    const names = effectiveSessions(meso, week, adjustments, muscleOf).map((s) => s.name);
+    const rows = convertLayout(globalSplit.some((r) => r.session !== "Rest") ? globalSplit : evenSplit(names), to);
+    saveSplit(rows);
+    const { cycle: _old, ...rest } = meso;
+    saveMeso({ ...rest, ...(to ? { cycle: to } : {}), weeks: meso.weeks.map((w) => (w.split ? { ...w, split: convertLayout(w.split, to) } : w)) });
+    say(to ? `A week is now ${to} days. Check the layout, then move days with Edit week.` : "Back to a calendar week");
+  };
   const base = meso.weeks.find((w) => w.week === week);
   const own = base?.split;
   const split = own ?? globalSplit;
@@ -63,7 +77,8 @@ export function Plan() {
     <div className="stack-lg">
       <div className="page-head"><div><h1>Plan</h1><p className="sub">Your mesocycles, with feedback changes layered on top.</p></div><div className="row"><button className="btn" onClick={() => setEditing(true)}>Edit sessions</button><button className="btn" onClick={() => setPicking(true)}>New program</button><button className="btn" onClick={() => importFile.current?.click()}>Import program</button><input ref={importFile} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const id = await importProgram(parseProgramFile(await f.text())); setMesoId(id); setWeek(1); say("Program imported. Assign it from Coach."); } catch (err) { say((err as Error).message); } }} /></div></div>
       <CoachInbox />
-      <Seg full value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
+      <Seg full value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "calendar", label: "Calendar" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
+      {view === "calendar" ? <Suspense fallback={<p className="dim small" role="status">Loading</p>}><CalendarView /></Suspense> : <>
       <div className="row wrap">
         <Seg value={mesoId} onChange={(v) => { setMesoId(v); setWeek(1); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Mesocycle" />
         <Seg value={week} onChange={setWeek} options={meso.weeks.map((w) => ({ v: w.week, label: `W${w.week}` }))} label="Week" />
@@ -110,9 +125,17 @@ export function Plan() {
         <div className="row between"><h3>Weekly split{own ? `, week ${week}` : ""}</h3>
           {draft ? <div className="row"><button className="btn sm ghost" onClick={() => setDraft(null)}>Cancel</button><button className="btn sm primary" onClick={() => { if (own) saveMeso({ ...meso, weeks: meso.weeks.map((w) => (w.week === week ? { ...w, split: draft } : w)) }); else saveSplit(draft); setDraft(null); say("Weekly split saved"); }}>Save</button></div>
             : <div className="row"><button className="btn ghost sm" onClick={() => { saveMeso({ ...meso, flexible: true }); say("Weekdays are off"); }}>No fixed weekdays</button><button className="btn sm" onClick={() => setDraft(split.length ? split : [])}>Edit week</button></div>}</div>
-        {draft ? <SplitEditor split={draft} sessions={eff.map((s) => s.name)} onChange={setDraft} />
+        {!draft && <label className="field"><span>Length of a week</span>
+          <select className="input" value={rolling ? String(cycleOf(meso)) : "w"} disabled={mesoId !== settings.activeMeso} onChange={(e) => setCycle(e.target.value)}>
+            <option value="w">A calendar week, sessions on set weekdays</option>
+            {Array.from({ length: 12 }, (_, i) => i + 3).map((n) => <option key={n} value={n}>{n === 7 ? "Every 7 days, not tied to weekdays" : `Every ${n} days, sessions in order`}</option>)}
+          </select>
+          <span className="faint xs">{mesoId !== settings.activeMeso ? "Make this block active to change it." : rolling ? `Week ${week + 1} starts the day after week ${week} ends, so the sessions drift across the weekdays. Move a day with Edit week.` : "Choose a longer or shorter week for a split that does not fit seven days, such as eight days of push, pull, legs and rest."}</span>
+        </label>}
+        {draft ? <SplitEditor split={draft} cycle={rolling ? cycleOf(meso) : null} sessions={eff.map((s) => s.name)} onChange={setDraft} />
           : <table className="t"><tbody>{split.map((d) => <tr key={d.day}><td>{d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
       </section>}
+      </>}
     </div>
   );
 }

@@ -57,4 +57,5 @@ export function warmups(work: number, inc: number) {
   const steps: [number, number][] = formulas().warm?.length ? formulas().warm! : DEFAULT_WARM;
   return steps.map(([p, r]) => ({ weight: Math.max(inc, Math.round((work * p) / inc) * inc), reps: r }));
 }
-export function isoDate(d: Date) { return d.toISOString().slice(0, 10); }
+/** The calendar date on the device's clock. toISOString would give the UTC date, which is yesterday for a late night or early morning session. */
+export function isoDate(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }

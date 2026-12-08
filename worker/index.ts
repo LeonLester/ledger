@@ -2,6 +2,7 @@
 /** Ledger API: accounts, sync and coaching on Cloudflare Workers + D1. Static assets are served by the assets binding. */
 
 import { emailKey } from "./email";
+import { addDays, anchorOf, cleanSchedule, ics, planned, todayISO, type SplitRow } from "../src/lib/calendar";
 
 const enc = new TextEncoder();
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -189,6 +190,29 @@ const KINDS = new Set(["settings", "mesos", "sessions", "feedback", "adjustments
 const MAX_DOC = 900_000;
 
 async function handle(req: Request, env: Env): Promise<Response> {
+/**
+ * The plan as a calendar file, for a calendar app that subscribes to a link. It reads the documents the app syncs and runs the same
+ * code as the calendar screen, so the dates match. Only workouts still to do are listed, and only from yesterday on.
+ */
+async function feed(db: D1Database, userId: string): Promise<string> {
+  const parse = (s: string | null | undefined) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+  const docs = (await db.prepare("SELECT kind, doc_id, data FROM docs WHERE user_id = ? AND deleted = 0 AND (kind IN ('mesos', 'settings') OR (kind = 'kv' AND doc_id IN ('split', 'schedule')))").bind(userId).all<{ kind: string; doc_id: string; data: string | null }>()).results;
+  const kv = (id: string) => parse(docs.find((d) => d.kind === "kv" && d.doc_id === id)?.data)?.value;
+  const settings = (parse(docs.find((d) => d.kind === "settings")?.data) ?? {}) as { activeMeso?: string; mesoStart?: string | null; week?: number };
+  const meso = docs.filter((d) => d.kind === "mesos").map((d) => parse(d.data)).find((m) => m?.id === settings.activeMeso);
+  const schedule = cleanSchedule(kv("schedule"));
+  // only the fields the calendar reads, taken out of the stored JSON so the exercises are never loaded
+  const sessions = (await db.prepare("SELECT json_extract(data, '$.id') AS id, json_extract(data, '$.meso') AS meso, json_extract(data, '$.week') AS week, json_extract(data, '$.name') AS name, json_extract(data, '$.date') AS date, json_extract(data, '$.status') AS status, json_extract(data, '$.extra') AS extra, json_extract(data, '$.replaces') AS replaces FROM docs WHERE user_id = ? AND kind = 'sessions' AND deleted = 0").bind(userId).all<Record<string, unknown>>()).results
+    .map((r) => ({ id: String(r.id), meso: String(r.meso), week: Number(r.week), name: String(r.name), date: (r.date as string | null) ?? null, status: r.status, extra: !!r.extra, replaces: (r.replaces as string | null) ?? undefined, exercises: [] }));
+  const today = todayISO();
+  const start = meso ? anchorOf(meso, settings.mesoStart ?? null, true, today, settings.week ?? 1) : null;
+  const split = (Array.isArray(kv("split")) ? kv("split") : []) as SplitRow[];
+  // `any` here: the rows come from stored JSON and the calendar code validates what it uses
+  const inp = { meso, sessions, split, start: start?.set ? start.date : null, schedule, today } as any;
+  const list = planned(inp).placed.filter((e) => e.date >= addDays(today, -1));
+  return ics(list, { name: "Ledger workouts", time: schedule.t, mins: schedule.mins ?? 75, link: ORIGIN });
+}
+
   const url = new URL(req.url);
   const path = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -200,6 +224,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
   const body = async <T,>() => (await req.json().catch(() => ({}))) as T;
 
   if (path === "/api/config") return json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), mail: !!env.EMAIL });
+  /** The calendar link is its own key: whoever has it can read the workout names and dates, nothing else. */
+  const feedMatch = /^\/api\/cal\/([\w-]{20,64})\.ics$/.exec(path);
+  if (feedMatch && req.method === "GET") {
+    const u = await db.prepare("SELECT id FROM users WHERE cal_token = ?").bind(feedMatch[1]).first<{ id: string }>();
+    if (!u) return new Response("This calendar link is not valid any more.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    return new Response(await feed(db, u.id), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=900", "content-disposition": 'inline; filename="ledger.ics"' } });
+  }
+
 
   /** Client errors land in the Worker logs (Cloudflare dashboard, Observability) so a crash is seen before the client reports it. */
   if (path === "/api/log" && req.method === "POST") {
@@ -395,6 +427,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
 
   if (path === "/api/me") return json({ user: pub(me, await coachName(db, me.coach_id)) });
+  /* ---- Calendar link: create, replace or turn off the private link a calendar app subscribes to ---- */
+  if (path === "/api/cal") {
+    const link = (t: string | null) => json({ url: t ? `${ORIGIN}/api/cal/${t}.ics` : null });
+    if (req.method === "GET") return link((await db.prepare("SELECT cal_token FROM users WHERE id = ?").bind(me.id).first<{ cal_token: string | null }>())?.cal_token ?? null);
+    if (req.method === "POST") { const t = b64(rand(24)); await db.prepare("UPDATE users SET cal_token = ? WHERE id = ?").bind(t, me.id).run(); return link(t); }
+    if (req.method === "DELETE") { await db.prepare("UPDATE users SET cal_token = NULL WHERE id = ?").bind(me.id).run(); return link(null); }
+  }
+
   if (path === "/api/logout" && req.method === "POST") {
     await db.prepare("DELETE FROM tokens WHERE hash = ?").bind(await sha((req.headers.get("authorization") ?? "").slice(7))).run();
     return json({ ok: true });

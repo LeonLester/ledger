@@ -16,6 +16,7 @@ import { sampleYear } from "./data/sampleYear";
 import { buildFitNotes, parseFitNotes, FN_MESO, FN_PREFIX, type FnSummary } from "./lib/fitnotes";
 import { TEMPLATES } from "./data/templates";
 import type { Generated } from "./data/templates";
+import { cleanSchedule, EMPTY, type Schedule } from "./lib/calendar";
 
 const seed = baseJson as unknown as Pick<Seed, "targets" | "landmarks" | "split">;
 /** The sample history is large, so it is fetched only when someone loads it. */
@@ -42,6 +43,7 @@ interface State {
   ready: boolean; settings: Settings; mesos: Meso[]; sessions: Session[]; feedback: Feedback[]; adjustments: Adjustment[];
   bodyweight: BodyWeight[]; library: Record<string, ExerciseDef>; targets: Seed["targets"]; landmarks: Seed["landmarks"]; split: Seed["split"];
   routines: Routine[];
+  /** where the lifter moved planned workouts, and the workouts added to a day */ schedule: Schedule;
   openSession: string | null; update: import("./native").UpdateInfo | null; updateNote: string; rest: { until: number; total: number } | null; toast: string | null;
   init(): Promise<void>;
   clear(): void;
@@ -73,6 +75,7 @@ interface State {
   addTimedSession(week: number, name: string, blocks: TimedBlock[], replaces?: string): string;
   setBlocks(sessionId: string, blocks: TimedBlock[]): void;
   saveRoutines(list: Routine[]): void;
+  saveSchedule(s: Schedule): void;
   closeSession(): void;
   updateEx(sessionId: string, idx: number, fn: (e: ExLog) => ExLog): void;
   toggleSet(sessionId: string, exIdx: number, setIdx: number): void;
@@ -103,9 +106,9 @@ const persistSession = (s: Session) => void db.sessions.put(s);
 
 export const useStore = create<State>((set, get) => ({
   avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [],
-  library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], openSession: null, update: null, updateNote: "", rest: null, toast: null,
+  library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], schedule: EMPTY, openSession: null, update: null, updateNote: "", rest: null, toast: null,
 
-  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], library: {}, split: [], routines: [], openSession: null, rest: null }); },
+  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], library: {}, split: [], routines: [], schedule: EMPTY, openSession: null, rest: null }); },
   saveSplit(split) { set({ split }); void db.kv.put({ key: "split", value: split }); },
   addLibrary(names) {
     const lib = { ...get().library }; let n = 0;
@@ -169,6 +172,7 @@ export const useStore = create<State>((set, get) => ({
     ]);
     const av = await db.kv.get("avatar");
     const rt = await db.kv.get("routines");
+    const sc = await db.kv.get("schedule");
     mesos.sort((a, b) => mesoNum(a.id) - mesoNum(b.id));
     const { key: _k, ...loaded } = st as Settings & { key: string };
     let settings: Settings = loaded;
@@ -183,7 +187,7 @@ export const useStore = create<State>((set, get) => ({
     const library = ensureCatalog(stored);
     if (Object.keys(library).length !== Object.keys(stored).length) void db.kv.put({ key: "library", value: library });
     setFormulas(settings.fx);
-    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
+    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], schedule: cleanSchedule(sc?.value), ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
   },
 
   /** Three real mesocycles of logged training, for exploring the app. */
@@ -200,6 +204,7 @@ export const useStore = create<State>((set, get) => ({
       await db.sessions.bulkPut(y.sessions.map((s) => ({ ...s, athleteId: ATHLETE, status: "done" as const })));
       await db.bodyweight.bulkPut(y.bodyweight.map((b) => ({ ...b, athleteId: ATHLETE })));
       await db.kv.put({ key: "library", value: lib });
+      await db.kv.delete("schedule");
       await db.kv.put({ key: "split", value: y.split });
       await db.settings.put({ ...DEFAULTS, week: y.week, activeMeso: y.activeMeso, mesoStart: y.start, onboarded: true, key: "main" });
     });
@@ -238,6 +243,7 @@ export const useStore = create<State>((set, get) => ({
         lib[name] = { name, muscle, unit: "kg", increment: defaultIncrement("kg"), guessed: m === "Unknown" };
       }
       await db.kv.put({ key: "library", value: lib });
+      await db.kv.delete("schedule");
       await db.kv.put({ key: "split", value: seed.split });
       await db.settings.put({ ...DEFAULTS, week: maxWeek, onboarded: true, key: "main" });
     });
@@ -255,7 +261,7 @@ export const useStore = create<State>((set, get) => ({
       const base = CAT[it.exercise.replace(/ \(T2\)$/, "")];
       lib[it.exercise] = { name: it.exercise, muscle: g.muscles?.[it.exercise] ?? base?.muscle ?? guessMuscle(it.exercise), unit: "kg", increment: base?.inc ?? defaultIncrement("kg") };
     }
-    const row = { ...g.meso, athleteId: settings.athleteId };
+    const row = { ...g.meso, start: g.meso.start ?? isoDate(new Date()), athleteId: settings.athleteId };
     const next: Settings = { ...settings, activeMeso: id, week: 1, onboarded: true, mode: g.mode ?? settings.mode, effort: g.effort ?? settings.effort, tms: g.tms ?? settings.tms };
     await db.mesos.put(row);
     await db.kv.put({ key: "library", value: lib });
@@ -310,6 +316,7 @@ export const useStore = create<State>((set, get) => ({
     const s = sessions.find((x) => x.id === sessionId); if (s) persistSession(s);
   },
   saveRoutines(list) { set({ routines: list }); void db.kv.put({ key: "routines", value: list }); },
+  saveSchedule(s) { set({ schedule: s }); void db.kv.put({ key: "schedule", value: s }); },
   startSession(week, name) {
     const { mesos, settings, sessions, library } = get();
     const id = `${settings.activeMeso}w${week}-${name}`;
@@ -545,7 +552,7 @@ export const useStore = create<State>((set, get) => ({
 
   async exportAll() {
     const s = get();
-    return JSON.stringify({ app: "ledger", version: 1, exported: new Date().toISOString(), settings: s.settings, mesos: s.mesos, sessions: s.sessions, feedback: s.feedback, adjustments: s.adjustments, bodyweight: s.bodyweight, library: s.library }, null, 1);
+    return JSON.stringify({ app: "ledger", version: 1, exported: new Date().toISOString(), settings: s.settings, mesos: s.mesos, sessions: s.sessions, feedback: s.feedback, adjustments: s.adjustments, bodyweight: s.bodyweight, library: s.library, split: s.split, schedule: s.schedule }, null, 1);
   },
   async importAll(json) {
     const d = JSON.parse(json);
@@ -555,6 +562,8 @@ export const useStore = create<State>((set, get) => ({
     await db.settings.put({ ...d.settings, key: "main" });
     await db.mesos.bulkPut(d.mesos); await db.sessions.bulkPut(d.sessions); await db.feedback.bulkPut(d.feedback ?? []);
     await db.adjustments.bulkPut(d.adjustments ?? []); await db.bodyweight.bulkPut(d.bodyweight ?? []); await db.kv.put({ key: "library", value: d.library });
+    if (Array.isArray(d.split)) await db.kv.put({ key: "split", value: d.split });
+    if (d.schedule) await db.kv.put({ key: "schedule", value: cleanSchedule(d.schedule) });
     await get().init();
   },
   async resetAll() { await resetRemote(); await db.delete(); await db.open(); set({ sessions: [], mesos: [], feedback: [], adjustments: [], bodyweight: [] }); await get().init(); },

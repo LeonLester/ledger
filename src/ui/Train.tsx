@@ -8,9 +8,11 @@ import { TimedSession } from "./TimedSession";
 import { PRESETS, blockSec, newBlock, spoken } from "../lib/timed";
 import { installUpdate } from "../native";
 import { CoachInbox } from "./CoachInbox";
+import { anchorOf, isRolling, planned as plannedOn, todayISO } from "../lib/calendar";
+import { dayShort } from "../lib/calfmt";
 
 export function Train() {
-  const { update, openSession, settings, mesos, sessions, adjustments, split, feedback, muscleOf, setSettings, startSession, resolveFeedback, addExtraSession, addTimedSession, routines } = useStore();
+  const { update, openSession, settings, mesos, sessions, adjustments, split, feedback, muscleOf, setSettings, startSession, resolveFeedback, addExtraSession, addTimedSession, routines, schedule } = useStore();
   const [adding, setAdding] = useState<{ name: string; replaces: string; kind: "sets" | "timed"; pick: string } | null>(null);
   if (openSession) return sessions.find((s) => s.id === openSession)?.kind === "timed" ? <TimedSession id={openSession} /> : <SessionView id={openSession} />;
   const meso = mesos.find((m) => m.id === settings.activeMeso);
@@ -25,12 +27,25 @@ export function Train() {
   const flex = !!meso.flexible;
   const extras = sessions.filter((s) => s.extra && s.meso === meso.id && s.week === week);
   const replaced = new Set(extras.map((s) => s.replaces).filter(Boolean));
-  const todaySess = flex ? undefined : weekSplit.find((s) => s.day === today)?.session;
-  const todayName = planned.find((p) => p.name === todaySess || (todaySess === "Legs 1" && p.name === "Lower 1") || (todaySess === "Legs 2" && p.name === "Lower 2") || (!!todaySess && p.name.startsWith(todaySess + " ")))?.name;
-  const nextPlanned = planned.find((p) => !doneIds.has(`${meso.id}w${week}-${p.name}`) && !replaced.has(p.name))?.name;
+  // where the calendar puts each planned session this week
+  const day = todayISO();
+  const anchor = anchorOf(meso, settings.mesoStart, true, day, week);
+  const slots = new Map(plannedOn({ meso, sessions, split, start: anchor.date, schedule, today: day }).placed.filter((e) => e.planId).map((e) => [e.planId!, e]));
+  const idOf = (name: string) => `${meso.id}w${week}-${name}`;
+  const todaySess = flex || isRolling(meso) ? undefined : weekSplit.find((s) => s.day === today)?.session;
+  /** a moved session is today only on the day it was moved to. Otherwise today's weekday decides, or the calendar date when the plan has a start date. */
+  const isToday = (name: string) => {
+    const o = schedule.at[idOf(name)];
+    if (o) return o.d === day;
+    const byWeekday = !!todaySess && (name === todaySess || (todaySess === "Legs 1" && name === "Lower 1") || (todaySess === "Legs 2" && name === "Lower 2") || name.startsWith(todaySess + " "));
+    return byWeekday || (anchor.set && slots.get(idOf(name))?.date === day);
+  };
+  const dateOf = (name: string) => { const e = slots.get(idOf(name)); return e && (anchor.set || schedule.at[idOf(name)]) ? dayShort(e.date) : ""; };
+  const nextPlanned = planned.find((p) => !doneIds.has(idOf(p.name)) && !replaced.has(p.name))?.name;
   const nextUp = flex ? nextPlanned : undefined;
   /** with fixed weekdays, mark the first unlogged session too, unless today's session is still waiting and already says Today */
-  const markNext = flex ? nextUp : todayName && !doneIds.has(`${meso.id}w${week}-${todayName}`) ? undefined : nextPlanned;
+  const todayWaits = planned.some((p) => isToday(p.name) && !doneIds.has(idOf(p.name)));
+  const markNext = flex ? nextUp : todayWaits ? undefined : nextPlanned;
   const suggestions = feedback.filter((f) => f.state === "pending" && f.delta != null && f.delta !== 0);
   const emph = (n: string) => flex ? undefined : weekSplit.find((s) => s.session === n || (n.startsWith("Lower") && s.session === n.replace("Lower", "Legs")))?.emphasis;
 
@@ -83,10 +98,10 @@ export function Train() {
             <button key={p.name} className="sess-row" onClick={() => startSession(week, p.name)}>
               <div>
                 <div className="name">{p.name}</div>
-                <div className="dim small">{p.items.length} exercises, {sets} sets{emph(p.name) ? `, focus: ${emph(p.name)}` : ""}</div>
+                <div className="dim small">{p.items.length} exercises, {sets} sets{emph(p.name) ? `, focus: ${emph(p.name)}` : ""}{dateOf(p.name) ? `, ${dateOf(p.name)}` : ""}</div>
               </div>
               <div className="row">
-                {p.name === todayName && state !== "done" && <span className="pill acc">Today</span>}
+                {isToday(p.name) && state !== "done" && <span className="pill acc">Today</span>}
                 {p.name === markNext && state === "todo" && <span className="pill acc">Next up</span>}
                 {state !== "done" && replaced.has(p.name) ? <span className="pill">Replaced</span> : state === "done" ? <span className="pill ok"><Check size={14} /> Logged</span> : state === "active" ? <span className="pill acc">In progress</span> : <span className="sess-state" aria-label="Not started" />}
               </div>

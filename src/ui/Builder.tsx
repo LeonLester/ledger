@@ -9,6 +9,7 @@ import { setsForWeek } from "../lib/volplan";
 import { useStore } from "../store";
 import { buildSplit, TEMPLATES, WEEKDAYS, type Generated, type SplitRow } from "../data/templates";
 import { expand, expandLayouts, relabel } from "../lib/expand";
+import { convertLayout, layoutDays } from "../lib/calendar";
 import type { Meso, PlanItem, PlanSession } from "../types";
 
 const REST = "Rest";
@@ -102,9 +103,9 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
   );
 }
 
-/** One day per weekday: pick which session falls on it, or rest. */
-export function SplitEditor({ split, sessions, onChange }: { split: SplitRow[]; sessions: string[]; onChange: (s: SplitRow[]) => void }) {
-  const rows = WEEKDAYS.map((day) => split.find((r) => r.day === day) ?? { day, session: REST, emphasis: "" });
+/** One row per day of the week, or per day of the cycle: pick which session falls on it, or rest. */
+export function SplitEditor({ split, sessions, onChange, cycle }: { split: SplitRow[]; sessions: string[]; onChange: (s: SplitRow[]) => void; /** days in a week when it is not the calendar week: the rows are Day 1, Day 2 ... */ cycle?: number | null }) {
+  const rows = layoutDays(cycle).map((day) => split.find((r) => r.day === day) ?? { day, session: REST, emphasis: "" });
   const used = rows.filter((r) => r.session !== REST).map((r) => r.session);
   const missing = sessions.filter((s) => !used.includes(s));
   return (
@@ -155,7 +156,7 @@ const Stepper = ({ label, value, min, max, onChange }: { label: string; value: n
       <button className="btn icon" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button></div></div>
 );
 
-export interface DraftState { /** when it was last changed, so the newer copy wins between this device and the synced one */ at?: number; name: string; weeks: number; rirStart: number; rirEnd: number; deload: boolean; sessions: PlanSession[]; split: SplitRow[] | null; splitB: SplitRow[] | null; rotate: boolean; flex: boolean }
+export interface DraftState { /** when it was last changed, so the newer copy wins between this device and the synced one */ at?: number; name: string; weeks: number; rirStart: number; rirEnd: number; deload: boolean; sessions: PlanSession[]; split: SplitRow[] | null; splitB: SplitRow[] | null; rotate: boolean; flex: boolean; /** days in a week when it is not the calendar week */ cycle?: number | null }
 
 const localKey = (k: string) => `ledger.draft.${k}`;
 /** True when an unsaved program draft exists on this device. The synced copy is checked separately with `draftSynced`. */
@@ -192,11 +193,12 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
   const [splitB, setSplitB] = useState<SplitRow[] | null>(saved?.splitB ?? null);
   const [rotate, setRotate] = useState(saved?.rotate ?? false);
   const [flex, setFlex] = useState(saved?.flex ?? false);
+  const [cycle, setCycle] = useState<number | null>(saved?.cycle ?? null);
   const closed = useRef(false);
   const base = useRef<string | null>(null);
   useEffect(() => {
     if (!key || !syncKey || closed.current) return;
-    const body = { name, weeks, rirStart, rirEnd, deload, sessions, split, splitB, rotate, flex };
+    const body = { name, weeks, rirStart, rirEnd, deload, sessions, split, splitB, rotate, flex, cycle };
     const sig = JSON.stringify(body);
     if (base.current === null) base.current = sig; // what the form opened with: opening it is not an edit
     if (sig === base.current) return;
@@ -205,17 +207,18 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
     // the copy that follows you to other devices is written after a pause, so typing does not send a change per key
     const t = setTimeout(() => { if (!closed.current) void db.kv.put({ key: syncKey, value: draft }).catch(() => {}); }, 800);
     return () => clearTimeout(t);
-  }, [key, syncKey, saved, name, weeks, rirStart, rirEnd, deload, sessions, split, splitB, rotate, flex]);
+  }, [key, syncKey, saved, name, weeks, rirStart, rirEnd, deload, sessions, split, splitB, rotate, flex, cycle]);
   const dropDraft = () => { closed.current = true; if (key) try { localStorage.removeItem(key); } catch { /* blocked */ } if (syncKey) void db.kv.delete(syncKey).catch(() => {}); };
   const startOver = () => {
     setName(initial?.name ?? "My program"); setWeeks(5); setRirStart(3); setRirEnd(1); setDeload(true); setSessions(initial?.sessions ?? [{ name: "Day 1", items: [blank()] }]);
-    setSplit(null); setSplitB(null); setRotate(false); setFlex(false); setRestored(false);
+    setSplit(null); setSplitB(null); setRotate(false); setFlex(false); setCycle(null); setRestored(false);
     closed.current = false;
-    base.current = JSON.stringify({ name: initial?.name ?? "My program", weeks: 5, rirStart: 3, rirEnd: 1, deload: true, sessions: initial?.sessions ?? [{ name: "Day 1", items: [blank()] }], split: null, splitB: null, rotate: false, flex: false });
+    base.current = JSON.stringify({ name: initial?.name ?? "My program", weeks: 5, rirStart: 3, rirEnd: 1, deload: true, sessions: initial?.sessions ?? [{ name: "Day 1", items: [blank()] }], split: null, splitB: null, rotate: false, flex: false, cycle: null });
     if (key) try { localStorage.removeItem(key); } catch { /* blocked */ }
     if (syncKey) void db.kv.delete(syncKey).catch(() => {});
   };
-  const days = useMemo(() => split ?? evenSplit(sessions.map((s) => s.name)), [split, sessions]);
+  const days = useMemo(() => split ?? (cycle ? convertLayout(evenSplit(sessions.map((s) => s.name)), cycle) : evenSplit(sessions.map((s) => s.name))), [split, sessions, cycle]);
+  const changeCycle = (to: number | null) => { setSplit(convertLayout(days, to)); if (splitB) setSplitB(convertLayout(splitB, to)); setCycle(to); };
   const valid = name.trim() && sessions.length > 0 && sessions.every((s) => s.name.trim() && s.items.some((i) => i.exercise.trim())) && new Set(sessions.map((s) => s.name.trim())).size === sessions.length;
   const fromTemplate = (id: string) => {
     const t = TEMPLATES.find((x) => x.id === id);
@@ -231,7 +234,7 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
     if (flex) return done(onSave((id): Generated => ({ meso: { id, name: name.trim(), flexible: true, weeks: expand(clean, weeks, rirStart, rirEnd, deload, useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES) }, split: fix(days), mode: "feedback", effort: "rir" })));
     const second = rotate ? fix(splitB ?? days) : null;
     const g = expandLayouts(clean, weeks, rirStart, rirEnd, deload, fix(days), second, useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES);
-    return done(onSave((id): Generated => ({ meso: { id, name: name.trim(), weeks: g.weeks }, split: g.split, mode: "feedback", effort: "rir" })));
+    return done(onSave((id): Generated => ({ meso: { id, name: name.trim(), weeks: g.weeks, ...(cycle ? { cycle } : {}) }, split: g.split, mode: "feedback", effort: "rir" })));
   };
   return (
     <div className="stack-lg">
@@ -243,13 +246,20 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
       </div>
       <div className="stack" style={{ gap: 4 }}><h3>Sessions</h3><p className="dim small">Different sets in First wk and Last wk fill in the weeks between. Leave Last wk empty to keep the same sets.</p></div>
       <SessionsEditor sessions={sessions} onChange={setSessions} />
-      <Fold title="Weekly layout" hint={flex ? "Any day, in order" : "Which session falls on which day"}>
+      <Fold title="Weekly layout" hint={flex ? "Any day, in order" : cycle ? `A week is ${cycle} days` : "Which session falls on which day"}>
       <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={flex} onChange={(e) => setFlex(e.target.checked)} /><span className="small"><b>No fixed weekdays.</b> Train the sessions in order on any day. Nothing is placed on the calendar for you.</span></label>
       {!flex && <>
       <p className="dim small">Put the same session on more than one day to repeat it. For upper days that alternate between weeks with lower A and B in every week, lay out week 1 here, turn on the rotation below and swap Upper A and Upper B.</p>
-      <SplitEditor split={days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplit} />
+      <label className="field"><span>Length of a week</span>
+        <select className="input" value={cycle ?? "w"} onChange={(e) => changeCycle(e.target.value === "w" ? null : Number(e.target.value))}>
+          <option value="w">A calendar week, sessions on set weekdays</option>
+          {Array.from({ length: 12 }, (_, i) => i + 3).map((n) => <option key={n} value={n}>{n === 7 ? "Every 7 days, not tied to weekdays" : `Every ${n} days, sessions in order`}</option>)}
+        </select>
+        <span className="faint xs">For a split that does not fit seven days, such as eight days of push, pull, legs and rest. The next week starts the day after the last one.</span>
+      </label>
+      <SplitEditor split={days} cycle={cycle} sessions={sessions.map((s) => s.name.trim())} onChange={setSplit} />
       <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={rotate} onChange={(e) => { setRotate(e.target.checked); if (e.target.checked && !splitB) setSplitB(days); }} /><span className="small">Use a different layout on even weeks (a two week rotation)</span></label>
-      {rotate && <><h3>Even weeks</h3><SwapPair names={sessions.map((s) => s.name.trim()).filter(Boolean)} rows={splitB ?? days} onChange={setSplitB} /><SplitEditor split={splitB ?? days} sessions={sessions.map((s) => s.name.trim())} onChange={setSplitB} /></>}
+      {rotate && <><h3>Even weeks</h3><SwapPair names={sessions.map((s) => s.name.trim()).filter(Boolean)} rows={splitB ?? days} onChange={setSplitB} /><SplitEditor split={splitB ?? days} cycle={cycle} sessions={sessions.map((s) => s.name.trim())} onChange={setSplitB} /></>}
       </>}
       </Fold>
       <h3>Block</h3>
