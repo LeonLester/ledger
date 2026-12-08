@@ -6,16 +6,17 @@ import { HOME, isNative } from "./native";
 import { db, KINDS, LedgerDB, onRowChange, openDb, type SyncKind } from "./db";
 import { watch } from "./live";
 import type { FormLink } from "./types";
+import type { Reminder } from "./lib/reminders";
 
 /** Offline-first sync. Rows are written locally, queued in an outbox and pushed when online. Last write wins per row. */
-export interface Assignment { id: string; name: string; payload: { meso: unknown; split: unknown; mode?: string; effort?: string; tms?: unknown }; note: string | null; state: string; created: number; coach: string }
+export interface Assignment { id: string; name: string; payload: { meso: unknown; split: unknown; mode?: string; effort?: string; tms?: unknown }; note: string | null; state: string; created: number; coach: string; /** the coach started it for you: it starts by itself when the app is open */ auto?: number }
 export interface CoachComment { id: string; sessionId: string | null; body: string; created: number; coach: string; fromClient?: number; /** 'program' when the coach changed the plan */ kind?: string | null; /** the block that changed */ ref?: string | null }
 interface SyncUI {
   user: Account | null; phase: "out" | "booting" | "in";
   status: "idle" | "syncing" | "offline" | "error"; last: number | null; error: string | null; pending: number;
-  assignments: Assignment[]; comments: CoachComment[]; /** form review videos the coach saved for you */ forms: FormLink[]; seenComments: number; /** ids of notices the client has dismissed or followed */ dismissed: string[];
+  assignments: Assignment[]; comments: CoachComment[]; /** form review videos the coach saved for you */ forms: FormLink[]; /** reminders your coach set */ reminders: Reminder[]; seenComments: number; /** ids of notices the client has dismissed or followed */ dismissed: string[];
 }
-export const useSync = create<SyncUI>(() => ({ user: null, phase: "out", status: "idle", last: null, error: null, pending: 0, assignments: [], comments: [], forms: [], seenComments: 0, dismissed: [] }));
+export const useSync = create<SyncUI>(() => ({ user: null, phase: "out", status: "idle", last: null, error: null, pending: 0, assignments: [], comments: [], forms: [], reminders: [], seenComments: 0, dismissed: [] }));
 
 let uid = "";
 let applying = false;
@@ -107,7 +108,7 @@ export async function syncNow(): Promise<boolean> {
         push.push(row ? { kind, id, data: row, ts } : { kind, id, data: null, ts, deleted: true });
       }
       const since = Number(localStorage.getItem(sinceKey()) ?? 0) || 0;
-      const r = await api<{ docs: { kind: SyncKind; id: string; data: unknown; ts: number; deleted: boolean }[]; cursor: number; more: boolean; assignments: Assignment[]; comments: CoachComment[]; forms?: FormLink[]; user: Account }>("/api/sync", { since, push });
+      const r = await api<{ docs: { kind: SyncKind; id: string; data: unknown; ts: number; deleted: boolean }[]; cursor: number; more: boolean; assignments: Assignment[]; comments: CoachComment[]; forms?: FormLink[]; reminders?: Reminder[]; user: Account }>("/api/sync", { since, push });
       for (const [k, ts] of batch) if (outbox.get(k) === ts) outbox.delete(k);
       persistBox();
       applying = true;
@@ -119,7 +120,7 @@ export async function syncNow(): Promise<boolean> {
         }
       } finally { applying = false; }
       try { localStorage.setItem(sinceKey(), String(r.cursor)); } catch { /* storage blocked */ }
-      useSync.setState({ assignments: r.assignments, comments: r.comments, forms: r.forms ?? [] });
+      useSync.setState({ assignments: r.assignments, comments: r.comments, forms: r.forms ?? [], reminders: r.reminders ?? [] });
       announceNew();
       if (JSON.stringify(r.user) !== JSON.stringify(useSync.getState().user)) { useSync.setState({ user: r.user }); saveAuth({ token: loadAuth()?.token ?? "", user: r.user }); }
       if (!r.more && outbox.size === 0) break;
@@ -164,7 +165,7 @@ async function claimLegacy() {
 
 /** Opens the account's database, pulls the latest data, then hands control to the app. */
 export async function enterAccount(user: Account) {
-  useSync.setState({ user, phase: "booting", assignments: [], comments: [], forms: [] });
+  useSync.setState({ user, phase: "booting", assignments: [], comments: [], forms: [], reminders: [] });
   try { for (const k of ["invite", "coach"]) sessionStorage.removeItem(`ledger.${k}`); } catch { /* blocked */ }
   uid = user.id;
   openDb(user.id);
@@ -200,7 +201,7 @@ export async function logout(tellServer = true) {
   clearTimeout(timer); stopLive(); stopLive = () => {};
   setToken(null); saveAuth(null); uid = "";
   knownNotices = null;
-  useSync.setState({ user: null, phase: "out", assignments: [], comments: [], forms: [], status: "idle", dismissed: [] });
+  useSync.setState({ user: null, phase: "out", assignments: [], comments: [], forms: [], reminders: [], status: "idle", dismissed: [] });
   await afterPull();
 }
 export async function joinCoach(code: string) {

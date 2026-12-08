@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { api } from "../api";
 import { useStore } from "../store";
-import { useSync, syncNow, sendMessage, deleteMessage } from "../sync";
-import type { Generated } from "../data/templates";
+import { useSync, sendMessage, deleteMessage } from "../sync";
+import { startAssignment } from "../lib/assign";
 
 const when = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
@@ -35,7 +34,7 @@ export function ReplyBox({ sessionId, placeholder }: { sessionId?: string; place
 /** Programs your coach assigned and the latest feedback they left. */
 export function CoachInbox() {
   const { assignments, comments, user } = useSync();
-  const { createProgram, say } = useStore();
+  const say = useStore((s) => s.say);
   const [busy, setBusy] = useState("");
   const pending = assignments.filter((a) => a.state === "sent");
   const recent = comments.filter((c) => !c.sessionId).slice(0, 4).reverse();
@@ -44,12 +43,8 @@ export function CoachInbox() {
     const a = assignments.find((x) => x.id === id)!;
     setBusy(id);
     try {
-      const p = a.payload as unknown as Omit<Generated, "meso"> & { meso: Generated["meso"] };
-      const muscles = (a.payload as { library?: Record<string, string> }).library;
-      await createProgram((mid) => ({ ...p, meso: { ...p.meso, id: mid }, muscles }));
-      await api("/api/assignments/accept", { id });
+      await startAssignment(a);
       say(`${a.name} is now your active program`);
-      await syncNow();
     } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
   return (

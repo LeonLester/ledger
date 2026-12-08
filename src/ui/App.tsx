@@ -9,6 +9,8 @@ import { canUpdate, checkUpdate, isNative, ringNow, scheduleRest, syncSystemBars
 import { Auth } from "./Auth";
 import { Landing } from "./Landing";
 import { Component, type ReactNode } from "react";
+import { startAssignment } from "../lib/assign";
+import { scheduleReminders } from "../native";
 import { dismissNotice, logout, markSeen, noticesOf, resume, setAfterPull, unreadCount, useSync, watchGoogleReturn } from "../sync";
 import { ConsentGate, SyncChip, VerifyBanner, needsConsent, useVerifyLink } from "./Account";
 import { SIMPLE_TABS, useShowAdvanced } from "../lib/mode";
@@ -135,6 +137,18 @@ export function App() {
   /** opening the plan is following a plan change */
   useEffect(() => { if (tab === "plan" && !openSession) { const ids = notices.filter((n) => n.go === "plan").map((n) => n.id); if (ids.length) dismissNotice(...ids); } }, [tab, openSession, notices]);
   useVerifyLink();
+  const remindersNow = useSync((s) => s.reminders);
+  useEffect(() => { if (phase === "in") void scheduleReminders(remindersNow); }, [phase, remindersNow]);
+  /** A program the coach started for you becomes the active one by itself, unless a session is being logged right now: then it waits until that one is finished. */
+  const logging = useStore((s) => s.sessions.some((x) => x.status === "active" && !!x.started && Date.now() - x.started < 6 * 36e5));
+  const tried = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (phase !== "in" || !ready || logging) return;
+    const a = assignmentsNow.find((x) => x.state === "sent" && x.auto);
+    if (!a || Date.now() - (tried.current.get(a.id) ?? 0) < 60_000) return;
+    tried.current.set(a.id, Date.now());
+    startAssignment(a).then(() => useStore.getState().say(`${a.coach} started ${a.name} for you`)).catch((e) => useStore.getState().say((e as Error).message));
+  }, [phase, ready, logging, assignmentsNow]);
   useEffect(() => { if (tab === "train" && !openSession) markSeen(); }, [tab, openSession, unread]);
   const avatar = useStore((s) => s.avatar);
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem("ledger.nav") === "1"; } catch { return false; } });

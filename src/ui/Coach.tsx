@@ -3,6 +3,7 @@ import { watch } from "../live";
 import { ClientProgram } from "./ClientProgram";
 import { FormReviews } from "./FormReviews";
 import { ClientNotes, downloadVault } from "./ClientNotes";
+import { ClientReminders } from "./ClientReminders";
 import { ArrowLeft, Copy, Download, RefreshCw } from "lucide-react";
 import { EXPERIENCE, type Intake } from "./Account";
 import { api } from "../api";
@@ -86,16 +87,40 @@ export function Coach() {
   );
 }
 
+/** Programs sent to this client that they have not started. What the tabs below show is their current program until they do. */
+function PendingProgram({ client, reload }: { client: ClientView; reload: () => Promise<void> }) {
+  const say = useStore((s) => s.say);
+  const [busy, setBusy] = useState("");
+  const pending = client.assignments.filter((a) => a.state === "sent");
+  if (!pending.length) return null;
+  const start = async (a: { id: string; name: string }) => {
+    if (!confirm(`Start ${a.name} for ${client.name}? It replaces their current program the next time they open the app. Their logged sessions stay.`)) return;
+    setBusy(a.id);
+    try { await api("/api/coach/assignments/start", { id: a.id }); say(`${a.name} will start for ${client.name} when they open the app`); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(""); }
+  };
+  return (
+    <section className="panel stack" style={{ padding: 16, borderColor: "var(--yel)" }} aria-label="Program not started">
+      {pending.map((a) => (
+        <div key={a.id} className="stack" style={{ gap: 6 }}>
+          <div><b>{client.name} has not started {a.name}.</b> <span className="faint small">Sent {ago(a.created)}.</span></div>
+          <p className="dim small">What you see below is their current program. {a.auto ? "It starts by itself the next time they open the app." : "They start it with the button on their Train screen, or you can start it for them."}</p>
+          {a.auto ? <span className="pill acc" style={{ justifySelf: "start" }}>Starts when they open the app</span> : <button className="btn sm primary" style={{ justifySelf: "start" }} disabled={busy === a.id} onClick={() => void start(a)}>Start for {client.name}</button>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean; onBack: () => void }) {
   const say = useStore((s) => s.say);
   const { client, set } = useViewing();
-  const [tab, setTab] = useState<"log" | "progress" | "sheet" | "program" | "form" | "notes" | "profile" | "assign">("log");
+  const [tab, setTab] = useState<"log" | "progress" | "sheet" | "program" | "form" | "reminders" | "notes" | "profile" | "assign">("log");
   const [sheetMeso, setSheetMeso] = useState("");
   const backRef = useRef(onBack); backRef.current = onBack;
   const load = useCallback(async () => {
     try {
-      const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"]; forms: ClientView["forms"]; notes: ClientView["notes"] }>(`/api/coach/clients/${id}/data`);
-      set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments, forms: r.forms ?? [], notes: r.notes ?? [] });
+      const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"]; forms: ClientView["forms"]; notes: ClientView["notes"]; reminders: ClientView["reminders"] }>(`/api/coach/clients/${id}/data`);
+      set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments, forms: r.forms ?? [], notes: r.notes ?? [], reminders: r.reminders ?? [] });
     } catch (e) { say((e as Error).message); backRef.current(); }
   }, [id, set, say]);
   useEffect(() => { void load(); return () => set(null); }, [load, set]);
@@ -110,7 +135,8 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
     <div className="stack-lg">
       <div className="page-head"><div className="row" style={{ gap: 8 }}><button className="btn ghost icon" aria-label="Back to clients" onClick={onBack}><ArrowLeft /></button><div><h1>{client.name}</h1><p className="sub">{client.email}</p></div></div>
         <button className="btn sm" onClick={() => void load()}>Refresh</button></div>
-      <Seg full value={tab} onChange={setTab} label="Client view" options={[{ v: "log", label: "Log" }, { v: "progress", label: "Progress" }, { v: "sheet", label: "Sheet" }, { v: "program", label: "Program" }, { v: "form", label: "Form" }, { v: "notes", label: "Notes" }, { v: "profile", label: "Profile" }, { v: "assign", label: "Assign" }]} />
+      <Seg full value={tab} onChange={setTab} label="Client view" options={[{ v: "log", label: "Log" }, { v: "progress", label: "Progress" }, { v: "sheet", label: "Sheet" }, { v: "program", label: "Program" }, { v: "form", label: "Form" }, { v: "reminders", label: "Reminders" }, { v: "notes", label: "Notes" }, { v: "profile", label: "Profile" }, { v: "assign", label: "Assign" }]} />
+      {(tab === "sheet" || tab === "program") && <PendingProgram client={client} reload={load} />}
       {tab === "log" && <ClientLog client={client} reload={load} />}
       {tab === "progress" && <Progress />}
       {tab === "sheet" && <div className="stack">
@@ -118,6 +144,7 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
         {mesoId ? <LogSheet mesoId={mesoId} /> : <p className="dim">This client has no program yet.</p>}</div>}
       {tab === "program" && <ClientProgram client={client} reload={load} />}
       {tab === "form" && <FormReviews client={client} reload={load} />}
+      {tab === "reminders" && <ClientReminders client={client} reload={load} />}
       {tab === "notes" && <ClientNotes client={client} reload={load} />}
       {tab === "profile" && <ClientProfile client={client} archived={archived} onBack={onBack} />}
       {tab === "assign" && <Assign client={client} reload={load} />}
@@ -246,6 +273,9 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
   const [file, setFile] = useState<{ name: string; meso: Omit<Meso, "id">; muscles: Record<string, string> } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [pick, setPick] = useState(mesos[0]?.id ?? "");
+  /** programs of the coach's other clients, offered next to the coach's own */
+  const [others, setOthers] = useState<{ clientId: string; clientName: string; id: string; name: string; weeks: number }[]>([]);
+  useEffect(() => { let on = true; api<{ programs: typeof others }>("/api/coach/programs").then((r) => { if (!on) return; const list = r.programs.filter((p) => p.clientId !== client.id); setOthers(list); setPick((cur) => cur || (list[0] ? `c:${list[0].clientId}:${list[0].id}` : "")); }).catch(() => {}); return () => { on = false; }; }, [client.id]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async (name: string, payload: unknown) => {
@@ -253,10 +283,21 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
     try { await api("/api/coach/assign", { clientId: client.id, name, payload, note }); say(`${name} sent to ${client.name}`); setNote(""); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
   const m = mesos.find((x) => x.id === pick);
+  const other = pick.startsWith("c:") ? others.find((p) => `c:${p.clientId}:${p.id}` === pick) : undefined;
+  /** copies another client's program: its plan, its exercise muscles, and its weekly layout when it was their active one */
+  const sendOther = async (o: NonNullable<typeof other>) => {
+    setBusy(true);
+    try {
+      const r = await api<{ meso: Meso; split: unknown; library: Record<string, string> }>(`/api/coach/clients/${o.clientId}/programs/${encodeURIComponent(o.id)}`);
+      const split = Array.isArray(r.split) && r.split.length ? r.split : evenSplit(r.meso.weeks[0]?.sessions.map((s) => s.name) ?? []);
+      await api("/api/coach/assign", { clientId: client.id, name: r.meso.name, payload: { meso: r.meso, split, mode: "feedback", effort: "rir", library: r.library }, note });
+      say(`${r.meso.name} sent to ${client.name}`); setNote(""); await reload();
+    } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
   return (
     <div className="stack-lg">
       {client.assignments.length > 0 && <section className="panel stack" style={{ padding: 16 }}><h3>Assigned so far</h3>
-        {client.assignments.map((a) => <div key={a.id} className="row between"><span>{a.name}</span><span className={`pill ${a.state === "accepted" ? "ok" : ""}`}>{a.state === "accepted" ? "Started" : "Waiting"}</span></div>)}</section>}
+        {client.assignments.map((a) => <div key={a.id} className="row between"><span>{a.name}</span><span className={`pill ${a.state === "accepted" ? "ok" : ""}`}>{a.state === "accepted" ? "Started" : a.auto ? "Starting" : "Waiting"}</span></div>)}</section>}
       <label className="field"><span>Note for the client (optional)</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <Seg full value={mode} onChange={setMode} label="Source" options={[{ v: "mine", label: "One of my programs" }, { v: "build", label: "Build a new one" }, { v: "file", label: "From a file" }]} />
       {mode === "file" ? (
@@ -269,9 +310,13 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
         </div>
       ) : mode === "mine" ? (
         <div className="stack">
-          {mesos.length === 0 ? <p className="dim">You have no programs yet. Build a new one.</p> : <>
-            <select className="input" aria-label="Program" value={pick} onChange={(e) => setPick(e.target.value)}>{mesos.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-            <button className="btn primary" style={{ justifySelf: "start" }} disabled={!m || busy} onClick={() => { const { athleteId: _a, ...meso } = m as Meso & { athleteId: string }; void send(meso.name, { meso, split: m!.id === useStore.getState().settings.activeMeso && split.length ? split : evenSplit(meso.weeks[0]?.sessions.map((s) => s.name) ?? []), mode: "feedback", effort: "rir" }); }}>Send to {client.name}</button></>}
+          {mesos.length === 0 && others.length === 0 ? <p className="dim">You have no programs yet. Build a new one.</p> : <>
+            <select className="input" aria-label="Program" value={pick} onChange={(e) => setPick(e.target.value)}>
+              {mesos.length > 0 && <optgroup label="My programs">{mesos.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
+              {[...new Set(others.map((p) => p.clientName))].map((cn) => <optgroup key={cn} label={`${cn}'s programs`}>{others.filter((p) => p.clientName === cn).map((p) => <option key={`${p.clientId}:${p.id}`} value={`c:${p.clientId}:${p.id}`}>{p.name}, {p.weeks} {p.weeks === 1 ? "week" : "weeks"}</option>)}</optgroup>)}
+            </select>
+            {other && <p className="faint xs">A copy of {other.clientName}'s program goes to {client.name}. {other.clientName}'s logs and notes are not shared.</p>}
+            <button className="btn primary" style={{ justifySelf: "start" }} disabled={(!m && !other) || busy} onClick={() => { if (other) { void sendOther(other); return; } if (!m) return; const { athleteId: _a, ...meso } = m as Meso & { athleteId: string }; void send(meso.name, { meso, split: m!.id === useStore.getState().settings.activeMeso && split.length ? split : evenSplit(meso.weeks[0]?.sessions.map((s) => s.name) ?? []), mode: "feedback", effort: "rir" }); }}>Send to {client.name}</button></>}
         </div>
       ) : (
         <ProgramBuilder draftKey={`client-${client.id}`} saveLabel={`Send to ${client.name}`} onSave={(g) => { const out = g("assigned"); return send(out.meso.name, out); }} />

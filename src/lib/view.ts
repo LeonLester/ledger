@@ -2,9 +2,10 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { useStore } from "../store";
 import type { ClientNote } from "./notes";
+import type { Reminder } from "./reminders";
 import type { Adjustment, BodyWeight, ExerciseDef, Feedback, FormLink, Meso, Seed, Session, Settings } from "../types";
 
-export interface ClientView { id: string; name: string; email: string; data: Record<string, any[]>; comments: { id: string; sessionId: string | null; body: string; created: number; fromClient?: number }[]; assignments: { id: string; name: string; note: string | null; state: string; created: number }[]; forms: FormLink[]; notes: ClientNote[] }
+export interface ClientView { id: string; name: string; email: string; data: Record<string, any[]>; comments: { id: string; sessionId: string | null; body: string; created: number; fromClient?: number }[]; assignments: { id: string; name: string; note: string | null; state: string; created: number; auto?: number }[]; forms: FormLink[]; notes: ClientNote[]; reminders: Reminder[] }
 /** When set, the Progress screens render this client's data read-only instead of your own. */
 export const useViewing = create<{ client: ClientView | null; set(c: ClientView | null): void }>((set) => ({ client: null, set: (client) => set({ client }) }));
 

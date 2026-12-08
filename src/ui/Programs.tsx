@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CoachInbox } from "./CoachInbox";
+import { DueReminders } from "./Reminders";
 import { Upload } from "lucide-react";
 import { SamplePicker } from "./Samples";
 import { useStore } from "../store";
@@ -96,6 +97,7 @@ export function Welcome() {
     <div className="main" style={{ maxWidth: 720, margin: "0 auto" }}>
       <div className="stack-lg">
         <div className="page-head"><div><h1>Ledger</h1><p className="sub">An offline training log with auto-regulated sets, PR checks and bar path tracking. Your log works offline and syncs to your account.</p></div></div>
+        {!picking && <DueReminders />}
         {!picking && <CoachInbox />}
         {!picking ? (
           <div className="stack">

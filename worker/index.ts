@@ -6,6 +6,7 @@ import { addDays, anchorOf, cleanSchedule, ics, planned, todayISO, type SplitRow
 import { cleanUrl } from "../src/lib/url";
 import { MAX_NOTE, SECTION_KEYS } from "../src/lib/notes";
 import { nightly, syncAll, syncClient, vaultOn, webhook } from "./vault";
+import { parseDays, reminderEvents, validTime, type Reminder, type ReminderKind } from "../src/lib/reminders";
 
 const enc = new TextEncoder();
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -212,7 +213,14 @@ async function feed(db: D1Database, userId: string): Promise<string> {
   // `any` here: the rows come from stored JSON and the calendar code validates what it uses
   const inp = { meso, sessions, split, start: start?.set ? start.date : null, schedule, today } as any;
   const list = planned(inp).placed.filter((e) => e.date >= addDays(today, -1));
-  return ics(list, { name: "Ledger workouts", time: schedule.t, mins: schedule.mins ?? 75, link: ORIGIN });
+  const reminders = await remindersOf(db, userId, true);
+  return ics(list, { name: "Ledger workouts", time: schedule.t, mins: schedule.mins ?? 75, link: ORIGIN, extra: reminderEvents(reminders, today, ORIGIN) });
+}
+
+/** A client's reminders in the shape the apps use. Clients get the active ones; their coach gets all of them. */
+async function remindersOf(db: D1Database, clientId: string, activeOnly: boolean, coachId?: string): Promise<Reminder[]> {
+  const rows = (await db.prepare(`SELECT id, kind, title, body, link, days, time, active, created FROM reminders WHERE client_id = ?${activeOnly ? " AND active = 1" : ""}${coachId ? " AND coach_id = ?" : ""} ORDER BY created LIMIT 100`).bind(...(coachId ? [clientId, coachId] : [clientId])).all<{ id: string; kind: string; title: string; body: string | null; link: string | null; days: string; time: string; active: number; created: number }>()).results;
+  return rows.map((r) => ({ id: r.id, kind: r.kind as ReminderKind, title: r.title, body: r.body, link: r.link, days: parseDays(r.days), time: r.time, active: !!r.active, created: r.created }));
 }
 
 async function handle(req: Request, env: Env): Promise<Response> {
@@ -565,7 +573,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   if (path === "/api/account" && req.method === "DELETE") {
     await db.batch([db.prepare("DELETE FROM docs WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM mail_tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM coach_requests WHERE user_id = ?").bind(me.id),
-      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
+      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM reminders WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
       db.prepare("UPDATE users SET coach_id = NULL WHERE coach_id = ?").bind(me.id), db.prepare("DELETE FROM users WHERE id = ?").bind(me.id)]);
     return json({ ok: true });
   }
@@ -592,11 +600,12 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const rows = (await db.prepare("SELECT kind, doc_id, data, ts, deleted, updated FROM docs WHERE user_id = ? AND updated >= ? ORDER BY updated LIMIT 600").bind(me.id, since).all<{ kind: string; doc_id: string; data: string | null; ts: number; deleted: number; updated: number }>()).results;
     const more = rows.length === 600;
     const cursor = more ? rows[rows.length - 1].updated : now;
-    const assignments = (await db.prepare("SELECT a.id, a.name, a.payload, a.note, a.state, a.created, u.name AS coach FROM assignments a JOIN users u ON u.id = a.coach_id WHERE a.client_id = ? ORDER BY a.created DESC LIMIT 30").bind(me.id).all<{ id: string; name: string; payload: string; note: string | null; state: string; created: number; coach: string }>()).results
+    const assignments = (await db.prepare("SELECT a.id, a.name, a.payload, a.note, a.state, a.created, a.auto, u.name AS coach FROM assignments a JOIN users u ON u.id = a.coach_id WHERE a.client_id = ? ORDER BY a.created DESC LIMIT 30").bind(me.id).all<{ id: string; name: string; payload: string; note: string | null; state: string; created: number; auto: number; coach: string }>()).results
       .map((a) => ({ ...a, payload: JSON.parse(a.payload) }));
     const comments = (await db.prepare("SELECT c.id, c.session_id AS sessionId, c.body, c.created, c.from_client AS fromClient, c.kind, c.ref, u.name AS coach FROM comments c JOIN users u ON u.id = c.coach_id WHERE c.client_id = ? ORDER BY c.created DESC LIMIT 100").bind(me.id).all()).results;
     const forms = (await db.prepare("SELECT id, exercise, url, title, note, created FROM form_links WHERE client_id = ? ORDER BY created DESC LIMIT 500").bind(me.id).all()).results;
-    return json({ docs: rows.map((r) => ({ kind: r.kind, id: r.doc_id, data: r.data ? JSON.parse(r.data) : null, ts: r.ts, deleted: !!r.deleted })), cursor, more, assignments, comments, forms, user: pub(me, await coachName(db, me.coach_id)) });
+    const reminders = await remindersOf(db, me.id, true);
+    return json({ docs: rows.map((r) => ({ kind: r.kind, id: r.doc_id, data: r.data ? JSON.parse(r.data) : null, ts: r.ts, deleted: !!r.deleted })), cursor, more, assignments, comments, forms, reminders, user: pub(me, await coachName(db, me.coach_id)) });
   }
 
   if (path === "/api/assignments/accept" && req.method === "POST") {
@@ -632,12 +641,35 @@ async function handle(req: Request, env: Env): Promise<Response> {
       }).sort((a, b) => b.attention - a.attention || a.name.localeCompare(b.name));
       return json({ clients: out });
     }
+    if (path === "/api/coach/programs" && req.method === "GET") {
+      // Every program of every client of this coach, so one can be copied to another client. Names only: the plan is fetched when picked.
+      const rows = (await db.prepare("SELECT d.user_id AS clientId, u.name AS clientName, d.doc_id AS id, json_extract(d.data, '$.name') AS name, json_array_length(json_extract(d.data, '$.weeks')) AS weeks FROM docs d JOIN users u ON u.id = d.user_id WHERE d.kind = 'mesos' AND d.deleted = 0 AND u.coach_id = ? ORDER BY u.name, d.updated DESC LIMIT 500").bind(me.id).all()).results;
+      return json({ programs: rows });
+    }
+    const pg = /^\/api\/coach\/clients\/([^/]+)\/programs\/([^/]+)$/.exec(path);
+    if (pg && req.method === "GET") {
+      const c = await db.prepare("SELECT id FROM users WHERE id = ? AND coach_id = ?").bind(pg[1], me.id).first();
+      if (!c) return fail(404, "Client not found.");
+      const row = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'mesos' AND doc_id = ? AND deleted = 0").bind(pg[1], decodeURIComponent(pg[2])).first<{ data: string }>();
+      if (!row) return fail(404, "That program was not found.");
+      const { athleteId: _a, ...meso } = JSON.parse(row.data) as Record<string, any>;
+      const kvDoc = async (k: string) => { const r = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'kv' AND doc_id = ? AND deleted = 0").bind(pg[1], k).first<{ data: string }>(); return r ? (JSON.parse(r.data) as { value?: unknown }).value : undefined; };
+      const active = ((await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'settings' AND deleted = 0").bind(pg[1]).first<{ data: string }>()) as { data: string } | null);
+      const isActive = active ? (JSON.parse(active.data) as { activeMeso?: string }).activeMeso === meso.id : false;
+      const lib = (await kvDoc("library")) as Record<string, { muscle?: string }> | undefined;
+      const names = new Set<string>();
+      for (const w of (meso.weeks ?? []) as any[]) for (const s of w.sessions ?? []) for (const it of s.items ?? []) if (typeof it.exercise === "string") names.add(it.exercise);
+      const library: Record<string, string> = {};
+      for (const n of names) if (lib?.[n]?.muscle) library[n] = lib[n].muscle!;
+      const split = isActive && Array.isArray(await kvDoc("split")) ? await kvDoc("split") : null;
+      return json({ meso, split, library });
+    }
     if (path === "/api/coach/vault" && req.method === "GET") return json({ enabled: vaultOn(env) && isAdmin(me), repo: vaultOn(env) && isAdmin(me) ? env.GITHUB_REPO : null });
     if (path === "/api/coach/vault/sync" && req.method === "POST") {
       if (!vaultOn(env) || !isAdmin(me)) return fail(400, "Vault sync is not set up.");
       try { return json({ ok: true, ...(await syncAll(env, me.id)) }); } catch (e) { console.error("vault sync failed", String(e)); return fail(502, "GitHub did not accept the sync. Check the token and repo name, then try again."); }
     }
-    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log|forms|notes))?$/.exec(path);
+    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log|forms|notes|reminders))?$/.exec(path);
     if (m) {
       const client = await db.prepare("SELECT id, name, email FROM users WHERE id = ? AND coach_id = ?").bind(m[1], me.id).first<{ id: string; name: string; email: string }>();
       if (!client) return fail(404, "Client not found.");
@@ -649,10 +681,11 @@ async function handle(req: Request, env: Env): Promise<Response> {
         for (const r of rows) (out[r.kind] ??= []).push({ __id: r.doc_id, ...(JSON.parse(r.data) as object) });
         const comments = (await db.prepare("SELECT id, session_id AS sessionId, body, created, from_client AS fromClient FROM comments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 300").bind(client.id, me.id).all()).results;
         await db.prepare("UPDATE comments SET unseen = 0 WHERE client_id = ? AND coach_id = ? AND from_client = 1 AND unseen = 1").bind(client.id, me.id).run();
-        const assignments = (await db.prepare("SELECT id, name, note, state, created FROM assignments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 30").bind(client.id, me.id).all()).results;
+        const assignments = (await db.prepare("SELECT id, name, note, state, created, auto FROM assignments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 30").bind(client.id, me.id).all()).results;
         const forms = (await db.prepare("SELECT id, exercise, url, title, note, created FROM form_links WHERE client_id = ? AND coach_id = ? ORDER BY exercise, created DESC LIMIT 1000").bind(client.id, me.id).all()).results;
         const notes = (await db.prepare("SELECT id, section, body, created, updated FROM client_notes WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 1000").bind(client.id, me.id).all()).results;
-        return json({ client, data: out, comments, assignments, forms, notes, days });
+        const reminders = await remindersOf(db, client.id, false, me.id);
+        return json({ client, data: out, comments, assignments, forms, notes, reminders, days });
       }
       if (m[2] === "program" && req.method === "POST") {
         // The coach edits the weeks of one of the client's blocks. Only the plan changes: logged sessions, settings and the block's other fields stay as they are.
@@ -772,6 +805,37 @@ async function handle(req: Request, env: Env): Promise<Response> {
         if (isAdmin(me)) await syncClient(env, me.id, client.id);
         return json({ ok: true });
       }
+      if (m[2] === "reminders" && req.method === "POST") {
+        // A reminder for this client: a weekly physique update, a nutrition check-in, form videos before each session, or anything else. With an id it only turns one on or off.
+        const b = await body<{ id?: string; active?: boolean; kind?: string; title?: string; body?: string; link?: string; days?: number[]; time?: string }>();
+        if (b.id) {
+          await db.prepare("UPDATE reminders SET active = ? WHERE id = ? AND client_id = ? AND coach_id = ?").bind(b.active === false ? 0 : 1, String(b.id), client.id, me.id).run();
+          await poke(env, client.id);
+          return json({ ok: true });
+        }
+        const kind = String(b.kind ?? ""), title = clean(b.title, 80), text = clean(b.body, 500);
+        if (!["physique", "nutrition", "form", "custom"].includes(kind)) return fail(400, "That kind of reminder does not exist.");
+        if (!title) return fail(400, "Give the reminder a title.");
+        const link = b.link ? cleanUrl(b.link) : null;
+        if (b.link && !link) return fail(400, "That is not a web link. Paste the full address, for example https://youtu.be/...");
+        const days = kind === "form" ? [] : parseDays(Array.isArray(b.days) ? b.days.join(",") : "");
+        if (kind !== "form" && !days.length) return fail(400, "Choose at least one day.");
+        const time = kind === "form" ? "00:00" : b.time;
+        if (!validTime(time)) return fail(400, "Choose a time.");
+        const n = (await db.prepare("SELECT COUNT(*) AS n FROM reminders WHERE client_id = ? AND coach_id = ?").bind(client.id, me.id).first<{ n: number }>())?.n ?? 0;
+        if (n >= 30) return fail(400, "That client has the most reminders allowed. Delete some first.");
+        const rid = id();
+        await db.prepare("INSERT INTO reminders (id,coach_id,client_id,kind,title,body,link,days,time,active,created) VALUES (?,?,?,?,?,?,?,?,?,1,?)").bind(rid, me.id, client.id, kind, title, text || null, link, days.join(","), time, Date.now()).run();
+        await poke(env, client.id);
+        await notify(env, db, client.id, `${me.name} set a reminder for you`, `${me.name} added a reminder: ${title}.\n\nOpen the app to see when it comes up. It shows on your Train screen and, on Android, as a notification.`);
+        return json({ ok: true, id: rid });
+      }
+      if (m[2] === "reminders" && req.method === "DELETE") {
+        const b = await body<{ id?: string }>();
+        await db.prepare("DELETE FROM reminders WHERE id = ? AND client_id = ? AND coach_id = ?").bind(String(b.id ?? ""), client.id, me.id).run();
+        await poke(env, client.id);
+        return json({ ok: true });
+      }
       if (m[2] === "archive" && req.method === "POST") {
         const b = await body<{ archived?: boolean }>();
         await db.prepare("UPDATE users SET coach_archived = ? WHERE id = ?").bind(b.archived === false ? 0 : 1, client.id).run();
@@ -785,6 +849,16 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const t = await mailToken(db, client.id, "reset", 24);
         return json({ link: `${ORIGIN}/#reset=${t}` });
       }
+    }
+    if (path === "/api/coach/assignments/start" && req.method === "POST") {
+      // The coach starts a sent program for the client: their app makes it the active program by itself the next time it is open.
+      const b = await body<{ id?: string }>();
+      const a = await db.prepare("SELECT id, client_id, state FROM assignments WHERE id = ? AND coach_id = ?").bind(String(b.id ?? ""), me.id).first<{ id: string; client_id: string; state: string }>();
+      if (!a) return fail(404, "Program not found.");
+      if (a.state !== "sent") return fail(400, "The client already started that program.");
+      await db.prepare("UPDATE assignments SET auto = 1 WHERE id = ?").bind(a.id).run();
+      await poke(env, a.client_id);
+      return json({ ok: true });
     }
     if (path === "/api/coach/assign" && req.method === "POST") {
       const b = await body<{ clientId: string; name: string; payload: unknown; note?: string }>();

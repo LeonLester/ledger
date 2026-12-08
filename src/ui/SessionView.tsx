@@ -16,6 +16,7 @@ import { exHistory, lastLog, parseReps, repsText, restFor, sortSessions } from "
 import { clock as clockSec } from "../lib/timed";
 import { SessionComments } from "./CoachInbox";
 import { FormVideos } from "./FormVideos";
+import { FormBeforeSession } from "./Reminders";
 import { hostOf, openLink } from "../lib/links";
 import type { ExLog, SetLog } from "../types";
 import { IntBox, Seg, Sheet, TimeBox } from "./common";
@@ -132,6 +133,7 @@ export function SessionView({ id }: { id: string }) {
       {plan?.video && (
         <button className="btn" style={{ marginBottom: 16 }} onClick={() => void openLink(plan.video!)}><PlayCircle size={18} /> Follow along on {hostOf(plan.video)}</button>
       )}
+      {!readOnly && <FormBeforeSession sessionId={id} fresh={done === 0} exercises={sess.exercises.map((e) => e.exercise)} demos={Object.fromEntries((plan?.items ?? []).map((p) => [p.exercise, p.link]))} />}
       <SessionComments sessionId={id} />
       <button className="note-line session-note" onClick={() => setSessionNote(true)} aria-label="Session note">
         {sess.note ? <span><b>Session:</b> {sess.note}</span> : <span className="faint">{readOnly ? "No session note" : "Add a note for this session"}</span>}

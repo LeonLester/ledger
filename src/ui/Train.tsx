@@ -8,6 +8,7 @@ import { TimedSession } from "./TimedSession";
 import { PRESETS, blockSec, newBlock, spoken } from "../lib/timed";
 import { installUpdate } from "../native";
 import { CoachInbox } from "./CoachInbox";
+import { DueReminders } from "./Reminders";
 import { anchorOf, isRolling, planned as plannedOn, todayISO } from "../lib/calendar";
 import { dayShort } from "../lib/calfmt";
 
@@ -56,6 +57,7 @@ export function Train() {
         <ModeMenu value={settings.mode} onChange={(mode) => setSettings({ mode })} />
       </div>
 
+      <DueReminders />
       <CoachInbox />
 
       {update?.available && (

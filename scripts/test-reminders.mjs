@@ -1,0 +1,23 @@
+import { isDue, lastFire, parseDays, phoneWeekday, reminderEvents, validTime } from "../src/lib/reminders.ts";
+let bad = 0;
+const ok = (c, m) => { console.log(`${c ? "ok  " : "FAIL"} ${m}`); if (!c) bad++; };
+const at = (y, mo, d, h = 12, mi = 0) => new Date(y, mo - 1, d, h, mi, 0, 0);
+// 2026-12-08 is a Tuesday (Monday = 0, so Tuesday = 1, Sunday = 6)
+const sun = { days: [6], time: "09:00" };
+ok(lastFire(sun, at(2026, 12, 8)) === at(2026, 12, 6, 9).getTime(), "last Sunday 09:00 is the latest fire on a Tuesday");
+ok(lastFire(sun, at(2026, 12, 6, 8, 59)) === at(2026, 11, 29, 9).getTime(), "just before 09:00 on Sunday it is still last week");
+ok(lastFire(sun, at(2026, 12, 6, 9, 0)) === at(2026, 12, 6, 9).getTime(), "at 09:00 sharp it has fired");
+ok(lastFire({ days: [], time: "09:00" }, at(2026, 12, 8)) === null, "no days never fires");
+const r = { id: "a", kind: "physique", title: "t", body: null, link: null, days: [6], time: "09:00", created: at(2026, 12, 2).getTime() };
+ok(isDue(r, 0, at(2026, 12, 8)), "due after its Sunday");
+ok(!isDue(r, at(2026, 12, 7).getTime(), at(2026, 12, 8)), "not due after you tick it off");
+ok(isDue(r, at(2026, 12, 7).getTime(), at(2026, 12, 13, 10)), "due again the next Sunday");
+ok(!isDue({ ...r, created: at(2026, 12, 7).getTime() }, 0, at(2026, 12, 8)), "a reminder made after the last Sunday waits for the next one");
+ok(phoneWeekday(0) === 2 && phoneWeekday(5) === 7 && phoneWeekday(6) === 1, "phone weekday numbers");
+ok(JSON.stringify(parseDays("6,0,x,9,6")) === "[0,6]", "parseDays");
+ok(validTime("09:05") && !validTime("9:05") && !validTime("24:00"), "validTime");
+const ev = reminderEvents([{ ...r, days: [6], time: "09:00", title: "Physique, update", body: "a\nb" }, { ...r, id: "f", kind: "form", days: [], time: "00:00" }], "2026-12-08", "https://x", new Date("2026-12-08T10:00:00Z")).join("\n");
+ok(ev.includes("DTSTART:20261213T090000") && ev.includes("RRULE:FREQ=WEEKLY;BYDAY=SU") && ev.includes("SUMMARY:Physique\\, update"), "weekly Sunday event starts on the next Sunday");
+ok((ev.match(/BEGIN:VEVENT/g) ?? []).length === 1, "form review has no calendar event");
+ok(reminderEvents([{ ...r, days: [0, 1, 2, 3, 4, 5, 6] }], "2026-12-08").join("").includes("RRULE:FREQ=DAILY"), "every day is a daily rule");
+if (bad) { console.log(`${bad} failed`); process.exit(1); } console.log("reminder tests ok");

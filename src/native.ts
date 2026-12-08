@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { phoneWeekday } from "./lib/reminders";
 
 /** Where the Android build is published by .github/workflows/android.yml */
 const REPO = "LeonLester/ledger";
@@ -140,6 +141,31 @@ export function ringNow() {
       o.connect(g); g.connect(a.destination); o.start(t0 + k * 0.32); o.stop(t0 + k * 0.32 + 0.27);
     }
   } catch { /* audio blocked */ }
+}
+
+const REM_BASE = 8000;
+/** Repeating phone notifications for the coach's scheduled reminders, one per reminder and day. Replaces the ones set before; does nothing on the web, where the Train screen and the calendar link carry them. */
+export async function scheduleReminders(list: { id: string; title: string; body: string | null; days: number[]; time: string }[]) {
+  if (!isNative) return;
+  try {
+    const sig = JSON.stringify(list.filter((r) => r.days.length).map((r) => [r.id, r.title, r.body, r.days, r.time]));
+    if (localStorage.getItem("ledger.remSig") === sig) return;
+    const have = await LocalNotifications.checkPermissions();
+    const perm = list.some((r) => r.days.length) ? (have.display === "granted" ? have : await LocalNotifications.requestPermissions()) : have;
+    const old = (await LocalNotifications.getPending()).notifications.filter((n) => n.id >= REM_BASE && n.id < REM_BASE + 1000);
+    if (old.length) await LocalNotifications.cancel({ notifications: old.map((n) => ({ id: n.id })) });
+    if (perm.display === "granted") {
+      await LocalNotifications.createChannel({ id: "reminders", name: "Reminders", description: "Check-ins and form videos from your coach", importance: 4, visibility: 1, vibration: true });
+      let id = REM_BASE;
+      const out: Parameters<typeof LocalNotifications.schedule>[0]["notifications"] = [];
+      for (const r of list) {
+        const [hour, minute] = r.time.split(":").map(Number);
+        for (const d of r.days) if (id < REM_BASE + 1000) out.push({ id: id++, title: r.title, body: (r.body ?? "Open Ledger").slice(0, 200), channelId: "reminders", schedule: { on: { weekday: phoneWeekday(d), hour, minute }, allowWhileIdle: true }, autoCancel: true });
+      }
+      if (out.length) await LocalNotifications.schedule({ notifications: out });
+    }
+    localStorage.setItem("ledger.remSig", sig);
+  } catch { /* notifications blocked */ }
 }
 
 let noticeId = 2000;

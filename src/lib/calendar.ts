@@ -224,7 +224,7 @@ export function googleLink(e: Pick<Entry, "name" | "date" | "time" | "detail">, 
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
-const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+export const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const octets = (ch: string) => { const c = ch.codePointAt(0)!; return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; };
 /** RFC 5545 asks for lines of at most 75 bytes, longer ones continue on the next line after a space. Never splits a character. */
 export function fold(line: string): string[] {
@@ -240,7 +240,7 @@ export function fold(line: string): string[] {
 const stamp = (d: Date) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
 
 /** A calendar file with one event per workout. Times have no zone, so they are the same clock time wherever the calendar is read. */
-export function ics(list: Entry[], o: { name: string; time?: string; mins: number; link?: string; now?: Date }): string {
+export function ics(list: Entry[], o: { name: string; time?: string; mins: number; link?: string; now?: Date; /** finished event lines to add, such as reminders */ extra?: string[] }): string {
   const L: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ledger//Workouts//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${esc(o.name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
   for (const e of list) {
     const s = span(e.date, e.time ?? o.time, o.mins);
@@ -248,6 +248,6 @@ export function ics(list: Entry[], o: { name: string; time?: string; mins: numbe
       s.allDay ? `DTSTART;VALUE=DATE:${s.start}` : `DTSTART:${s.start}`, s.allDay ? `DTEND;VALUE=DATE:${s.end}` : `DTEND:${s.end}`,
       `SUMMARY:${esc(e.name)}`, `DESCRIPTION:${esc([e.detail, o.link].filter(Boolean).join("\n"))}`, "TRANSP:TRANSPARENT", "END:VEVENT");
   }
-  L.push("END:VCALENDAR");
+  L.push(...(o.extra ?? []), "END:VCALENDAR");
   return L.flatMap(fold).join("\r\n") + "\r\n";
 }
