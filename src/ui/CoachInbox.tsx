@@ -45,7 +45,8 @@ export function CoachInbox() {
     setBusy(id);
     try {
       const p = a.payload as unknown as Omit<Generated, "meso"> & { meso: Generated["meso"] };
-      await createProgram((mid) => ({ ...p, meso: { ...p.meso, id: mid } }));
+      const muscles = (a.payload as { library?: Record<string, string> }).library;
+      await createProgram((mid) => ({ ...p, meso: { ...p.meso, id: mid }, muscles }));
       await api("/api/assignments/accept", { id });
       say(`${a.name} is now your active program`);
       await syncNow();

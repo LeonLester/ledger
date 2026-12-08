@@ -2,7 +2,7 @@ import type { Meso, PlanItem, PlanSession, PlanWeek } from "../types";
 import { POOL } from "./catalog";
 
 export interface SplitRow { day: string; session: string; emphasis: string }
-export interface Generated { meso: Meso; split: SplitRow[]; mode?: "sheet" | "feedback" | "auto"; effort?: "rir" | "rpe"; tms?: Partial<Record<"squat" | "bench" | "deadlift" | "ohp", number>> }
+export interface Generated { meso: Meso; split: SplitRow[]; mode?: "sheet" | "feedback" | "auto"; effort?: "rir" | "rpe"; tms?: Partial<Record<"squat" | "bench" | "deadlift" | "ohp", number>>; /** muscle of each exercise from a program file; new library entries use it */ muscles?: Record<string, string> }
 
 type Slot = [pool: string, sets: number, lo: number, hi: number];
 const DAYS: Record<string, { note: string; slots: Slot[] }> = {

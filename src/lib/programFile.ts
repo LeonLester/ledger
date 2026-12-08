@@ -69,3 +69,39 @@ export function parseProgramFile(text: string): ProgramFile {
   if (typeof root.deload === "boolean") meso.deload = root.deload;
   return { meso, muscles };
 }
+
+/** A file of finished sessions to put in a client's log: each set has a weight and reps, either may be blank. */
+export interface LogFile { meso: string; sessions: { id: string; week: number; name: string; exercises: { letter: string; exercise: string; sets: { weight: number | null; reps: number | null }[] }[] }[] }
+
+/** Reads a log file. Throws an Error that names the session or exercise that is wrong. */
+export function parseLogFile(text: string): LogFile {
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { throw new Error("This file is not JSON."); }
+  if (!isObj(raw)) throw new Error("This file has no sessions in it.");
+  const meso = str(raw.meso, "Log file", "program name");
+  if (!Array.isArray(raw.sessions) || raw.sessions.length === 0) throw new Error("Log file: it has no sessions.");
+  if (raw.sessions.length > 60) throw new Error("Log file: at most 60 sessions at a time.");
+  const sessions = raw.sessions.map((s, i) => {
+    const where = `Session ${i + 1}`;
+    if (!isObj(s)) fail(where, "is not a session");
+    if (typeof s.week !== "number" || !Number.isInteger(s.week) || s.week < 1 || s.week > 30) fail(where, "has no week number from 1 to 30");
+    if (!Array.isArray(s.exercises) || s.exercises.length === 0) fail(where, "has no exercises");
+    const name = str(s.name, where, "session name");
+    const exercises = (s.exercises as unknown[]).map((e, j) => {
+      const at = `${where}, exercise ${j + 1}`;
+      if (!isObj(e)) fail(at, "is not an exercise");
+      if (!Array.isArray(e.sets)) fail(at, "has no sets");
+      const sets = (e.sets as unknown[]).map((x, k) => {
+        if (!isObj(x)) fail(`${at}, set ${k + 1}`, "is not a set");
+        const w = optNum(x.weight, `${at}, set ${k + 1}`, "weight");
+        const r = optNum(x.reps, `${at}, set ${k + 1}`, "reps");
+        if (w !== null && (w < 0 || w > 2000)) fail(`${at}, set ${k + 1}`, "weight is out of range");
+        if (r !== null && (r < 0 || r > 200)) fail(`${at}, set ${k + 1}`, "reps are out of range");
+        return { weight: w, reps: r };
+      });
+      return { letter: str(e.letter, at, "letter"), exercise: str(e.exercise, at, "exercise name"), sets };
+    });
+    return { id: str(s.id, where, "id"), week: s.week as number, name, exercises };
+  });
+  return { meso, sessions };
+}

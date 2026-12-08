@@ -575,7 +575,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       }).sort((a, b) => b.attention - a.attention || a.name.localeCompare(b.name));
       return json({ clients: out });
     }
-    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program))?$/.exec(path);
+    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log))?$/.exec(path);
     if (m) {
       const client = await db.prepare("SELECT id, name, email FROM users WHERE id = ? AND coach_id = ?").bind(m[1], me.id).first<{ id: string; name: string; email: string }>();
       if (!client) return fail(404, "Client not found.");
@@ -612,6 +612,53 @@ async function handle(req: Request, env: Env): Promise<Response> {
         await poke(env, client.id);
         await notify(env, db, client.id, `${me.name} updated your program`, `${me.name} changed your training plan${note ? `: ${note}` : "."}${changes.length ? `\n\n${changes.slice(0, 6).map((c) => `- ${c}`).join("\n")}` : ""}\n\nThe new plan is already in your app. Open Plan to see it.`);
         return json({ ok: true });
+      }
+      if (m[2] === "log" && req.method === "POST") {
+        // The coach corrects or backfills logged sets. Only finished sessions change: each set's weight and reps, the date and the sets
+        // listed. Everything else on the session (bar path, machine setup, timings) stays as the client logged it.
+        const b = await body<{ note?: string; quiet?: boolean; sessions?: unknown }>();
+        const list = b.sessions as any[] | undefined;
+        const logNum = (v: unknown, max: number) => v === null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max);
+        const okSet = (x: any) => !!x && typeof x === "object" && logNum(x.weight, 2000) && logNum(x.reps, 200);
+        const okEx = (e: any) => !!e && typeof e === "object" && typeof e.exercise === "string" && e.exercise.length > 0 && e.exercise.length <= 80 && typeof e.letter === "string" && e.letter.length <= 6 && Array.isArray(e.sets) && e.sets.length <= 30 && e.sets.every(okSet);
+        const okSession = (s: any) => !!s && typeof s.id === "string" && s.id.length > 0 && s.id.length <= 200 && typeof s.meso === "string" && s.meso.length > 0 && s.meso.length <= 40
+          && Number.isInteger(s.week) && s.week >= 1 && s.week <= 30 && typeof s.name === "string" && s.name.trim().length > 0 && s.name.length <= 60
+          && (s.date === undefined || s.date === null || (typeof s.date === "string" && s.date.length <= 20))
+          && Array.isArray(s.exercises) && s.exercises.length > 0 && s.exercises.length <= 60 && s.exercises.every(okEx);
+        if (!Array.isArray(list) || list.length === 0 || list.length > 60 || !list.every(okSession)) return fail(400, "Those sessions are not valid.");
+        const note = clean(b.note, 600);
+        const now = Date.now();
+        const writes: ReturnType<D1Database["prepare"]>[] = [];
+        const comments: { sid: string; name: string }[] = [];
+        for (const s of list as any[]) {
+          const prevRow = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'sessions' AND doc_id = ? AND deleted = 0").bind(client.id, s.id).first<{ data: string }>();
+          const prev = prevRow ? (JSON.parse(prevRow.data) as any) : null;
+          if (prev && prev.status !== "done") return fail(409, `${prev.name ?? "That session"} is still in progress. Ask the client to finish it first.`);
+          if (!prev) {
+            const meso = await db.prepare("SELECT doc_id FROM docs WHERE user_id = ? AND kind = 'mesos' AND doc_id = ? AND deleted = 0").bind(client.id, s.meso).first();
+            if (!meso) return fail(404, "That block was not found.");
+          }
+          const old: any[] = Array.isArray(prev?.exercises) ? prev.exercises : [];
+          const edited = (s.exercises as any[]).map((e) => {
+            const was = old.find((x) => x.letter === e.letter && x.exercise === e.exercise);
+            const sets = (e.sets as any[]).map((x, i) => ({ ...(was?.sets?.[i] ?? {}), weight: x.weight ?? null, reps: x.reps ?? null, myo: Array.isArray(was?.sets?.[i]?.myo) ? was.sets[i].myo : [], done: true }))
+              .filter((x) => x.weight !== null || x.reps !== null);
+            return was ? { ...was, sets } : { letter: e.letter, exercise: e.exercise, unit: "kg", rir: null, note: null, sets };
+          });
+          const merged = [...old.map((x) => edited.find((e) => e.letter === x.letter && e.exercise === x.exercise) ?? x), ...edited.filter((e) => !old.some((x) => x.letter === e.letter && x.exercise === e.exercise))];
+          const doc = { ...(prev ?? {}), id: s.id, athleteId: client.id, meso: s.meso, week: s.week, name: clean(s.name, 60), status: "done", exercises: merged, date: s.date !== undefined ? s.date : (prev?.date ?? null) };
+          const data = JSON.stringify(doc);
+          if (data.length > MAX_DOC) return fail(400, "That session is too large.");
+          writes.push(db.prepare("INSERT INTO docs (user_id,kind,doc_id,data,ts,updated,deleted) VALUES (?,?,?,?,?,?,0) ON CONFLICT(user_id,kind,doc_id) DO UPDATE SET data=excluded.data, ts=excluded.ts, updated=excluded.updated, deleted=0")
+            .bind(client.id, "sessions", s.id, data, now, now));
+          comments.push({ sid: s.id, name: doc.name });
+        }
+        await db.batch(writes);
+        // a backfill (quiet) adds the sessions without a message per session
+        if (!b.quiet) for (const c of comments) await db.prepare("INSERT INTO comments (id,coach_id,client_id,session_id,body,created,kind,ref) VALUES (?,?,?,?,?,?,'log',?)")
+          .bind(id(), me.id, client.id, c.sid, `I updated your ${c.name} session${note ? `: ${note}` : "."}`.slice(0, 1800), now, c.sid).run();
+        await poke(env, client.id);
+        return json({ ok: true, saved: comments.length });
       }
       if (m[2] === "archive" && req.method === "POST") {
         const b = await body<{ archived?: boolean }>();

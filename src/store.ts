@@ -253,7 +253,7 @@ export const useStore = create<State>((set, get) => ({
     for (const w of g.meso.weeks) for (const sess of w.sessions) for (const it of sess.items) {
       if (lib[it.exercise]) continue;
       const base = CAT[it.exercise.replace(/ \(T2\)$/, "")];
-      lib[it.exercise] = { name: it.exercise, muscle: base?.muscle ?? guessMuscle(it.exercise), unit: "kg", increment: base?.inc ?? defaultIncrement("kg") };
+      lib[it.exercise] = { name: it.exercise, muscle: g.muscles?.[it.exercise] ?? base?.muscle ?? guessMuscle(it.exercise), unit: "kg", increment: base?.inc ?? defaultIncrement("kg") };
     }
     const row = { ...g.meso, athleteId: settings.athleteId };
     const next: Settings = { ...settings, activeMeso: id, week: 1, onboarded: true, mode: g.mode ?? settings.mode, effort: g.effort ?? settings.effort, tms: g.tms ?? settings.tms };

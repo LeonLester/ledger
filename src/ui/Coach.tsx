@@ -12,7 +12,8 @@ import { useViewing, type ClientView } from "../lib/view";
 import { sortSessions } from "../lib/selectors";
 import { workedSets } from "../lib/math";
 import type { Meso, Session } from "../types";
-import { Seg } from "./common";
+import { Seg, Sheet } from "./common";
+import { parseLogFile, parseProgramFile } from "../lib/programFile";
 import { Progress } from "./Progress";
 import { LogSheet } from "./LogSheet";
 import { setsText } from "../lib/sheet";
@@ -103,11 +104,81 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
   );
 }
 
+/** One editable set row: the inputs hold text until the coach saves. */
+type EdSet = { weight: string; reps: string };
+type EdEx = { letter: string; exercise: string; sets: EdSet[] };
+
+/** Corrects or backfills the sets of one finished session. The client's app picks the change up on its next sync. */
+function LogEditor({ client, session, onClose, reload }: { client: ClientView; session: Session; onClose: () => void; reload: () => Promise<void> }) {
+  const say = useStore((s) => s.say);
+  const [date, setDate] = useState(session.date ?? "");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<EdEx[]>(() => session.exercises.filter((e) => e.sets.length > 0).map((e) => ({ letter: e.letter, exercise: e.exercise, sets: e.sets.map((x) => ({ weight: x.weight == null ? "" : String(x.weight), reps: x.reps == null ? "" : String(x.reps) })) })));
+  const cell = (i: number, j: number, k: keyof EdSet, v: string) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: r.sets.map((x, b) => (b !== j ? x : { ...x, [k]: v })) })));
+  const addSet = (i: number) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: [...r.sets, { ...(r.sets[r.sets.length - 1] ?? { weight: "", reps: "" }) }] })));
+  const dropSet = (i: number, j: number) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: r.sets.filter((_, b) => b !== j) })));
+  const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
+  const save = async () => {
+    if (rows.some((r) => r.sets.some((x) => [x.weight, x.reps].some((v) => v.trim() !== "" && !Number.isFinite(num(v)))))) { say("Weights and reps must be numbers."); return; }
+    setBusy(true);
+    try {
+      await api(`/api/coach/clients/${client.id}/log`, { note, sessions: [{ id: session.id, meso: session.meso, week: session.week, name: session.name, date: date || null, exercises: rows.map((r) => ({ letter: r.letter, exercise: r.exercise, sets: r.sets.map((x) => ({ weight: num(x.weight), reps: num(x.reps) })) })) }] });
+      say("Log saved");
+      await reload();
+      onClose();
+    } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Sheet title={`Edit ${session.name}`} onClose={onClose}>
+      <div className="stack">
+        <label className="field"><span>Date</span><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        {rows.map((r, i) => (
+          <div key={r.letter + r.exercise} className="stack" style={{ gap: 6 }}>
+            <b>{r.letter} {r.exercise}</b>
+            {r.sets.map((x, j) => (
+              <div key={j} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+                <span className="faint small" style={{ minWidth: 44 }}>Set {j + 1}</span>
+                <input className="input" inputMode="decimal" aria-label={`${r.exercise} set ${j + 1} weight`} placeholder="kg" value={x.weight} onChange={(e) => cell(i, j, "weight", e.target.value)} />
+                <input className="input" inputMode="numeric" aria-label={`${r.exercise} set ${j + 1} reps`} placeholder="reps" value={x.reps} onChange={(e) => cell(i, j, "reps", e.target.value)} />
+                <button className="btn sm ghost" aria-label={`Remove set ${j + 1} of ${r.exercise}`} onClick={() => dropSet(i, j)}>Remove</button>
+              </div>
+            ))}
+            <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => addSet(i)}>Add set</button>
+          </div>
+        ))}
+        <label className="field"><span>Note for the client (optional)</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn primary" disabled={busy} onClick={() => void save()}>Save log</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
 function ClientLog({ client, reload }: { client: ClientView; reload: () => Promise<void> }) {
   const say = useStore((s) => s.say);
   const sessions = sortSessions(((client.data.sessions ?? []) as Session[]).filter((s) => s.status === "done")).reverse().slice(0, 30);
   const fb = (client.data.feedback ?? []) as { sessionId: string; muscle: string; pump: number; workload: number; soreness: number | null }[];
   const [text, setText] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<Session | null>(null);
+  const importFile = useRef<HTMLInputElement>(null);
+  /** Adds finished sessions from a file. They are matched to the client's block with the same name; the client gets no message per session. */
+  const importLog = async (f: File) => {
+    try {
+      const d = parseLogFile(await f.text());
+      const block = ((client.data.mesos ?? []) as Meso[]).find((m) => m.name === d.meso);
+      if (!block) { say(`${client.name} has no program called "${d.meso}". Assign it and have the client start it first.`); return; }
+      let saved = 0;
+      for (let i = 0; i < d.sessions.length; i += 60) {
+        const r = await api<{ saved: number }>(`/api/coach/clients/${client.id}/log`, { quiet: true, sessions: d.sessions.slice(i, i + 60).map((s) => ({ ...s, meso: block.id })) });
+        saved += r.saved;
+      }
+      say(`${saved} sessions imported`);
+      await reload();
+    } catch (e) { say((e as Error).message); }
+  };
   const send = async (sessionId: string | null) => {
     const key = sessionId ?? "";
     try { await api("/api/coach/comment", { clientId: client.id, sessionId, body: text[key] }); setText({ ...text, [key]: "" }); say("Feedback sent"); await reload(); } catch (e) { say((e as Error).message); }
@@ -127,10 +198,16 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
         {box(null)}
         {general.slice(0, 8).map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="row between" style={{ gap: 8 }}><div className="faint xs">{c.fromClient ? client.name : "You"}, {new Date(c.created).toLocaleDateString("en-GB")}</div>{!c.fromClient && <button className="linkbtn" onClick={() => void del(c.id)}>Delete</button>}</div>{c.body}</div>)}
       </section>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn sm" onClick={() => importFile.current?.click()}>Import logged sessions</button>
+        <input ref={importFile} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importLog(f); }} />
+      </div>
+      {editing && <LogEditor client={client} session={editing} onClose={() => setEditing(null)} reload={reload} />}
       {sessions.length === 0 && <p className="dim">This client has not logged a session yet.</p>}
       {sessions.map((s) => (
         <section key={s.id} className="panel stack" style={{ padding: 16 }}>
           <div className="row between wrap"><h3>{s.name}</h3><span className="pill">M{s.meso.slice(1)} W{s.week}{s.date ? `, ${s.date}` : ""}</span></div>
+          {s.kind !== "timed" && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setEditing(s)}>Edit sets</button>}
           {s.kind === "timed" && s.blocks && <table className="t"><tbody>{s.blocks.map((b) => <tr key={b.id}><td>{b.name}</td><td className="num">{b.result ? `${Math.round(b.result.sec / 60)} min${b.result.km ? `, ${b.result.km} km` : ""}${b.result.bpm ? `, ${b.result.bpm} bpm` : ""}` : "not done"}</td></tr>)}</tbody></table>}
           <table className="t"><tbody>{s.exercises.filter((e) => workedSets(e).length).map((e) => <tr key={e.letter + e.exercise}><td>{e.exercise}{e.note && <div className="faint xs">{e.note}</div>}</td><td className="num">{setsText(e)}</td></tr>)}</tbody></table>
           {fb.filter((f) => f.sessionId === s.id).length > 0 && <div className="row wrap" style={{ gap: 8 }}>{fb.filter((f) => f.sessionId === s.id).map((f) => <span key={f.muscle} className="pill">{f.muscle}: pump {pumpLabels[f.pump]?.toLowerCase()}{f.soreness != null ? `, soreness ${f.soreness}` : ""}</span>)}</div>}
@@ -144,7 +221,9 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
 
 function Assign({ client, reload }: { client: ClientView; reload: () => Promise<void> }) {
   const { mesos, split, say } = useStore();
-  const [mode, setMode] = useState<"mine" | "build">("mine");
+  const [mode, setMode] = useState<"mine" | "build" | "file">("mine");
+  const [file, setFile] = useState<{ name: string; meso: Omit<Meso, "id">; muscles: Record<string, string> } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [pick, setPick] = useState(mesos[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -158,8 +237,16 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
       {client.assignments.length > 0 && <section className="panel stack" style={{ padding: 16 }}><h3>Assigned so far</h3>
         {client.assignments.map((a) => <div key={a.id} className="row between"><span>{a.name}</span><span className={`pill ${a.state === "accepted" ? "ok" : ""}`}>{a.state === "accepted" ? "Started" : "Waiting"}</span></div>)}</section>}
       <label className="field"><span>Note for the client (optional)</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <Seg full value={mode} onChange={setMode} label="Source" options={[{ v: "mine", label: "One of my programs" }, { v: "build", label: "Build a new one" }]} />
-      {mode === "mine" ? (
+      <Seg full value={mode} onChange={setMode} label="Source" options={[{ v: "mine", label: "One of my programs" }, { v: "build", label: "Build a new one" }, { v: "file", label: "From a file" }]} />
+      {mode === "file" ? (
+        <div className="stack">
+          <button className="btn" style={{ justifySelf: "start" }} onClick={() => fileInput.current?.click()}>Choose program file</button>
+          <input ref={fileInput} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const p = parseProgramFile(await f.text()); setFile({ name: f.name, ...p }); } catch (err) { say((err as Error).message); } }} />
+          {file && <>
+            <p className="small"><b>{file.meso.name}</b> from {file.name}: {file.meso.weeks.length} weeks, {file.meso.weeks[0]?.sessions.reduce((n, s) => n + s.items.length, 0)} exercises in week 1.</p>
+            <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy} onClick={() => void send(file.meso.name, { meso: file.meso, split: evenSplit(file.meso.weeks[0].sessions.map((s) => s.name)), mode: "feedback", effort: "rir", library: file.muscles })}>Send to {client.name}</button></>}
+        </div>
+      ) : mode === "mine" ? (
         <div className="stack">
           {mesos.length === 0 ? <p className="dim">You have no programs yet. Build a new one.</p> : <>
             <select className="input" aria-label="Program" value={pick} onChange={(e) => setPick(e.target.value)}>{mesos.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>

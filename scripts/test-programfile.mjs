@@ -1,4 +1,4 @@
-import { parseProgramFile } from "../src/lib/programFile.ts";
+import { parseProgramFile, parseLogFile } from "../src/lib/programFile.ts";
 import { readFileSync } from "node:fs";
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
@@ -29,5 +29,13 @@ if (thanos) {
   ok(t.meso.weeks.every((w) => w.sessions.reduce((n, s) => n + s.items.length, 0) === 25), "Thanos file: 25 exercises a week");
   ok(t.meso.weeks.flatMap((w) => w.sessions.flatMap((s) => s.items)).every((i) => t.muscles[i.exercise]), "Thanos file: every exercise has a muscle");
 }
+
+const logOk = parseLogFile(JSON.stringify({ meso: "Block", sessions: [{ id: "x1", week: 1, name: "A", exercises: [{ letter: "A1", exercise: "RDL", sets: [{ weight: 40, reps: null }, { weight: null, reps: 8 }] }] }] }));
+ok(logOk.meso === "Block" && logOk.sessions[0].exercises[0].sets[0].reps === null && logOk.sessions[0].exercises[0].sets[1].weight === null, "log file keeps blank weights and reps as null");
+const logErr = (text, re, m) => { try { parseLogFile(text); ok(false, m + " (no error)"); } catch (e) { ok(re.test(e.message), `${m}: ${e.message}`); } };
+logErr(JSON.stringify({ meso: "B", sessions: [{ id: "x", week: 0, name: "A", exercises: [{ letter: "A1", exercise: "RDL", sets: [] }] }] }), /Session 1: has no week number/, "log file rejects a week below 1");
+logErr(JSON.stringify({ meso: "B", sessions: [{ id: "x", week: 1, name: "A", exercises: [{ letter: "A1", exercise: "RDL", sets: [{ weight: -5, reps: 3 }] }] }] }), /weight is out of range/, "log file rejects a negative weight");
+const logFile = process.env.LOG_FILE ?? "";
+if (logFile) { const l = parseLogFile(readFileSync(logFile, "utf8")); ok(l.sessions.length === 8 && l.sessions.every((x) => x.exercises.every((e) => e.sets.every((y) => y.reps === null))), "Log 4 loads file: 8 sessions, reps blank"); }
 console.log(fails ? `${fails} failed` : "program file tests ok");
 process.exit(fails ? 1 : 0);
