@@ -1,7 +1,7 @@
 /** Greek strings. Keys are the exact English UI text; anything missing stays in English. */
 export const EL: Record<string, string> = {
   // shell and navigation
-  Train: "Προπόνηση", Plan: "Πλάνο", Volume: "Όγκος", Progress: "Πρόοδος", Clients: "Πελάτες", More: "Περισσότερα", Admin: "Διαχείριση", Library: "Βιβλιοθήκη", Data: "Δεδομένα", App: "Εφαρμογή", Exercises: "Ασκήσεις", Machines: "Μηχανήματα", "Library view": "Προβολή βιβλιοθήκης",
+  Train: "Προπόνηση", Learn: "Μάθε", "Learn view": "Προβολή οδηγού", Plan: "Πλάνο", Volume: "Όγκος", Progress: "Πρόοδος", Clients: "Πελάτες", More: "Περισσότερα", Admin: "Διαχείριση", Library: "Βιβλιοθήκη", Data: "Δεδομένα", App: "Εφαρμογή", Exercises: "Ασκήσεις", Machines: "Μηχανήματα", "Library view": "Προβολή βιβλιοθήκης",
   Main: "Κύριο", "Loading your log": "Φόρτωση του ημερολογίου σου", "Something went wrong on this screen": "Κάτι πήγε στραβά σε αυτή την οθόνη",
   "Try again": "Δοκίμασε ξανά", "Reload the app": "Επαναφόρτωση της εφαρμογής", "Rest timer": "Χρονόμετρο ανάπαυσης", "Rest over": "Τέλος ανάπαυσης",
   Rest: "Ανάπαυση", Skip: "Παράλειψη", "Subtract 15 seconds": "Αφαίρεση 15 δευτερολέπτων", "Add 15 seconds": "Προσθήκη 15 δευτερολέπτων",

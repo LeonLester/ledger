@@ -17,6 +17,7 @@ import { clock as clockSec } from "../lib/timed";
 import { SessionComments } from "./CoachInbox";
 import type { ExLog, SetLog } from "../types";
 import { IntBox, Seg, Sheet, TimeBox } from "./common";
+import { openLearn } from "../lib/learnNav";
 import { ExerciseEditor, useAllMuscles } from "./Library";
 
 const clock = (ms: number) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`; };
@@ -238,7 +239,7 @@ export function SessionView({ id }: { id: string }) {
               </div>
             )}
             <div className="sets">
-              <div className={`set head ${fit ? "tr" : ""}`}><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><span style={{ textAlign: "center" }}>{rpeMode ? "RPE" : "RIR"}</span><span /></div>
+              <div className={`set head ${fit ? "tr" : ""}`}><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>
               {ex.sets.map((s, j) => {
                 const p = prevSets[j] ?? prevSets[prevSets.length - 1];
                 const rirClass = s.rir == null ? "" : s.rir <= 0 ? "rir-1" : s.rir === 1 ? "rir-2" : s.rir === 2 ? "rir-3" : "rir-4";

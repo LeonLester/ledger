@@ -106,7 +106,7 @@ export interface ExerciseDef {
 export interface Settings {
   athleteId: string; mode: Mode; unit: Unit; bar: number; plates: number[]; restSec: number;
   restNotify?: boolean; /** the gym you train in now: its machines are offered first */ gym?: string; theme: "auto" | "dark" | "light"; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
-  fx?: import("./lib/formulas").Formulas; onboarded?: boolean; effort?: "rir" | "rpe"; sex?: "m" | "f"; tms?: Partial<Record<LiftKey, number>>; liftMap?: Partial<Record<LiftKey, string>>;
+  fx?: import("./lib/formulas").Formulas; onboarded?: boolean; /** the Learn guide: read, or put off for later */ learn?: "read" | "later"; effort?: "rir" | "rpe"; sex?: "m" | "f"; tms?: Partial<Record<LiftKey, number>>; liftMap?: Partial<Record<LiftKey, string>>;
 }
 export interface Seed {
   mesos: Meso[]; sessions: Omit<Session, "athleteId" | "status">[]; library: Record<string, string>;

@@ -13,4 +13,4 @@ export const useShowAdvanced = (user: { role: "athlete" | "coach"; tools?: boole
   return user?.tools ?? pref ?? user?.role === "coach";
 };
 /** Screens a client sees in simple mode. */
-export const SIMPLE_TABS = new Set(["train", "plan", "progress", "more"]);
+export const SIMPLE_TABS = new Set(["train", "plan", "progress", "learn", "more"]);

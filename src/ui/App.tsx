@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, CalendarRange, Dumbbell, LogOut, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Settings2, TrendingUp, Users, X } from "lucide-react";
+import { Bell, BookOpen, CalendarRange, Dumbbell, LogOut, Library as LibraryIcon, PanelLeftClose, PanelLeftOpen, Settings2, TrendingUp, Users, X } from "lucide-react";
 import { useStore } from "../store";
 import { Train } from "./Train";
 import { Plan } from "./Plan";
@@ -13,18 +13,20 @@ import { dismissNotice, logout, markSeen, noticesOf, resume, setAfterPull, unrea
 import { ConsentGate, SyncChip, VerifyBanner, needsConsent, useVerifyLink } from "./Account";
 import { SIMPLE_TABS, useShowAdvanced } from "../lib/mode";
 import { syncMealcost } from "../mealcost";
+import { T, tl } from "../data/learn";
 
 /** Screens that are not the first thing you see load on demand, so the log opens sooner on a slow phone. */
 const Progress = lazy(() => import("./Progress").then((m) => ({ default: m.Progress })));
 const Coach = lazy(() => import("./Coach").then((m) => ({ default: m.Coach })));
 const LibraryHub = lazy(() => import("./Tools").then((m) => ({ default: m.LibraryHub })));
+const Learn = lazy(() => import("./Learn").then((m) => ({ default: m.Learn })));
 const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
 
 const TABS = [
   { id: "train", label: "Train", Icon: Dumbbell }, { id: "plan", label: "Plan", Icon: CalendarRange },
-  { id: "progress", label: "Progress", Icon: TrendingUp }, { id: "library", label: "Library", Icon: LibraryIcon }, { id: "coach", label: "Clients", Icon: Users }, { id: "more", label: "More", Icon: Settings2 },
+  { id: "progress", label: "Progress", Icon: TrendingUp }, { id: "learn", label: "Learn", Icon: BookOpen }, { id: "library", label: "Library", Icon: LibraryIcon }, { id: "coach", label: "Clients", Icon: Users }, { id: "more", label: "More", Icon: Settings2 },
 ] as readonly { id: string; label: string; Icon: typeof Dumbbell }[];
-type TabId = "train" | "plan" | "progress" | "library" | "coach" | "more";
+type TabId = "train" | "plan" | "progress" | "learn" | "library" | "coach" | "more";
 
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
 
@@ -83,6 +85,20 @@ function CoachNotices({ tab, go }: { tab: string; go: (t: TabId) => void }) {
         </div>
       ))}
       {list.length > 2 && <p className="faint xs">And {list.length - 2} more from your coach.</p>}
+    </div>
+  );
+}
+
+/** A new client is sent to the guide once: it stays until they open it or put it off. */
+function LearnPrompt({ go }: { go: () => void }) {
+  const setSettings = useStore((s) => s.setSettings);
+  return (
+    <div className="panel row between wrap" style={{ padding: 12, gap: 8, marginBottom: 16, borderColor: "var(--accent)" }} role="region" aria-label={tl(T.promptTitle)}>
+      <div className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0, flex: "1 1 220px" }}><BookOpen size={18} color="var(--accent)" style={{ flex: "none" }} /><div style={{ minWidth: 0 }}><b>{tl(T.promptTitle)}</b><div className="dim small">{tl(T.promptText)}</div></div></div>
+      <div className="row" style={{ gap: 4 }}>
+        <button className="btn sm primary" onClick={go}>{tl(T.promptOpen)}</button>
+        <button className="btn ghost icon sm" aria-label="Dismiss" onClick={() => setSettings({ learn: "later" })}><X size={16} /></button>
+      </div>
     </div>
   );
 }
@@ -185,9 +201,9 @@ export function App() {
         )}
       </nav>
       <main className="main" id="main" data-open={openSession ? "1" : undefined}>
-        {!openSession && <><VerifyBanner /><CoachNotices tab={tab} go={(t) => { setTab(t); useStore.getState().closeSession(); }} /><SyncChip /></>}
+        {!openSession && <><VerifyBanner /><CoachNotices tab={tab} go={(t) => { setTab(t); useStore.getState().closeSession(); }} />{user && user.role !== "coach" && !settings.learn && tab !== "learn" && !noProgram && <LearnPrompt go={() => setTab("learn")} />}<SyncChip /></>}
         <Boundary reset={tab}><Suspense fallback={<p className="dim small" role="status">Loading</p>}>{noProgram && ["train", "plan", "progress"].includes(tab) ? <Welcome /> : <>
-          {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "progress" && <Progress />}{tab === "library" && <LibraryHub />}{tab === "coach" && <Coach />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Suspense></Boundary>
+          {tab === "train" && <Train />}{tab === "plan" && <Plan />}{tab === "progress" && <Progress />}{tab === "learn" && <Learn />}{tab === "library" && <LibraryHub />}{tab === "coach" && <Coach />}{tab === "more" && <More />}{tab === "admin" && user?.admin && <Admin onBack={() => setTab("more")} />}</>}</Suspense></Boundary>
       </main>
       <RestBar />
       {toast && <div className="toast" role="status">{toast}</div>}
