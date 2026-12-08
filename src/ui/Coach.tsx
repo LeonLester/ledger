@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isoDate } from "../lib/math";
+import { resultLine } from "../lib/cardio";
 import { watch } from "../live";
 import { ClientProgram } from "./ClientProgram";
 import { FormReviews } from "./FormReviews";
@@ -268,7 +269,7 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
         <section key={s.id} className="panel stack" style={{ padding: 16 }}>
           <div className="row between wrap"><h3>{s.name}</h3><span className="pill">M{s.meso.slice(1)} W{s.week}{s.date ? `, ${s.date}` : ""}</span></div>
           {s.kind !== "timed" && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setEditing(s)}>Edit sets</button>}
-          {s.kind === "timed" && s.blocks && <table className="t"><tbody>{s.blocks.map((b) => <tr key={b.id}><td>{b.name}</td><td className="num">{b.result ? `${Math.round(b.result.sec / 60)} min${b.result.km ? `, ${b.result.km} km` : ""}${b.result.bpm ? `, ${b.result.bpm} bpm` : ""}` : "not done"}</td></tr>)}</tbody></table>}
+          {s.kind === "timed" && s.blocks && <table className="t"><tbody>{s.blocks.map((b) => <tr key={b.id}><td>{b.name}</td><td className="num">{b.result ? resultLine(b.result): "not done"}</td></tr>)}</tbody></table>}
           <table className="t"><tbody>{s.exercises.filter((e) => workedSets(e).length).map((e) => <tr key={e.letter + e.exercise}><td>{e.exercise}{e.note && <div className="faint xs">{e.note}</div>}</td><td className="num">{setsText(e)}</td></tr>)}</tbody></table>
           {fb.filter((f) => f.sessionId === s.id).length > 0 && <div className="row wrap" style={{ gap: 8 }}>{fb.filter((f) => f.sessionId === s.id).map((f) => <span key={f.muscle} className="pill">{f.muscle}: pump {pumpLabels[f.pump]?.toLowerCase()}{f.soreness != null ? `, soreness ${f.soreness}` : ""}</span>)}</div>}
           {client.comments.filter((c) => c.sessionId === s.id).slice().reverse().map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="row between" style={{ gap: 8 }}><div className="faint xs">{c.fromClient ? client.name : "You"}, {new Date(c.created).toLocaleDateString("en-GB")}</div>{!c.fromClient && <button className="linkbtn" onClick={() => void del(c.id)}>Delete</button>}</div>{c.body}</div>)}

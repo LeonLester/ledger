@@ -41,7 +41,9 @@ export interface TimedBlock {
   work: number; rest: number; rounds: number;
   /** what to call each part on the clock, for example Contract and Relax */ workLabel?: string; restLabel?: string;
   note?: string;
-  /** what happened when it was run */ result?: { sec: number; rounds: number; at: number; km?: number; bpm?: number };
+  /** the kind of cardio: treadmill, bike, rower and so on. It decides which numbers are offered */ mode?: string;
+  /** what happened when it was run. Everything after `at` is typed in by the lifter. */
+  result?: { sec: number; rounds: number; at: number; km?: number; bpm?: number; maxBpm?: number; rpe?: number; speed?: number; incline?: number; watts?: number; rpm?: number; kcal?: number; level?: number };
 }
 /** a saved list of blocks that can be started again */
 export interface Routine { id: string; name: string; blocks: TimedBlock[] }
@@ -57,6 +59,19 @@ export interface Feedback {
   state: "pending" | "applied" | "skipped";
 }
 export interface Adjustment { id: string; athleteId: string; meso: string; week: number; muscle: string; delta: number; source: "feedback" | "manual" }
+/** One day of body numbers: weight, morning heart rate, sleep and tape measurements. The id is the date, so a day has one row. */
+export interface BodyLog {
+  id: string; athleteId: string; date: string; updated: number; note?: string;
+  kg?: number; restHr?: number; hrv?: number; sleepH?: number; bf?: number; steps?: number;
+  neck?: number; shoulders?: number; chest?: number; waist?: number; hips?: number; armL?: number; armR?: number; forearmL?: number; forearmR?: number; thighL?: number; thighR?: number; calfL?: number; calfR?: number;
+}
+/** A pain, tightness or injury the lifter wants the coach to see. */
+export interface Pain {
+  id: string; athleteId: string; date: string; updated: number;
+  area: string; /** 0 none to 10 worst */ level: number; kind: "pain" | "tight" | "injury" | "other";
+  note: string; /** what brings it on, the exercise or movement */ trigger?: string;
+  /** the date it went away */ resolved?: string;
+}
 export interface BodyWeight { id: string; athleteId: string; date: string; kg: number; src?: "mealcost" }
 /** lever geometry of a plate-loaded or pin machine, any length unit as long as both arms use it */
 export interface LeverSpec {

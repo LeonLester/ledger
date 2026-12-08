@@ -155,7 +155,7 @@ async function claimLegacy() {
       await db.transaction("rw", db.tables, async () => {
         await db.settings.put(main); await db.mesos.bulkPut(await old.mesos.toArray()); await db.sessions.bulkPut(await old.sessions.toArray());
         await db.feedback.bulkPut(await old.feedback.toArray()); await db.adjustments.bulkPut(await old.adjustments.toArray());
-        await db.bodyweight.bulkPut(await old.bodyweight.toArray()); await db.kv.bulkPut(await old.kv.toArray());
+        await db.bodyweight.bulkPut(await old.bodyweight.toArray()); await db.body.bulkPut(await old.body.toArray()); await db.pains.bulkPut(await old.pains.toArray()); await db.kv.bulkPut(await old.kv.toArray());
       });
       localStorage.setItem("ledger.legacy.claimed", uid);
     }

@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import type { TimedBlock } from "../types";
 import { beep, buzz, primeAlarm, ringNow } from "../native";
 import { blockSec, clock, newBlock, parseClock, phaseAt, phases, spoken } from "../lib/timed";
+import { ALL_METRICS, CARDIO_MODES, METRICS, lastResult, modeOf, paceOf, resultLine, speedOf, type BlockResult, type MetricKey } from "../lib/cardio";
 import { DecBox, IntBox, Sheet, TimeBox } from "./common";
 
 type Tally = Map<number, { sec: number; rounds: number }>;
@@ -28,6 +29,13 @@ function BlockEditor({ block, onSave, onClose }: { block: TimedBlock; onSave: (b
   return (
     <Sheet title="Block" onClose={onClose}>
       <label className="field"><span>Name</span><input className="input" autoFocus value={b.name} placeholder="Hamstring stretch" onChange={(e) => put({ name: e.target.value })} /></label>
+      <label className="field"><span>Type</span>
+        <select className="input" value={b.mode ?? ""} onChange={(e) => put({ mode: e.target.value || undefined })}>
+          <option value="">Not cardio (stretching, holds, other)</option>
+          {CARDIO_MODES.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        <span className="faint xs">Cardio types offer speed, incline, watts, heart rate and RPE when you log the result.</span>
+      </label>
       <div className="row" style={{ flexWrap: "nowrap", alignItems: "end" }}>
         <label className="field" style={{ flex: 1 }}><span>Work (min:sec)</span><TimeBox label="Work time" min={1} value={b.work} onCommit={(work) => put({ work })} /></label>
         <label className="field" style={{ flex: 1 }}><span>Rest (min:sec)</span><TimeBox label="Rest time" value={b.rest} onCommit={(rest) => put({ rest })} /></label>
@@ -120,6 +128,41 @@ function Runner({ blocks, which, onEnd }: { blocks: TimedBlock[]; which: number[
   );
 }
 
+/** The numbers for a finished block: time, then the ones that fit the machine, then a fold-out for the rest. */
+function ResultFields({ b, last, onPatch }: { b: TimedBlock & { result: BlockResult }; last: BlockResult | null; onPatch: (p: Partial<BlockResult>) => void }) {
+  const r = b.result;
+  const mode = modeOf(b.mode);
+  const main: MetricKey[] = mode ? mode.metrics : ["km", "bpm"];
+  const rest = ALL_METRICS.filter((k) => !main.includes(k));
+  const filledRest = rest.some((k) => r[k] != null);
+  const [more, setMore] = useState(filledRest);
+  const field = (k: MetricKey) => {
+    const m = METRICS[k];
+    return (
+      <label key={k} className="field"><span className="xs">{m.label}{m.unit ? ` (${m.unit})` : ""}</span>
+        {m.int
+          ? <IntBox label={`${b.name} ${m.label}`} empty min={m.min} max={m.max} value={r[k] ?? null} onCommit={(n) => onPatch({ [k]: n ?? undefined })} />
+          : <DecBox label={`${b.name} ${m.label}`} empty min={m.min} max={m.max} value={r[k] ?? null} onCommit={(n) => onPatch({ [k]: n ?? undefined })} />}
+      </label>
+    );
+  };
+  const sp = speedOf(r), pace = paceOf(r);
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="dim small num">{resultLine(r)}{pace ? `, ${pace}` : ""}</div>
+      <div className="cardio-grid">
+        <label className="field"><span className="xs">Duration (min:sec)</span><TimeBox label={`${b.name} duration`} min={1} value={r.sec} onCommit={(sec) => onPatch({ sec })} /></label>
+        {main.map(field)}
+      </div>
+      {sp != null && r.speed == null && <div className="faint xs num">Speed {sp.toFixed(1)} km/h from distance and time. Type a speed above to use your own.</div>}
+      {rest.length > 0 && (more
+        ? <div className="cardio-grid">{rest.map(field)}</div>
+        : <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => setMore(true)}>More numbers</button>)}
+      {last && <div className="faint xs num">Last time: {resultLine(last)}</div>}
+    </div>
+  );
+}
+
 /** A cardio, mobility or interval session: a list of blocks, each run on the clock. */
 export function TimedSession({ id }: { id: string }) {
   const st = useStore();
@@ -128,6 +171,7 @@ export function TimedSession({ id }: { id: string }) {
   const [edit, setEdit] = useState<TimedBlock | null>(null);
   const [run, setRun] = useState<number[] | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const before = useMemo(() => sessions.filter((x) => x.id !== id && x.kind === "timed" && x.blocks && (x.started ?? 0) < (sess?.started ?? Infinity)).flatMap((x) => (x.blocks ?? []).map((block) => ({ block, at: x.started ?? 0 }))), [sessions, id, sess?.started]);
   if (!sess || !sess.blocks) return null;
   const blocks = sess.blocks;
   const readOnly = sess.status === "done";
@@ -143,7 +187,7 @@ export function TimedSession({ id }: { id: string }) {
     setRun(null);
     say(whole ? "Done. Nice work." : "Stopped. What you did is saved.");
   };
-  const patchResult = (i: number, p: { km?: number | undefined; bpm?: number | undefined }) => put(blocks.map((b, k) => (k === i && b.result ? { ...b, result: { ...b.result, ...p } } : b)));
+  const patchResult = (i: number, p: Partial<BlockResult>) => put(blocks.map((b, k) => (k === i && b.result ? { ...b, result: { ...b.result, ...p } } : b)));
   const mark = (i: number) => put(blocks.map((b, k) => (k === i ? { ...b, result: b.result ? undefined : { sec: blockSec(b) - b.prep, rounds: b.rounds, at: Date.now() } } : b)));
   const describe = (b: TimedBlock) => b.rounds === 1 && !b.rest ? spoken(b.work) : `${spoken(b.work)}${b.workLabel ? ` ${b.workLabel.toLowerCase()}` : ""}${b.rest ? `, ${spoken(b.rest)}${b.restLabel ? ` ${b.restLabel.toLowerCase()}` : " rest"}` : ""}, ${b.rounds} ${b.rounds === 1 ? "round" : "rounds"}`;
 
@@ -168,15 +212,7 @@ export function TimedSession({ id }: { id: string }) {
               <div style={{ minWidth: 0 }}><div className="name">{b.name}</div><div className="dim small">{describe(b)}</div><div className="faint xs num">{spoken(blockSec(b))} in all</div>{b.note && <div className="dim small" style={{ marginTop: 4 }}>{b.note}</div>}</div>
               {b.result ? <span className="pill ok">Done</span> : null}
             </div>
-            {b.result && (
-              <div className="stack" style={{ gap: 8 }}>
-                <div className="dim small num">Did {spoken(b.result.sec)}, {b.result.rounds} {b.result.rounds === 1 ? "round" : "rounds"}</div>
-                <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-                  <label className="field" style={{ flex: 1 }}><span className="xs">Distance (km)</span><DecBox label={`${b.name} distance in km`} empty min={0} max={999} value={b.result.km ?? null} onCommit={(n) => patchResult(i, { km: n ?? undefined })} /></label>
-                  <label className="field" style={{ flex: 1 }}><span className="xs">Average heart rate</span><IntBox label={`${b.name} average heart rate`} empty min={30} max={250} value={b.result.bpm ?? null} onCommit={(n) => patchResult(i, { bpm: n ?? undefined })} /></label>
-                </div>
-              </div>
-            )}
+            {b.result && <ResultFields b={b as TimedBlock & { result: BlockResult }} last={b.mode ? lastResult(before, b) : null} onPatch={(p) => patchResult(i, p)} />}
             {!readOnly && (
               <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <button className="btn sm" onClick={() => setRun([i])}><Play size={16} /> Run</button>

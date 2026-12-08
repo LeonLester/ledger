@@ -1,0 +1,17 @@
+import { ALL_METRICS, lastResult, paceOf, resultLine, showMetric, speedOf, CARDIO_MODES } from "../src/lib/cardio.ts";
+let bad = 0;
+const ok = (c, m) => { console.log(`${c ? "ok  " : "FAIL"} ${m}`); if (!c) bad++; };
+const r = { sec: 1800, rounds: 1, at: 1, km: 5, bpm: 142, rpe: 6.5, incline: 2, watts: 180, maxBpm: 165 };
+ok(Math.abs(speedOf(r) - 10) < 1e-9, "5 km in 30 min is 10 km/h");
+ok(paceOf(r) === "6:00 /km", "pace 6:00 per km");
+ok(speedOf({ sec: 1800 }) === null && paceOf({ sec: 1800, km: 0 }) === null, "no distance, no speed or pace");
+ok(resultLine({ sec: 1800, rounds: 1, at: 1 }) === "30 min", "time only");
+ok(resultLine(r) === "30 min, 5 km, 10 km/h, 2% incline, 180 W, 142 bpm, peak 165 bpm, RPE 6.5", `full line: ${resultLine(r)}`);
+ok(resultLine({ ...r, speed: 9.8 }).includes("9.8 km/h") && !resultLine({ ...r, speed: 9.8 }).includes("10 km/h"), "a typed speed beats the worked out one");
+ok(showMetric("level", 7) === "level 7", "level text");
+ok(ALL_METRICS.length === 10 && CARDIO_MODES.every((m) => m.metrics.every((k) => ALL_METRICS.includes(k))), "every mode metric exists");
+const b = (id, name, mode, sec) => ({ id, name, mode, prep: 0, work: 1, rest: 0, rounds: 1, result: { sec, rounds: 1, at: 1 } });
+const cur = { id: "c", name: "Bike", mode: "bike", prep: 0, work: 1, rest: 0, rounds: 1 };
+const hist = [{ block: b("1", "Bike", "bike", 100), at: 1 }, { block: b("2", "bike", "bike", 200), at: 5 }, { block: b("3", "Bike", "run", 300), at: 9 }, { block: b("c", "Bike", "bike", 400), at: 10 }];
+ok(lastResult(hist, cur)?.sec === 200, "last time is the latest block with the same name and type, not itself");
+console.log(bad ? `${bad} FAILED` : "cardio tests ok"); process.exit(bad ? 1 : 0);

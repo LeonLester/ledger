@@ -41,7 +41,7 @@ export function RepMax() {
             Counts {xl !== 0 ? `${fmtW(+xl.toFixed(1))} ${unitLabel(unit)} of tare and bodyweight` : ""}{xl !== 0 && fitOf(def) ? " and " : ""}{fitOf(def) ? "the machine ratio" : ""}. Weights below are what you set on the stack or bar.
           </p>
         )}
-        {needBw && <p className="dim small">Log a bodyweight in Progress so the bodyweight share can be counted.</p>}
+        {needBw && <p className="dim small">Log a bodyweight in Progress, Body, so the bodyweight share can be counted.</p>}
       </section>
       {t && (
         <section className="panel stack" style={{ padding: 16 }} aria-label="Rep maxes">

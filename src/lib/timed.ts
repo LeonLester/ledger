@@ -46,7 +46,10 @@ export const newBlock = (p: Partial<TimedBlock> = {}): TimedBlock => ({ id: `b${
 export const PRESETS: { id: string; name: string; hint: string; blocks: () => TimedBlock[] }[] = [
   { id: "pnf", name: "PNF stretching", hint: "10 s contract, 5 s relax, 5 rounds per stretch", blocks: () => [newBlock({ name: "Stretch 1", work: 10, rest: 5, rounds: 5, workLabel: "Contract", restLabel: "Relax and deepen" })] },
   { id: "intervals", name: "Intervals", hint: "30 s hard, 30 s easy, 10 rounds", blocks: () => [newBlock({ name: "Intervals", prep: 10, work: 30, rest: 30, rounds: 10, workLabel: "Hard", restLabel: "Easy" })] },
-  { id: "steady", name: "Steady cardio", hint: "One block of 30 minutes", blocks: () => [newBlock({ name: "Steady cardio", prep: 5, work: 1800, rest: 0, rounds: 1, workLabel: "Go" })] },
+  { id: "steady", name: "Steady cardio", hint: "One block of 30 minutes", blocks: () => [newBlock({ name: "Steady cardio", prep: 5, work: 1800, rest: 0, rounds: 1, workLabel: "Go", mode: "other" })] },
+  { id: "treadmill", name: "Treadmill", hint: "30 minutes, log speed, incline, heart rate, RPE", blocks: () => [newBlock({ name: "Treadmill", prep: 5, work: 1800, rest: 0, rounds: 1, workLabel: "Go", mode: "run" })] },
+  { id: "bike", name: "Bike", hint: "30 minutes, log watts, cadence, heart rate, RPE", blocks: () => [newBlock({ name: "Bike", prep: 5, work: 1800, rest: 0, rounds: 1, workLabel: "Go", mode: "bike" })] },
+  { id: "rower", name: "Rower", hint: "20 minutes, log distance, watts, stroke rate", blocks: () => [newBlock({ name: "Rower", prep: 5, work: 1200, rest: 0, rounds: 1, workLabel: "Go", mode: "row" })] },
   { id: "tabata", name: "Tabata", hint: "20 s on, 10 s off, 8 rounds", blocks: () => [newBlock({ name: "Tabata", prep: 10, work: 20, rest: 10, rounds: 8, workLabel: "Go", restLabel: "Rest" })] },
   { id: "hold", name: "Static holds", hint: "30 s hold, 10 s switch, 4 rounds", blocks: () => [newBlock({ name: "Hold 1", work: 30, rest: 10, rounds: 4, workLabel: "Hold", restLabel: "Switch" })] },
   { id: "blank", name: "Start empty", hint: "Add your own blocks", blocks: () => [newBlock({ name: "Block 1" })] },

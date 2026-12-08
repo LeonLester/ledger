@@ -589,3 +589,8 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
   .cal-chip[data-s=planned] { background: var(--accent); }
   .cal-chip[data-s=missed] { background: var(--yel); }
 }
+
+.cardio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cardio-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.cardio-tiles > div { display: grid; gap: 2px; padding: 10px 12px; background: var(--s2); border: 1px solid var(--line); border-radius: 10px; }
+.cardio-tiles b { font-size: 1.15rem; }

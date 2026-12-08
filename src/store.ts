@@ -5,8 +5,9 @@ import { setFormulas } from "./lib/formulas";
 import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
 import { linkPrev, moveGroup, relabel, runs } from "./lib/groups";
-import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
+import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { activateProgram } from "./lib/activate";
+import { mergeBody, type BodyKey } from "./lib/body";
 import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
@@ -42,7 +43,7 @@ function ensureCatalog(lib: Record<string, ExerciseDef>) {
 
 interface State {
   ready: boolean; settings: Settings; mesos: Meso[]; sessions: Session[]; feedback: Feedback[]; adjustments: Adjustment[];
-  bodyweight: BodyWeight[]; library: Record<string, ExerciseDef>; targets: Seed["targets"]; landmarks: Seed["landmarks"]; split: Seed["split"];
+  bodyweight: BodyWeight[]; body: BodyLog[]; pains: Pain[]; library: Record<string, ExerciseDef>; targets: Seed["targets"]; landmarks: Seed["landmarks"]; split: Seed["split"];
   routines: Routine[];
   /** where the lifter moved planned workouts, and the workouts added to a day */ schedule: Schedule;
   openSession: string | null; update: import("./native").UpdateInfo | null; updateNote: string; rest: { until: number; total: number } | null; toast: string | null;
@@ -97,6 +98,10 @@ interface State {
   setSoreness(fbId: string, soreness: number): void;
   resolveFeedback(fbId: string, accept: boolean): void;
   addBodyweight(kg: number, date?: string): void;
+  /** note or clear today's (or another day's) body numbers; weight also goes to the bodyweight list used for relative strength */
+  saveBody(date: string, patch: Partial<Record<BodyKey, number | null>> & { note?: string | null }): void;
+  savePain(p: Omit<Pain, "athleteId" | "updated" | "id"> & { id?: string }): string;
+  deletePain(id: string): void;
   applyMealcost(list: { date: string; kg: number }[]): number;
   setExercise(name: string, patch: Partial<ExerciseDef>): void;
   startRest(sec?: number): void; stopRest(): void; say(msg: string): void;
@@ -106,10 +111,10 @@ interface State {
 const persistSession = (s: Session) => void db.sessions.put(s);
 
 export const useStore = create<State>((set, get) => ({
-  avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [],
+  avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [],
   library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], schedule: EMPTY, openSession: null, update: null, updateNote: "", rest: null, toast: null,
 
-  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], library: {}, split: [], routines: [], schedule: EMPTY, openSession: null, rest: null }); },
+  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [], library: {}, split: [], routines: [], schedule: EMPTY, openSession: null, rest: null }); },
   saveSplit(split) { set({ split }); void db.kv.put({ key: "split", value: split }); },
   addLibrary(names) {
     const lib = { ...get().library }; let n = 0;
@@ -168,8 +173,8 @@ export const useStore = create<State>((set, get) => ({
       st = { ...st, onboarded: true };
       await db.settings.put(st);
     }
-    const [mesos, sessions, feedback, adjustments, bodyweight, lib, sp] = await Promise.all([
-      db.mesos.toArray(), db.sessions.toArray(), db.feedback.toArray(), db.adjustments.toArray(), db.bodyweight.toArray(), db.kv.get("library"), db.kv.get("split"),
+    const [mesos, sessions, feedback, adjustments, bodyweight, body, pains, lib, sp] = await Promise.all([
+      db.mesos.toArray(), db.sessions.toArray(), db.feedback.toArray(), db.adjustments.toArray(), db.bodyweight.toArray(), db.body.toArray(), db.pains.toArray(), db.kv.get("library"), db.kv.get("split"),
     ]);
     const av = await db.kv.get("avatar");
     const rt = await db.kv.get("routines");
@@ -188,7 +193,7 @@ export const useStore = create<State>((set, get) => ({
     const library = ensureCatalog(stored);
     if (Object.keys(library).length !== Object.keys(stored).length) void db.kv.put({ key: "library", value: library });
     setFormulas(settings.fx);
-    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], schedule: cleanSchedule(sc?.value), ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
+    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], schedule: cleanSchedule(sc?.value), ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, body: body.sort((a, b) => a.date.localeCompare(b.date)), pains, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
   },
 
   /** Three real mesocycles of logged training, for exploring the app. */
@@ -507,10 +512,32 @@ export const useStore = create<State>((set, get) => ({
   },
 
   addBodyweight(kg, date = isoDate(new Date())) {
-    const row: BodyWeight = { id: uid(), athleteId: get().settings.athleteId, date, kg };
-    set({ bodyweight: [...get().bodyweight, row].sort((a, b) => a.date.localeCompare(b.date)) });
+    // one typed weight per day: a second one for the same day replaces the first
+    const same = get().bodyweight.find((b) => b.date === date && b.src !== "mealcost");
+    const row: BodyWeight = { id: same?.id ?? uid(), athleteId: get().settings.athleteId, date, kg };
+    set({ bodyweight: [...get().bodyweight.filter((b) => b.id !== row.id), row].sort((a, b) => a.date.localeCompare(b.date)) });
     void db.bodyweight.put(row);
   },
+  saveBody(date, patch) {
+    const { body, bodyweight, settings } = get();
+    const prev = body.find((b) => b.date === date);
+    const next = mergeBody(prev, settings.athleteId, date, patch);
+    if (next) { set({ body: [...body.filter((b) => b.date !== date), next].sort((a, b) => a.date.localeCompare(b.date)) }); void db.body.put(next); }
+    else if (prev) { set({ body: body.filter((b) => b.date !== date) }); void db.body.delete(prev.id); }
+    if ("kg" in patch) {
+      if (next?.kg != null) get().addBodyweight(next.kg, date);
+      else { const mine = bodyweight.find((b) => b.date === date && b.src !== "mealcost"); if (mine) { set({ bodyweight: get().bodyweight.filter((b) => b.id !== mine.id) }); void db.bodyweight.delete(mine.id); } }
+    }
+  },
+  savePain(p) {
+    const id = p.id ?? uid();
+    const row: Pain = { ...p, id, athleteId: get().settings.athleteId, area: p.area.trim().slice(0, 40), note: p.note.trim().slice(0, 1000), trigger: p.trigger?.trim().slice(0, 120) || undefined, level: Math.max(0, Math.min(10, Math.round(p.level))), updated: Date.now() };
+    if (!row.resolved) delete row.resolved;
+    set({ pains: [...get().pains.filter((x) => x.id !== id), row] });
+    void db.pains.put(row);
+    return id;
+  },
+  deletePain(id) { set({ pains: get().pains.filter((x) => x.id !== id) }); void db.pains.delete(id); },
   /** Weigh-ins from Mealcost. Entries you typed here win for the same day, and entries that left Mealcost are removed. */
   applyMealcost(list) {
     const { bodyweight, settings } = get();
@@ -544,7 +571,7 @@ export const useStore = create<State>((set, get) => ({
 
   async exportAll() {
     const s = get();
-    return JSON.stringify({ app: "ledger", version: 1, exported: new Date().toISOString(), settings: s.settings, mesos: s.mesos, sessions: s.sessions, feedback: s.feedback, adjustments: s.adjustments, bodyweight: s.bodyweight, library: s.library, split: s.split, schedule: s.schedule }, null, 1);
+    return JSON.stringify({ app: "ledger", version: 1, exported: new Date().toISOString(), settings: s.settings, mesos: s.mesos, sessions: s.sessions, feedback: s.feedback, adjustments: s.adjustments, bodyweight: s.bodyweight, body: s.body, pains: s.pains, library: s.library, split: s.split, schedule: s.schedule }, null, 1);
   },
   async importAll(json) {
     const d = JSON.parse(json);
@@ -553,12 +580,12 @@ export const useStore = create<State>((set, get) => ({
     await db.delete(); await db.open();
     await db.settings.put({ ...d.settings, key: "main" });
     await db.mesos.bulkPut(d.mesos); await db.sessions.bulkPut(d.sessions); await db.feedback.bulkPut(d.feedback ?? []);
-    await db.adjustments.bulkPut(d.adjustments ?? []); await db.bodyweight.bulkPut(d.bodyweight ?? []); await db.kv.put({ key: "library", value: d.library });
+    await db.adjustments.bulkPut(d.adjustments ?? []); await db.bodyweight.bulkPut(d.bodyweight ?? []); await db.body.bulkPut(d.body ?? []); await db.pains.bulkPut(d.pains ?? []); await db.kv.put({ key: "library", value: d.library });
     if (Array.isArray(d.split)) await db.kv.put({ key: "split", value: d.split });
     if (d.schedule) await db.kv.put({ key: "schedule", value: cleanSchedule(d.schedule) });
     await get().init();
   },
-  async resetAll() { await resetRemote(); await db.delete(); await db.open(); set({ sessions: [], mesos: [], feedback: [], adjustments: [], bodyweight: [] }); await get().init(); },
+  async resetAll() { await resetRemote(); await db.delete(); await db.open(); set({ sessions: [], mesos: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [] }); await get().init(); },
 }));
 
 export type { SetLog, Unit };

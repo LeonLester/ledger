@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { Adjustment, BodyWeight, Feedback, Meso, Session, Settings } from "./types";
+import type { Adjustment, BodyLog, BodyWeight, Feedback, Meso, Pain, Session, Settings } from "./types";
 
 /** Local-first storage, one database per account. Every row change is reported to the sync layer. */
 export class LedgerDB extends Dexie {
@@ -9,6 +9,8 @@ export class LedgerDB extends Dexie {
   feedback!: Table<Feedback, string>;
   adjustments!: Table<Adjustment, string>;
   bodyweight!: Table<BodyWeight, string>;
+  body!: Table<BodyLog, string>;
+  pains!: Table<Pain, string>;
   kv!: Table<{ key: string; value: unknown }, string>;
   constructor(name: string) {
     super(name);
@@ -17,6 +19,7 @@ export class LedgerDB extends Dexie {
       feedback: "id, athleteId, sessionId, muscle, state", adjustments: "id, athleteId, meso, week",
       bodyweight: "id, athleteId, date", kv: "key",
     });
+    this.version(2).stores({ body: "id, athleteId, date", pains: "id, athleteId, date" });
     const watch = (kind: SyncKind, t: Table<any, string>, key: string) => {
       const idOf = (pk: unknown, obj: any) => String(pk ?? obj?.[key]);
       t.hook("creating", function (pk, obj) { changed(kind, idOf(pk, obj)); });
@@ -24,11 +27,11 @@ export class LedgerDB extends Dexie {
       t.hook("deleting", function (pk) { changed(kind, String(pk)); });
     };
     watch("settings", this.settings, "key"); watch("mesos", this.mesos, "id"); watch("sessions", this.sessions, "id");
-    watch("feedback", this.feedback, "id"); watch("adjustments", this.adjustments, "id"); watch("bodyweight", this.bodyweight, "id"); watch("kv", this.kv, "key");
+    watch("feedback", this.feedback, "id"); watch("adjustments", this.adjustments, "id"); watch("bodyweight", this.bodyweight, "id"); watch("body", this.body, "id"); watch("pains", this.pains, "id"); watch("kv", this.kv, "key");
   }
 }
-export type SyncKind = "settings" | "mesos" | "sessions" | "feedback" | "adjustments" | "bodyweight" | "kv";
-export const KINDS: SyncKind[] = ["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "kv"];
+export type SyncKind = "settings" | "mesos" | "sessions" | "feedback" | "adjustments" | "bodyweight" | "body" | "pains" | "kv";
+export const KINDS: SyncKind[] = ["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "body", "pains", "kv"];
 
 let listener: (kind: SyncKind, id: string) => void = () => {};
 export const onRowChange = (fn: typeof listener) => { listener = fn; };

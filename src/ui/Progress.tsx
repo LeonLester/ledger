@@ -5,13 +5,15 @@ import { useData } from "../lib/view";
 import type { Session } from "../types";
 import { bestE1rm, fmtW, topSet, workedSets } from "../lib/math";
 import { sessionDate, sortSessions } from "../lib/selectors";
-import { LineChart, Seg, useView } from "./common";
+import { Seg, useView } from "./common";
+import { COLORS, MultiChart, type Series } from "./charts";
 import { Volume } from "./Volume";
 import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
 import { Records, Strength } from "./Strength";
+import { CardioProgress } from "./CardioProgress";
+import { BodyProgress } from "./BodyProgress";
 
-const COLORS = ["var(--accent)", "var(--grn)", "var(--yel)", "var(--red)", "#b36bff", "#2ec4d6"];
 const MAX_SERIES = 6;
 const DAY = 864e5;
 
@@ -45,40 +47,10 @@ function LiftPicker({ options, value, onChange }: { options: [string, number][];
   );
 }
 
-type Series = { name: string; color: string; unit: string; pts: { x: number; y: number; label: string }[] };
-
-function MultiChart({ series, xKind, xLabel, height = 220 }: { series: Series[]; xKind: "date" | "session"; xLabel: (x: number) => string; height?: number }) {
-  const W = 640, H = height, pad = { l: 44, r: 12, t: 12, b: 28 };
-  const all = series.flatMap((s) => s.pts);
-  if (all.length < 2) return <p className="dim small">Not enough sessions in this range. Pick a longer range or another lift.</p>;
-  const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs);
-  let lo = Math.min(...ys), hi = Math.max(...ys);
-  const span = hi - lo || 1; lo -= span * 0.12; hi += span * 0.12;
-  const X = (x: number) => pad.l + (x1 === x0 ? 0.5 : (x - x0) / (x1 - x0)) * (W - pad.l - pad.r);
-  const Y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
-  const yt = [0, 1, 2, 3].map((i) => lo + ((hi - lo) * (i + 0.5)) / 4);
-  const nt = Math.min(5, new Set(xs).size);
-  const xt = Array.from({ length: nt }, (_, i) => x0 + ((x1 - x0) * i) / Math.max(1, nt - 1));
-  return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Chart of ${series.map((s) => s.name).join(", ")}`}>
-      {yt.map((t, i) => <g key={i}><line x1={pad.l} x2={W - pad.r} y1={Y(t)} y2={Y(t)} stroke="var(--line)" /><text x={pad.l - 6} y={Y(t) + 4} textAnchor="end">{t >= 100 ? t.toFixed(0) : t.toFixed(1)}</text></g>)}
-      {xt.map((t, i) => <text key={i} x={X(t)} y={H - 8} textAnchor={i === 0 ? "start" : i === nt - 1 ? "end" : "middle"}>{xLabel(Math.round(t))}</text>)}
-      {series.map((s) => s.pts.length > 0 && (
-        <g key={s.name}>
-          <path d={s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ")} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-          {s.pts.map((p, i) => <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={i === s.pts.length - 1 ? 5 : 3} fill={i === s.pts.length - 1 ? s.color : "var(--bg)"} stroke={s.color} strokeWidth="2"><title>{`${s.name}, ${p.label}: ${p.y.toFixed(1)} ${s.unit}`}</title></circle>)}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 const fmtDate = (t: number) => new Date(t * DAY).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" });
 
 function Trends() {
-  const { sessions, bodyweight, addBodyweight, settings, split, readOnly } = useData();
-  const [bw, setBw] = useState("");
+  const { sessions, settings, split } = useData();
   const done = useMemo(() => sortSessions(sessions.filter((s) => s.status === "done")), [sessions]);
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -148,25 +120,19 @@ function Trends() {
         <h3>Best lifts</h3>
         <table className="t"><thead><tr><th>Lift</th><th>Best set</th><th>e1RM</th></tr></thead><tbody>{prs.map(([n, p]) => <tr key={n}><td>{n}<div className="faint xs">{p.where}</div></td><td className="num">{fmtW(p.w)} x {p.r}</td><td className="num"><b>{p.e1.toFixed(1)}</b></td></tr>)}</tbody></table>
       </section>
-      <section className="panel stack" style={{ padding: 16 }}>
-        <h3>Bodyweight</h3>
-        {!readOnly && <div className="row"><input className="input num" style={{ maxWidth: 140 }} inputMode="decimal" placeholder="kg" aria-label="Bodyweight in kg" value={bw} onChange={(e) => setBw(e.target.value)} />
-          <button className="btn primary" disabled={!Number(bw.replace(",", "."))} onClick={() => { addBodyweight(Number(bw.replace(",", "."))); setBw(""); }}>Log weight</button></div>}
-        {bodyweight.length ? <LineChart points={bodyweight.map((b, i) => ({ x: i, y: b.kg, label: b.date.slice(5) }))} unit="kg" height={140} color="var(--grn)" /> : <p className="dim small">No entries yet. Relative strength (e1RM per kg bodyweight) appears once you log a weight.</p>}
-      </section>
     </div>
   );
 }
 
 export function Progress() {
   const adv = useShowAdvanced(useSync((s) => s.user));
-  const views = adv ? (["trends", "volume", "strength", "records"] as const) : (["trends", "strength", "records"] as const);
-  const [view, setView] = useView<"trends" | "volume" | "strength" | "records">("progress", "trends", views);
-  const all = [{ v: "trends", label: "Trends" }, { v: "volume", label: "Volume" }, { v: "strength", label: "Strength" }, { v: "records", label: "Records" }] as const;
+  const views = adv ? (["trends", "volume", "strength", "cardio", "body", "records"] as const) : (["trends", "strength", "cardio", "body", "records"] as const);
+  const [view, setView] = useView<"trends" | "volume" | "strength" | "cardio" | "body" | "records">("progress", "trends", views);
+  const all = [{ v: "trends", label: "Trends" }, { v: "volume", label: "Volume" }, { v: "strength", label: "Strength" }, { v: "cardio", label: "Cardio" }, { v: "body", label: "Body" }, { v: "records", label: "Records" }] as const;
   return (
     <div className="stack-lg">
       <div className="page-head"><div><h1>Progress</h1></div><Seg full value={view} onChange={setView} label="View" options={all.filter((o) => (views as readonly string[]).includes(o.v)).map((o) => ({ v: o.v, label: o.label }))} /></div>
-      {view === "trends" ? <Trends /> : view === "volume" ? <Volume /> : view === "strength" ? <Strength /> : <Records />}
+      {view === "trends" ? <Trends /> : view === "volume" ? <Volume /> : view === "strength" ? <Strength /> : view === "cardio" ? <CardioProgress /> : view === "body" ? <BodyProgress /> : <Records />}
     </div>
   );
 }

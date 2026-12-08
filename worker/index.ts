@@ -191,7 +191,7 @@ function planChanges(before: WeekLite[], after: WeekLite[]): string[] {
 }
 const clean = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
 
-const KINDS = new Set(["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "kv"]);
+const KINDS = new Set(["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "body", "pains", "kv"]);
 const MAX_DOC = 900_000;
 
 /**
@@ -596,7 +596,15 @@ async function handle(req: Request, env: Env): Promise<Response> {
       writes.push(db.prepare("INSERT INTO docs (user_id,kind,doc_id,data,ts,updated,deleted) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,kind,doc_id) DO UPDATE SET data=excluded.data, ts=excluded.ts, updated=excluded.updated, deleted=excluded.deleted WHERE excluded.ts >= docs.ts")
         .bind(me.id, d.kind, d.id, data, Number(d.ts) || now, now, d.deleted ? 1 : 0));
     }
+    // a pain the lifter notes for the first time is emailed to their coach
+    const painIn = (b.push ?? []).slice(0, 400).filter((d) => d.kind === "pains" && !d.deleted && typeof d.id === "string" && d.data && typeof d.data === "object" && !(d.data as { resolved?: unknown }).resolved);
+    const known = painIn.length && me.coach_id ? new Set((await db.prepare(`SELECT doc_id FROM docs WHERE user_id = ? AND kind = 'pains' AND doc_id IN (${painIn.map(() => "?").join(",")})`).bind(me.id, ...painIn.map((d) => d.id)).all<{ doc_id: string }>()).results.map((r) => r.doc_id)) : new Set<string>();
+    const fresh = painIn.filter((d) => !known.has(d.id));
     if (writes.length) { await db.batch(writes); await poke(env, me.id, me.coach_id); }
+    if (fresh.length && me.coach_id) {
+      const line = (d: (typeof fresh)[number]) => { const p = d.data as { area?: unknown; level?: unknown; note?: unknown }; return `${clean(p.area, 40) || "Somewhere"}, ${Math.max(0, Math.min(10, Number(p.level) || 0))} out of 10${clean(p.note, 160) ? `: ${clean(p.note, 160)}` : ""}`; };
+      await notify(env, db, me.coach_id, `${me.name} reported ${fresh.length === 1 ? "a pain" : "pains"}`, `${me.name} added to their pain notes in Ledger:\n\n${fresh.slice(0, 5).map(line).join("\n")}`);
+    }
     const since = Number(b.since) || 0;
     const rows = (await db.prepare("SELECT kind, doc_id, data, ts, deleted, updated FROM docs WHERE user_id = ? AND updated >= ? ORDER BY updated LIMIT 600").bind(me.id, since).all<{ kind: string; doc_id: string; data: string | null; ts: number; deleted: number; updated: number }>()).results;
     const more = rows.length === 600;
@@ -629,11 +637,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
         FROM docs WHERE kind = 'sessions' AND deleted = 0 AND user_id IN (${ph}) GROUP BY user_id`).bind(weekAgo, ...ids).all<{ user_id: string; n: number; last: number | null; week: number; lastDone: number | null }>()).results.map((r) => [r.user_id, r]));
       const unseen = new Map((await db.prepare(`SELECT client_id, COUNT(*) AS n FROM comments WHERE coach_id = ? AND from_client = 1 AND unseen = 1 AND client_id IN (${ph}) GROUP BY client_id`).bind(me.id, ...ids).all<{ client_id: string; n: number }>()).results.map((r) => [r.client_id, r.n]));
       const waiting = new Map((await db.prepare(`SELECT client_id, MIN(created) AS since FROM assignments WHERE coach_id = ? AND state = 'sent' AND client_id IN (${ph}) GROUP BY client_id`).bind(me.id, ...ids).all<{ client_id: string; since: number }>()).results.map((r) => [r.client_id, r.since]));
+      const pain = new Map((await db.prepare(`SELECT user_id, MAX(json_extract(data, '$.level')) AS lvl, GROUP_CONCAT(json_extract(data, '$.area'), ', ') AS areas FROM docs WHERE kind = 'pains' AND deleted = 0 AND json_extract(data, '$.resolved') IS NULL AND user_id IN (${ph}) GROUP BY user_id`).bind(...ids).all<{ user_id: string; lvl: number | null; areas: string | null }>()).results.map((r) => [r.user_id, r]));
       const out = clients.map((c) => {
         const st = stat.get(c.id);
         const idle = st?.lastDone ? Math.floor((now - st.lastDone) / 864e5) : null;
         const flags: { kind: "bad" | "warn" | "acc"; text: string }[] = [];
         if (unseen.get(c.id)) flags.push({ kind: "acc", text: `${unseen.get(c.id)} new message${unseen.get(c.id)! > 1 ? "s" : ""}` });
+        const pn = pain.get(c.id);
+        if (pn) flags.push({ kind: (pn.lvl ?? 0) >= 7 ? "bad" : "warn", text: `Pain: ${String(pn.areas ?? "").slice(0, 40)}${pn.lvl ? ` (${pn.lvl}/10)` : ""}` });
         if (!st?.lastDone) flags.push({ kind: "warn", text: "Has not logged a session" });
         else if (idle! >= 5) flags.push({ kind: "bad", text: `No session in ${idle} days` });
         if (waiting.has(c.id) && now - waiting.get(c.id)! > 3 * 864e5) flags.push({ kind: "warn", text: "Program not started" });
