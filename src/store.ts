@@ -6,6 +6,7 @@ import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
 import { linkPrev, moveGroup, relabel, runs } from "./lib/groups";
 import type { Adjustment, BodyWeight, ExerciseDef, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
+import { activateProgram } from "./lib/activate";
 import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
@@ -253,21 +254,12 @@ export const useStore = create<State>((set, get) => ({
 
   async createProgram(build) {
     const { mesos, library, settings } = get();
-    const id = `m${Math.max(0, ...mesos.map((m) => mesoNum(m.id))) + 1}`;
-    const g = build(id);
-    const lib = { ...library };
-    for (const w of g.meso.weeks) for (const sess of w.sessions) for (const it of sess.items) {
-      if (lib[it.exercise]) continue;
-      const base = CAT[it.exercise.replace(/ \(T2\)$/, "")];
-      lib[it.exercise] = { name: it.exercise, muscle: g.muscles?.[it.exercise] ?? base?.muscle ?? guessMuscle(it.exercise), unit: "kg", increment: base?.inc ?? defaultIncrement("kg") };
-    }
-    const row = { ...g.meso, start: g.meso.start ?? isoDate(new Date()), athleteId: settings.athleteId };
-    const next: Settings = { ...settings, activeMeso: id, week: 1, onboarded: true, mode: g.mode ?? settings.mode, effort: g.effort ?? settings.effort, tms: g.tms ?? settings.tms };
-    await db.mesos.put(row);
-    await db.kv.put({ key: "library", value: lib });
-    await db.kv.put({ key: "split", value: g.split });
-    await db.settings.put({ ...next, key: "main" });
-    set({ mesos: [...mesos, row], library: lib, split: g.split, settings: next, openSession: null });
+    const r = activateProgram({ mesoIds: mesos.map((m) => m.id), library, settings }, build, isoDate(new Date()));
+    await db.mesos.put(r.meso);
+    await db.kv.put({ key: "library", value: r.library });
+    await db.kv.put({ key: "split", value: r.split });
+    await db.settings.put({ ...r.settings, key: "main" });
+    set({ mesos: [...mesos, r.meso], library: r.library, split: r.split, settings: r.settings, openSession: null });
   },
 
   setSettings(p) {

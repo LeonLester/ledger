@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isoDate } from "../lib/math";
 import { watch } from "../live";
 import { ClientProgram } from "./ClientProgram";
 import { FormReviews } from "./FormReviews";
@@ -100,9 +101,13 @@ function PendingProgram({ client, reload }: { client: ClientView; reload: () => 
   const pending = client.assignments.filter((a) => a.state === "sent");
   if (!pending.length) return null;
   const start = async (a: { id: string; name: string }) => {
-    if (!confirm(`Start ${a.name} for ${client.name}? It replaces their current program the next time they open the app. Their logged sessions stay.`)) return;
+    if (!confirm(`Start ${a.name} for ${client.name}? It becomes their current program now. Their logged sessions stay.`)) return;
     setBusy(a.id);
-    try { await api("/api/coach/assignments/start", { id: a.id }); say(`${a.name} will start for ${client.name} when they open the app`); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(""); }
+    try {
+      const r = await api<{ applied: boolean }>("/api/coach/assignments/start", { id: a.id, today: isoDate(new Date()) });
+      say(r.applied ? `${a.name} is now ${client.name}'s program` : `${a.name} will start for ${client.name} when they open the app`);
+      await reload();
+    } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
   return (
     <section className="panel stack" style={{ padding: 16, borderColor: "var(--yel)" }} aria-label="Program not started">

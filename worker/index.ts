@@ -4,6 +4,7 @@
 import { emailKey } from "./email";
 import { addDays, anchorOf, cleanSchedule, ics, planned, todayISO, type SplitRow } from "../src/lib/calendar";
 import { cleanUrl } from "../src/lib/url";
+import { activateProgram } from "../src/lib/activate";
 import { MAX_NOTE, SECTION_KEYS } from "../src/lib/notes";
 import { nightly, syncAll, syncClient, vaultOn, webhook } from "./vault";
 import { parseDays, reminderEvents, validTime, type Reminder, type ReminderKind } from "../src/lib/reminders";
@@ -851,14 +852,32 @@ async function handle(req: Request, env: Env): Promise<Response> {
       }
     }
     if (path === "/api/coach/assignments/start" && req.method === "POST") {
-      // The coach starts a sent program for the client: their app makes it the active program by itself the next time it is open.
-      const b = await body<{ id?: string }>();
-      const a = await db.prepare("SELECT id, client_id, state FROM assignments WHERE id = ? AND coach_id = ?").bind(String(b.id ?? ""), me.id).first<{ id: string; client_id: string; state: string }>();
+      // The coach starts a sent program for the client. It is made the active one right here, so the coach sees it at once.
+      // If the client is logging a session or has no settings yet, their app does it by itself the next time it is open.
+      const b = await body<{ id?: string; today?: string }>();
+      const a = await db.prepare("SELECT id, client_id, state, payload FROM assignments WHERE id = ? AND coach_id = ?").bind(String(b.id ?? ""), me.id).first<{ id: string; client_id: string; state: string; payload: string }>();
       if (!a) return fail(404, "Program not found.");
       if (a.state !== "sent") return fail(400, "The client already started that program.");
-      await db.prepare("UPDATE assignments SET auto = 1 WHERE id = ?").bind(a.id).run();
+      const later = async () => { await db.prepare("UPDATE assignments SET auto = 1 WHERE id = ?").bind(a.id).run(); await poke(env, a.client_id); return json({ ok: true, applied: false }); };
+      const get = async (kind: string, docId: string) => { const r = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = ? AND doc_id = ? AND deleted = 0").bind(a.client_id, kind, docId).first<{ data: string | null }>(); try { return r?.data ? JSON.parse(r.data) : null; } catch { return null; } };
+      const settings = await get("settings", "main");
+      if (!settings || typeof settings !== "object") return later();
+      const live = await db.prepare("SELECT 1 AS x FROM docs WHERE user_id = ? AND kind = 'sessions' AND deleted = 0 AND json_extract(data,'$.status') = 'active' AND json_extract(data,'$.started') > ? LIMIT 1").bind(a.client_id, Date.now() - 6 * 36e5).first();
+      if (live) return later();
+      let p: { meso?: any; split?: any; mode?: any; effort?: any; tms?: any; library?: Record<string, string> };
+      try { p = JSON.parse(a.payload); } catch { return later(); }
+      if (!p.meso || !Array.isArray(p.meso.weeks) || !Array.isArray(p.split)) return later();
+      const mesoIds = ((await db.prepare("SELECT doc_id FROM docs WHERE user_id = ? AND kind = 'mesos' AND deleted = 0").bind(a.client_id).all<{ doc_id: string }>()).results).map((r) => r.doc_id);
+      const library = (await get("kv", "library"))?.value ?? {};
+      const today = /^\d{4}-\d{2}-\d{2}$/.test(String(b.today ?? "")) ? String(b.today) : new Date().toISOString().slice(0, 10);
+      const r = activateProgram({ mesoIds, library, settings }, (mid) => ({ meso: { ...p.meso, id: mid }, split: p.split, mode: p.mode, effort: p.effort, tms: p.tms, muscles: p.library }), today);
+      const now = Date.now();
+      const put = (kind: string, docId: string, data: unknown) => db.prepare("INSERT INTO docs (user_id,kind,doc_id,data,ts,updated,deleted) VALUES (?,?,?,?,?,?,0) ON CONFLICT(user_id,kind,doc_id) DO UPDATE SET data=excluded.data, ts=excluded.ts, updated=excluded.updated, deleted=0").bind(a.client_id, kind, docId, JSON.stringify(data), now, now);
+      const mesoData = JSON.stringify(r.meso);
+      if (mesoData.length > MAX_DOC || JSON.stringify(r.library).length > MAX_DOC) return later();
+      await db.batch([put("mesos", r.id, r.meso), put("kv", "library", { key: "library", value: r.library }), put("kv", "split", { key: "split", value: r.split }), put("settings", "main", { ...r.settings, key: "main" }), db.prepare("UPDATE assignments SET state = 'accepted', auto = 0 WHERE id = ?").bind(a.id)]);
       await poke(env, a.client_id);
-      return json({ ok: true });
+      return json({ ok: true, applied: true });
     }
     if (path === "/api/coach/assign" && req.method === "POST") {
       const b = await body<{ clientId: string; name: string; payload: unknown; note?: string }>();
