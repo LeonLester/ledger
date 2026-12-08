@@ -536,7 +536,34 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .cal-day[data-today] .cal-num { background: var(--accent-fill); color: var(--accent-ink); }
 .cal-chips { display: grid; gap: 3px; min-width: 0; }
 .cal-chip { display: block; width: 100%; min-width: 0; padding: 2px 6px; border-radius: 6px; text-align: left; font-size: .72rem; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--s2); color: var(--dim); }
-.cal-chip[draggable=true], .cal-item[draggable=true] { cursor: grab; }
+.cal-chip[data-drag], .cal-item[data-drag], .cal-block[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cal-chip[data-lift], .cal-item[data-lift], .cal-block[data-lift] { opacity: .35; }
+.cal-ghost { position: fixed; z-index: 90; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--accent-fill); color: var(--accent-ink); font-size: .8rem; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-wk { display: grid; border: 1px solid var(--line); border-radius: 14px; background: var(--s1); overflow: hidden; --gut: 46px; }
+.cal-wk-head, .cal-wk-all { display: grid; grid-template-columns: var(--gut) repeat(7, minmax(0, 1fr)); }
+.cal-wk-head { border-bottom: 1px solid var(--line); }
+.cal-wk-head > div { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 2px; min-width: 0; border-left: 1px solid var(--line); }
+.cal-wk-head > div[data-today] b { background: var(--accent-fill); color: var(--accent-ink); }
+.cal-wk-head b { min-width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; font-size: .9rem; }
+.cal-wk-all { border-bottom: 1px solid var(--line-strong); }
+.cal-wk-all > span { padding: 6px 4px; text-align: right; align-self: center; }
+.cal-wk-all > div { display: grid; gap: 3px; align-content: start; min-height: 34px; padding: 4px; border-left: 1px solid var(--line); min-width: 0; transition: background .12s; }
+.cal-wk-all > div[data-over] { background: var(--accent-soft); }
+.cal-wk-body { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; }
+.cal-wk-in { position: relative; display: grid; grid-template-columns: var(--gut) repeat(7, minmax(0, 1fr)); }
+.cal-wk-hours { position: relative; }
+.cal-wk-hours span { position: absolute; right: 6px; transform: translateY(-50%); font-size: .68rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+.cal-wk-col { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hour) - 1px), var(--line) calc(var(--hour) - 1px), var(--line) var(--hour)); min-width: 0; }
+.cal-wk-col[data-today] { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+.cal-block { position: absolute; display: grid; align-content: start; gap: 1px; padding: 3px 6px; overflow: hidden; text-align: left; border-radius: 6px; font-size: .72rem; line-height: 1.25; border: 1px solid var(--s1); }
+.cal-block b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-block span { opacity: .8; font-size: .66rem; }
+.cal-block[data-s=done] { background: color-mix(in srgb, var(--grn) 22%, var(--s1)); color: var(--grn); }
+.cal-block[data-s=active] { background: var(--accent-fill); color: var(--accent-ink); }
+.cal-block[data-s=planned] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.cal-block[data-s=missed] { background: color-mix(in srgb, var(--yel) 18%, var(--s1)); color: var(--yel); }
+.cal-prev { position: absolute; left: 1px; right: 2px; pointer-events: none; display: grid; align-content: start; padding: 3px 6px; border-radius: 6px; border: 2px dashed var(--accent); background: var(--accent-soft); color: var(--accent); font-size: .72rem; }
+.cal-prev span { font-size: .66rem; }
 .cal-chip[data-s=done] { background: color-mix(in srgb, var(--grn) 16%, var(--s1)); color: var(--grn); }
 .cal-chip[data-s=active] { background: var(--accent-fill); color: var(--accent-ink); }
 .cal-chip[data-s=planned] { background: var(--accent-soft); color: var(--accent); }

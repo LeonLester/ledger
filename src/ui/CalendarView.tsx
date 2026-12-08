@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight, Download, ExternalLink, Play, Plus } from "lucide-react";
 import { useStore } from "../store";
 import { addDays, addMonths, anchorOf, byDate, cycleOf, diffDays, entriesBetween, googleLink, ics, isDate, isRolling, monthDays, place, planned, putPlanned, remove, shiftLater, todayISO, weekDays, addWorkout, type CalInput, type Entry } from "../lib/calendar";
@@ -11,6 +11,81 @@ import { CalendarLink } from "./CalendarLink";
 const WD = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays("2026-12-07", i));
 const go = (tab: string) => window.dispatchEvent(new CustomEvent("ledger:tab", { detail: tab }));
 const STATE: Record<Entry["state"], string> = { done: "Logged", active: "In progress", planned: "Planned", missed: "Missed" };
+
+const HOUR = 44, SNAP = 15;
+const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+/** Where a dragged workout is hovering: a day (month and list views), a time in a day's column, or a day's untimed strip. */
+type Hit = { date: string; kind: "day" | "grid" | "allday"; t?: string };
+
+/**
+ * Drag a workout with a mouse or, after a short press, a finger. Drop targets are elements with data-drop (the date) and data-kind.
+ * Pointer events instead of the browser's drag and drop, so it works on phones and in every browser.
+ */
+function useCalDrag(onDrop: (key: string, hit: Hit) => void) {
+  const [drag, setDrag] = useState<{ key: string; name: string; x: number; y: number } | null>(null);
+  const [hit, setHit] = useState<Hit | null>(null);
+  const quiet = useRef(false);
+  const cb = useRef(onDrop); cb.current = onDrop;
+  const begin = (ev: React.PointerEvent, key: string, name: string, offY: number) => {
+    if (ev.button !== 0 || !ev.isPrimary) return;
+    const touch = ev.pointerType !== "mouse";
+    const sx = ev.clientX, sy = ev.clientY;
+    let on = false, timer = 0, last: Hit | null = null;
+    const find = (x: number, y: number): Hit | null => {
+      for (const el of document.elementsFromPoint(x, y)) {
+        const d = (el as HTMLElement).dataset?.drop; if (!d) continue;
+        const kind = (el as HTMLElement).dataset.kind as Hit["kind"];
+        if (kind === "grid") { const r = el.getBoundingClientRect(); const m = Math.round(((y - offY - r.top) / HOUR * 60) / SNAP) * SNAP; return { date: d, kind, t: toTime(Math.max(0, Math.min(24 * 60 - SNAP, m))) }; }
+        return { date: d, kind };
+      }
+      return null;
+    };
+    const move = (m: PointerEvent) => {
+      if (!on) {
+        const dist = Math.hypot(m.clientX - sx, m.clientY - sy);
+        if (touch) { if (dist > 10) stop(); return; }
+        if (dist < 5) return;
+        on = true;
+      }
+      last = find(m.clientX, m.clientY); setHit(last); setDrag({ key, name, x: m.clientX, y: m.clientY });
+    };
+    const block = (t: TouchEvent) => { if (on) t.preventDefault(); };
+    const key_ = (k: KeyboardEvent) => { if (k.key === "Escape") { on = false; stop(); } };
+    const up = () => { const h = last, was = on; stop(); if (was) { quiet.current = true; setTimeout(() => { quiet.current = false; }, 60); if (h) cb.current(key, h); } };
+    function stop() {
+      clearTimeout(timer);
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("touchmove", block); window.removeEventListener("keydown", key_);
+      setDrag(null); setHit(null);
+    }
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", stop);
+    window.addEventListener("touchmove", block, { passive: false }); window.addEventListener("keydown", key_);
+    if (touch) timer = window.setTimeout(() => { on = true; try { navigator.vibrate?.(8); } catch { /* no vibration */ } setDrag({ key, name, x: sx, y: sy }); }, 320);
+  };
+  return { drag, hit, quiet, begin };
+}
+
+/** Side by side columns for workouts whose times overlap. */
+function lanes(xs: { key: string; s: number; en: number }[]) {
+  const out = new Map<string, { lane: number; n: number }>();
+  let cluster: typeof xs = [], end = 0;
+  const flush = () => {
+    const ends: number[] = [], ls = cluster.map((x) => { let l = ends.findIndex((e) => e <= x.s); if (l < 0) { l = ends.length; ends.push(x.en); } else ends[l] = x.en; return { x, l }; });
+    for (const { x, l } of ls) out.set(x.key, { lane: l, n: ends.length });
+    cluster = [];
+  };
+  for (const x of [...xs].sort((a, b) => a.s - b.s)) { if (cluster.length && x.s >= end) flush(); end = cluster.length ? Math.max(end, x.en) : x.en; cluster.push(x); }
+  if (cluster.length) flush();
+  return out;
+}
+
+const useWide = () => {
+  const q = typeof matchMedia === "undefined" ? null : matchMedia("(min-width: 760px)");
+  const [w, setW] = useState(!!q?.matches);
+  useEffect(() => { if (!q) return; const on = () => setW(q.matches); q.addEventListener("change", on); return () => q.removeEventListener("change", on); }, [q]);
+  return w;
+};
 
 /** The plan, your logged sessions and anything you added, on a calendar. Planned workouts can be moved, and sent to Google Calendar. */
 export function CalendarView() {
@@ -25,8 +100,8 @@ export function CalendarView() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [drag, setDrag] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  const wide = useWide();
+  const mins = schedule.mins ?? 75;
 
   const days = view === "month" ? monthDays(cursor) : weekDays(cursor);
   const list = useMemo(() => entriesBetween(inp, days[0], days[days.length - 1]), [inp, days[0], days[days.length - 1]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,12 +112,17 @@ export function CalendarView() {
   const title = view === "month" ? fmt(cursor, { month: "long", year: "numeric" }) : `${fmt(days[0], { day: "numeric", month: "short" })} - ${fmt(days[6], { day: "numeric", month: "short", year: "numeric" })}`;
   const rolling = !!meso && isRolling(meso);
 
-  const dropOn = (d: string) => {
-    const e = drag ? planned(inp).placed.find((x) => x.key === drag) : undefined;
-    setDrag(null); setOver(null);
-    if (!e || e.date === d) return;
-    saveSchedule(place(schedule, e, { d })); say(`${e.name} moved to ${dayShort(d)}`);
+  const dropOn = (key: string, h: Hit) => {
+    const e = planned(inp).placed.find((x) => x.key === key);
+    if (!e) return;
+    const t = h.kind === "grid" ? h.t : h.kind === "allday" ? null : undefined;
+    if (h.date === e.date && (t === undefined || t === (e.time ?? schedule.t ?? null))) return;
+    saveSchedule(place(schedule, e, t === undefined ? { d: h.date } : { d: h.date, t }));
+    say(`${e.name} moved to ${dayShort(h.date)}${t ? ` at ${t}` : ""}`);
   };
+  const { drag, hit, quiet, begin: grab } = useCalDrag(dropOn);
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (view === "week" && wide && grid.current) grid.current.scrollTop = 6.5 * HOUR; }, [view, wide, cursor]);
   const begin = (e: Entry) => {
     if (e.sessionId) useStore.setState({ openSession: e.sessionId });
     else if (e.planId && e.week) { startSession(e.week, e.name); saveSchedule(remove(schedule, e)); }
@@ -54,8 +134,9 @@ export function CalendarView() {
   const item = (e: Entry, wide: boolean) => {
     const can = !e.sessionId;
     return (
-      <button key={e.key} className={wide ? "cal-item" : "cal-chip"} data-s={e.state} draggable={can} onDragStart={(ev) => { if (!can) return; setDrag(e.key); ev.dataTransfer.setData("text/plain", e.key); ev.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { setDrag(null); setOver(null); }}
-        aria-label={`${e.name}, ${STATE[e.state]}, ${dayLong(e.date)}`} onClick={(ev) => { ev.stopPropagation(); setSel(e.date); setOpen(e.key); }}>
+      <button key={e.key} className={wide ? "cal-item" : "cal-chip"} data-s={e.state} data-drag={can || undefined} data-lift={drag?.key === e.key || undefined}
+        onPointerDown={(ev) => { if (can) grab(ev, e.key, e.name, mins / 120 * HOUR); }} onContextMenu={(ev) => { if (can) ev.preventDefault(); }}
+        aria-label={`${e.name}, ${STATE[e.state]}, ${dayLong(e.date)}`} onClick={(ev) => { ev.stopPropagation(); if (quiet.current) return; setSel(e.date); setOpen(e.key); }}>
         {wide ? <>
           <span className="cal-name"><b>{e.name}</b><span className="faint xs">{[e.time, e.detail && e.state !== "done" ? e.detail : e.extra ? "Added by you" : "", e.moved ? "Moved" : ""].filter(Boolean).join(" · ")}</span></span>
           <span className={`pill ${e.state === "done" ? "ok" : e.state === "missed" ? "warn" : e.state === "active" ? "acc" : ""}`}>{STATE[e.state]}</span>
@@ -66,13 +147,56 @@ export function CalendarView() {
   const cell = (d: string, wide: boolean) => {
     const xs = by.get(d) ?? [];
     return (
-      <div key={d} className={wide ? "cal-row" : "cal-day"} data-today={d === today || undefined} data-sel={(!wide && d === sel) || undefined} data-out={(!wide && d.slice(0, 7) !== month) || undefined} data-over={over === d || undefined}
-        onDragOver={(ev) => { if (drag) { ev.preventDefault(); if (over !== d) setOver(d); } }} onDrop={(ev) => { ev.preventDefault(); dropOn(d); }} onDragLeave={() => over === d && setOver(null)}
+      <div key={d} className={wide ? "cal-row" : "cal-day"} data-drop={d} data-kind="day" data-today={d === today || undefined} data-sel={(!wide && d === sel) || undefined} data-out={(!wide && d.slice(0, 7) !== month) || undefined} data-over={(drag && hit?.date === d) || undefined}
         {...(wide ? {} : { onClick: () => setSel(d) })}>
         {wide
           ? <><div className="cal-rowhead"><b>{fmt(d, { weekday: "short" })}</b><span className="num">{fmt(d, { day: "numeric", month: "short" })}</span>{d === today && <span className="pill acc">Today</span>}<button className="btn ghost icon sm" style={{ marginLeft: "auto" }} aria-label={`Add a workout on ${dayLong(d)}`} onClick={() => setAdding(d)}><Plus size={18} /></button></div>
             <div className="cal-items">{xs.map((e) => item(e, true))}{xs.length === 0 && <span className="faint xs">Nothing planned</span>}</div></>
           : <><button className="cal-num num" aria-pressed={d === sel} aria-label={`${dayLong(d)}${xs.length ? `, ${xs.length} ${xs.length === 1 ? "workout" : "workouts"}` : ""}`} onClick={() => setSel(d)}>{Number(d.slice(8))}</button><div className="cal-chips">{xs.slice(0, 3).map((e) => item(e, false))}{xs.length > 3 && <span className="faint xs">+{xs.length - 3}</span>}</div></>}
+      </div>
+    );
+  };
+
+  /** The week as hours down and days across, like Google Calendar. Drag a block to another day or time. */
+  const weekGrid = () => {
+    const at = (e: Entry) => (e.sessionId ? e.time : e.time ?? schedule.t) ?? undefined;
+    const block = (e: Entry, l: { lane: number; n: number }) => {
+      const s = toMin(at(e)!), len = Math.min(mins, 24 * 60 - s), can = !e.sessionId;
+      return (
+        <button key={e.key} className="cal-block" data-s={e.state} data-drag={can || undefined} data-lift={drag?.key === e.key || undefined}
+          style={{ top: s / 60 * HOUR, height: Math.max(22, len / 60 * HOUR - 2), left: `calc(${l.lane / l.n * 100}% + 1px)`, width: `calc(${100 / l.n}% - 3px)` }}
+          onPointerDown={(ev) => { if (can) grab(ev, e.key, e.name, ev.clientY - (ev.currentTarget as HTMLElement).getBoundingClientRect().top); }} onContextMenu={(ev) => { if (can) ev.preventDefault(); }}
+          aria-label={`${e.name}, ${STATE[e.state]}, ${dayLong(e.date)} at ${at(e)}`} onClick={(ev) => { ev.stopPropagation(); if (quiet.current) return; setSel(e.date); setOpen(e.key); }}>
+          <b>{e.name}</b><span>{at(e)}{e.moved ? " · Moved" : ""}</span>
+        </button>
+      );
+    };
+    return (
+      <div className="cal-wk" role="group" aria-label={title}>
+        <div className="cal-wk-head">
+          <span />
+          {days.map((d) => <div key={d} data-today={d === today || undefined}><span className="faint xs">{fmt(d, { weekday: "short" })}</span><b className="num">{Number(d.slice(8))}</b><button className="btn ghost icon sm" aria-label={`Add a workout on ${dayLong(d)}`} onClick={() => setAdding(d)}><Plus size={16} /></button></div>)}
+        </div>
+        <div className="cal-wk-all">
+          <span className="faint xs">No time</span>
+          {days.map((d) => <div key={d} data-drop={d} data-kind="allday" data-over={(drag && hit?.kind === "allday" && hit.date === d) || undefined}>{(by.get(d) ?? []).filter((e) => !at(e)).map((e) => item(e, false))}</div>)}
+        </div>
+        <div className="cal-wk-body" ref={grid}>
+          <div className="cal-wk-in" style={{ height: 24 * HOUR }}>
+            <div className="cal-wk-hours">{Array.from({ length: 23 }, (_, i) => <span key={i} style={{ top: (i + 1) * HOUR }}>{toTime((i + 1) * 60)}</span>)}</div>
+            {days.map((d) => {
+              const xs = (by.get(d) ?? []).filter((e) => at(e));
+              const lay = lanes(xs.map((e) => ({ key: e.key, s: toMin(at(e)!), en: Math.min(24 * 60, toMin(at(e)!) + Math.max(mins, 30)) })));
+              const over = drag && hit?.kind === "grid" && hit.date === d ? hit : null;
+              return (
+                <div key={d} className="cal-wk-col" data-drop={d} data-kind="grid" data-today={d === today || undefined} data-over={over ? "1" : undefined} style={{ ["--hour" as string]: `${HOUR}px` }}>
+                  {xs.map((e) => block(e, lay.get(e.key)!))}
+                  {over && <div className="cal-prev" style={{ top: toMin(over.t!) / 60 * HOUR, height: Math.max(22, mins / 60 * HOUR - 2) }}><b>{drag!.name}</b><span>{over.t}</span></div>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     );
   };
@@ -102,9 +226,10 @@ export function CalendarView() {
             {selected.length === 0 ? <p className="dim small">{sel < today ? "Nothing was logged on this day." : "Nothing planned. Add a workout or drag one here from another day."}</p> : <div className="stack" style={{ gap: 8 }}>{selected.map((e) => item(e, true))}</div>}
           </section>
         </>
-        : <div className="stack" style={{ gap: 8 }}>{days.map((d) => cell(d, true))}</div>}
+        : wide ? weekGrid() : <div className="stack" style={{ gap: 8 }}>{days.map((d) => cell(d, true))}</div>}
 
-      <p className="faint xs">{rolling ? `This program repeats every ${cycleOf(meso!)} days, so its sessions drift across the weekdays. ` : ""}Tap a workout to start it, move it, or add it to Google Calendar.{!isNative && " On a computer you can also drag a planned workout to another day."}</p>
+      <p className="faint xs">{rolling ? `This program repeats every ${cycleOf(meso!)} days, so its sessions drift across the weekdays. ` : ""}Tap a workout to start it, move it, or add it to Google Calendar. Drag a planned workout to another {view === "week" && wide ? "day or time" : "day"}{" "}(on a phone, press and hold first).</p>
+      {drag && <div className="cal-ghost" style={{ left: drag.x + 14, top: drag.y + 14 }}>{drag.name}{hit?.kind === "grid" && hit.t ? ` · ${hit.t}` : ""}</div>}
       <CalendarLink />
 
       {live && <WorkoutSheet e={live} inp={inp} onClose={() => setOpen(null)} onStart={() => begin(live)} />}
