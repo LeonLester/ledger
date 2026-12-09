@@ -20,3 +20,8 @@ marketing/
 public/mediapipe
 .test-*.mjs
 .test-vault.zip
+
+# graphify
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/manifest.json

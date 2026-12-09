@@ -1,0 +1,18 @@
+# Build output, native shell, generated and marketing assets: not useful for navigating the code
+android/
+brag-output/
+marketing/
+www/
+dist/
+public/
+.wrangler/
+.impeccable/
+.github/
+graphify-out/
+.test-*
+*.png
+*.jpg
+*.mp4
+*.wav
+*.zip
+src/data/seed*.json
