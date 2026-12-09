@@ -7,7 +7,6 @@ import { startI18n } from "./i18n";
 import "./styles.css";
 
 if (!isNative) registerSW({ immediate: true });
-startI18n();
 /** Reports uncaught errors to the Worker log so crashes are seen before a client has to describe them. */
 let reported = 0;
 const report = (msg: string, stack = "") => {
@@ -16,4 +15,4 @@ const report = (msg: string, stack = "") => {
 };
 window.addEventListener("error", (e) => report(e.message, e.error?.stack));
 window.addEventListener("unhandledrejection", (e) => report(String((e.reason as Error)?.message ?? e.reason), (e.reason as Error)?.stack));
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+void startI18n().then(() => createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>));

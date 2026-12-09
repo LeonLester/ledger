@@ -9,7 +9,6 @@ export interface Pr { kind: PrKind; exercise: string; ex: number; set: number; t
 export const PR_LABEL: Record<PrKind, string> = { weight: "Weight PR", rep: "Rep PR", e1rm: "e1RM PR", bwband: "At this bodyweight", relative: "Relative PR" };
 
 interface Row { w: number; ow: number; reps: number; e1: number | null; bw: number | null }
-const kgOf = (e: ExLog, w: number) => (e.unit === "lb" ? w * LB : w);
 
 export function bwAt(bodyweight: BodyWeight[], date: string | null): number | null {
   if (!date || !bodyweight.length) return null;

@@ -6,7 +6,7 @@ import { sessionPrs } from "../src/lib/pr.ts";
 import { parseSets } from "../src/lib/sheet.ts";
 import { linkPrev, joinPrev, relabel, runs, roundOrder, muscleColor } from "../src/lib/groups.ts";
 import { sampleYear } from "../src/data/sampleYear.ts";
-import { tr as gr } from "../src/i18n/index.ts";
+import { tr as gr, loadGreek } from "../src/i18n/index.ts";
 import { rirForType, DEFAULT_RIR_TYPES } from "../src/lib/rir.ts";
 import { kgLoad, bestE1rm } from "../src/lib/math.ts";
 import { setsPerMuscle } from "../src/lib/selectors.ts";
@@ -16,6 +16,8 @@ import { repsText } from "../src/lib/selectors.ts";
 import { volumeOf, setsForWeek, rampTargets, suggestSets, diffSets } from "../src/lib/volplan.ts";
 import { expand, expandLayouts } from "../src/lib/expand.ts";
 import { setFormulas, est1rm, weightForReps, checkFormula, compile, score, parseWarm } from "../src/lib/formulas.ts";
+
+await loadGreek();
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };

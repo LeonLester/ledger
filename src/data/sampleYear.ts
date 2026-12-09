@@ -1,5 +1,6 @@
 import { CAT } from "./catalog";
 import { buildSplit, TEMPLATES, WEEKDAYS, type Opts, type Template } from "./templates";
+import { todayISO as iso } from "../lib/calendar";
 import type { BodyWeight, ExLog, Meso, Session, SetLog } from "../types";
 
 /** Typical working loads for a mid-level lifter at the start of the year, in kg. 0 means bodyweight. */
@@ -15,7 +16,6 @@ const START: Record<string, number> = {
 const COMPOUND = /Squat|Press|Row|Deadlift|Thrust|Pulldown|Pull-Up|Dip|Lunge|Good Morning/;
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
 export const SAMPLE_OPTS = (t: Template): Opts => (t.id === "ul-x-y" ? { freq: 3, upper: 3, lower: 2 } : { freq: 3, upper: 2, lower: 2 });

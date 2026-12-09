@@ -1,9 +1,17 @@
-import { EL, EL_PATTERNS } from "./el";
+type Dict = typeof import("./el");
+/** Greek text is a separate chunk, fetched only when the app is set to Greek. */
+let EL: Dict["EL"] = {};
+let EL_PATTERNS: Dict["EL_PATTERNS"] = [];
 
 export type Lang = "en" | "el";
 const KEY = "ledger.lang";
 export const getLang = (): Lang => { try { return localStorage.getItem(KEY) === "el" ? "el" : "en"; } catch { return "en"; } };
 export function setLang(l: Lang) { try { localStorage.setItem(KEY, l); } catch { /* storage blocked */ } location.reload(); }
+
+/** A text in both languages: [English, Greek]. */
+export type L = readonly [en: string, el: string];
+/** The English or Greek text, by the language chosen in the app. */
+export const tl = (l: L): string => (getLang() === "el" ? l[1] : l[0]);
 
 /** Greek for one piece of UI text, or the text itself when nothing matches. Spaces around it are kept. */
 export function tr(text: string): string {
@@ -53,9 +61,13 @@ function walk(root: Node) {
   for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === Node.ELEMENT_NODE && ["SCRIPT", "STYLE"].includes((n as Element).tagName)) continue; fixNode(n); }
 }
 
+/** Fetches the Greek text. Needed before `tr` can translate anything. */
+export async function loadGreek() { ({ EL, EL_PATTERNS } = await import("./el")); }
+
 /** Greek works by translating what React renders, so every screen is covered and unknown text stays English. */
-export function startI18n() {
+export async function startI18n() {
   if (getLang() !== "el") return;
+  await loadGreek();
   document.documentElement.lang = "el";
   const nativeConfirm = window.confirm.bind(window), nativeAlert = window.alert.bind(window);
   window.confirm = (m?: string) => nativeConfirm(m ? tr(m) : m);

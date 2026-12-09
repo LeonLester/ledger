@@ -136,7 +136,6 @@ export const PROGRAMS: Program[] = [
     },
   },
 ];
-export const programById = (id: string) => PROGRAMS.find((p) => p.id === id)!;
 export const trainingMaxes = (p: Program, m: Maxes): NonNullable<Generated["tms"]> => ({
   squat: Math.round((m.squat * p.tmFactor) / 2.5) * 2.5, bench: Math.round((m.bench * p.tmFactor) / 2.5) * 2.5,
   deadlift: Math.round((m.deadlift * p.tmFactor) / 2.5) * 2.5, ohp: Math.round((m.ohp * p.tmFactor) / 2.5) * 2.5,

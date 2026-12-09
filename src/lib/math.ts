@@ -58,4 +58,4 @@ export function warmups(work: number, inc: number) {
   return steps.map(([p, r]) => ({ weight: Math.max(inc, Math.round((work * p) / inc) * inc), reps: r }));
 }
 /** The calendar date on the device's clock. toISOString would give the UTC date, which is yesterday for a late night or early morning session. */
-export function isoDate(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+export { todayISO as isoDate } from "./calendar";

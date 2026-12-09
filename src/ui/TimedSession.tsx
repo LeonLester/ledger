@@ -3,7 +3,7 @@ import { ArrowLeft, Copy, Pause, Pencil, Play, Plus, SkipForward, Square, Trash2
 import { useStore } from "../store";
 import type { TimedBlock } from "../types";
 import { beep, buzz, primeAlarm, ringNow } from "../native";
-import { blockSec, clock, newBlock, parseClock, phaseAt, phases, spoken } from "../lib/timed";
+import { blockSec, clock, newBlock, phaseAt, phases, spoken } from "../lib/timed";
 import { ALL_METRICS, CARDIO_MODES, METRICS, lastResult, modeOf, paceOf, resultLine, speedOf, type BlockResult, type MetricKey } from "../lib/cardio";
 import { DecBox, IntBox, Sheet, TimeBox } from "./common";
 

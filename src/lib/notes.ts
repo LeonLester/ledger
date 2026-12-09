@@ -9,7 +9,6 @@ export const NOTE_SECTIONS = [
   { key: "sleep", label: "Sleep", hint: "Hours, quality, schedule, what disturbs it." },
   { key: "other", label: "Other", hint: "Anything else worth remembering." },
 ] as const;
-export type NoteSection = (typeof NOTE_SECTIONS)[number]["key"];
 export const SECTION_KEYS: string[] = NOTE_SECTIONS.map((s) => s.key);
 export const MAX_NOTE = 8000;
 export interface ClientNote { id: string; section: string; body: string; created: number; updated: number }

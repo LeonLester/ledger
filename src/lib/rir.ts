@@ -15,4 +15,3 @@ export function rirForType(t: RirType, week: number, weeks: number, deload: bool
   return Math.round(t.start + ((t.end - t.start) * (week - 1)) / Math.max(1, build - 1));
 }
 
-export const typeOf = (types: RirType[] | undefined, id: string | undefined) => (id ? (types ?? DEFAULT_RIR_TYPES).find((t) => t.id === id) : undefined);

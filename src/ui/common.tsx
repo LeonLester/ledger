@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Check, ChevronDown, MoreVertical, X } from "lucide-react";
 import { clock, parseClock } from "../lib/timed";
+
+/** A screen part that loads on first use. Shows nothing while it loads, which suits sheets and editors that open on a tap. */
+export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>) {
+  const Part = lazy(() => load().then((c) => ({ default: c }))) as ComponentType<any>;
+  return (p: P) => <Suspense fallback={null}><Part {...p} /></Suspense>;
+}
 
 /** A view choice that is remembered per screen, so coming back to Progress or More opens where you were. */
 export function useView<T extends string>(key: string, first: T, valid: readonly T[]): [T, (v: T) => void] {

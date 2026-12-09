@@ -1,4 +1,4 @@
-import type { Adjustment, ExLog, ProgKind, ExerciseDef, Feedback, Meso, PlanItem, PlanSession, Session } from "../types";
+import type { Adjustment, ExLog, ProgKind, ExerciseDef, Meso, PlanItem, PlanSession, Session } from "../types";
 import { defaultIncrement, topSet, workedSets } from "./math";
 import { coarse } from "./muscles";
 
@@ -125,8 +125,5 @@ export function weekTarget(muscle: string, week: number, targets: Record<string,
 }
 export function mrvFor(muscle: string, landmarks: Record<string, { mrv: number | null }>) {
   return landmarks[coarse(muscle)]?.mrv ?? null;
-}
-export function pendingFeedbackFor(fb: Feedback[], muscles: string[]) {
-  return fb.filter((f) => f.soreness == null && f.state === "pending" && muscles.includes(f.muscle));
 }
 export type { Session };

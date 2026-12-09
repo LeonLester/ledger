@@ -47,7 +47,6 @@ export interface TimedBlock {
 }
 /** a saved list of blocks that can be started again */
 export interface Routine { id: string; name: string; blocks: TimedBlock[] }
-export interface Muscle3 { pump: number; workload: number }
 export interface Session {
   id: string; athleteId: string; meso: string; week: number; name: string;
   date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** an out-of-program session, added by the lifter (travel, a different gym) */ extra?: boolean; /** name of the planned session this one stands in for */ replaces?: string; /** note for the whole session */ note?: string; /** seconds of rest after each set, for this whole session */ rest?: number;

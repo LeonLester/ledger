@@ -220,7 +220,3 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
 }
 
 /** every muscle name in the library, primary or contributing, for pickers */
-export function useAllMuscles() {
-  const library = useStore((s) => s.library);
-  return useMemo(() => [...new Set(Object.values(library).flatMap((d) => [d.muscle, ...Object.keys(d.contrib ?? {})]))].sort(), [library]);
-}

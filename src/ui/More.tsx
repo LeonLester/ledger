@@ -7,7 +7,7 @@ import { sessionDate, sortSessions } from "../lib/selectors";
 import { DecBox, Fold, IntBox, MODE_NAMES, ModeMenu, Seg, useView } from "./common";
 import { SamplePicker } from "./Samples";
 import { FitNotesImport } from "./FitNotesImport";
-import { DEFAULT_WARM, E1RM_LABEL, E1RM_TEXT, SCORE_LABEL, checkFormula, est1rm, formulas, parseWarm, warmText, compile, type E1rmKey, type ScoreKey } from "../lib/formulas";
+import { DEFAULT_WARM, E1RM_LABEL, E1RM_TEXT, SCORE_LABEL, checkFormula, est1rm, parseWarm, warmText, compile, type E1rmKey, type ScoreKey } from "../lib/formulas";
 import { api } from "../api";
 import { LINK_PAGE, connectMealcost, disconnectMealcost, syncMealcost, useMealcost } from "../mealcost";
 import { joinCoach, logout, syncNow, useSync } from "../sync";
@@ -163,7 +163,7 @@ function FormulaSettings() {
 
 export function More() {
   const st = useStore();
-  const { settings, setSettings, library, sessions, split, muscleOf } = st;
+  const { settings, setSettings, sessions, split, muscleOf } = st;
   const [view, setView] = useView("more", "profile", ["profile", "training", "data"] as const);
   const [samples, setSamples] = useState(false);
   const [dl, setDl] = useState(false);
@@ -172,7 +172,6 @@ export function More() {
   const showAll = useShowAdvanced(acct.user);
   const setAdv = useAdvanced((x) => x.set);
   const file = useRef<HTMLInputElement>(null);
-  const muscles = [...new Set(Object.values(library).map((d) => d.muscle))].sort();
   const dated = sortSessions(sessions).map((s) => ({ s, d: sessionDate(s, settings.mesoStart, split) }));
   const undated = dated.filter((x) => !x.d).length;
 

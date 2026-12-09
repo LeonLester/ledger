@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Video } from "lucide-react";
 import { useStore } from "../store";
 import { analyze, PLATE_M, Tracker, type Analysis, type Pt } from "../lib/barpath";

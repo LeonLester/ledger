@@ -78,7 +78,6 @@ onRowChange((kind, id) => {
 });
 
 const table = (k: SyncKind) => db.table(k);
-const dbKey = (k: SyncKind) => (k === "settings" || k === "kv" ? "key" : "id");
 
 export async function markAllDirty() {
   const now = Date.now();

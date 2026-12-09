@@ -1,10 +1,9 @@
-import { getLang } from "../i18n";
+import { tl, type L } from "../i18n";
+
+export { tl };
+export type { L };
 
 /** Words and answers for the Learn screen. Every text is [English, Greek]. Terms with letters (RIR, e1RM) stay in Latin letters in Greek, as in the coach's guides. */
-export type L = readonly [en: string, el: string];
-
-/** The English or Greek text, by the language chosen in the app. */
-export const tl = (l: L): string => (getLang() === "el" ? l[1] : l[0]);
 
 export type TermGroup = "effort" | "progress" | "volume" | "training" | "strength";
 export const GROUPS: { id: TermGroup; name: L }[] = [
@@ -216,8 +215,5 @@ export const T = {
   top: ["Top of range", "Άνω όριο"] as L, up: ["Weight up", "Ανεβαίνει το βάρος"] as L, big: ["Step too big", "Πολύ μεγάλο βήμα"] as L,
   faqSub: ["Quick answers to what clients ask most.", "Γρήγορες απαντήσεις σε ό,τι ρωτούν συχνότερα οι πελάτες."] as L,
   illus: ["All numbers are examples, not real client data.", "Όλοι οι αριθμοί είναι ενδεικτικά παραδείγματα και όχι πραγματικά δεδομένα πελάτη."] as L,
-  promptTitle: ["New here? Read the quick guide", "Νέος εδώ; Διάβασε τον σύντομο οδηγό"] as L,
-  promptText: ["Five minutes on RIR, how weight goes up and what the words in the app mean.", "Πέντε λεπτά για το RIR, πώς ανεβαίνει το βάρος και τι σημαίνουν οι λέξεις στην εφαρμογή."] as L,
-  promptOpen: ["Open the guide", "Άνοιξε τον οδηγό"] as L,
   what: ["What is RIR?", "Τι είναι το RIR;"] as L,
 };

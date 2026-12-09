@@ -7,7 +7,6 @@ import { More } from "./More";
 import { Welcome } from "./Programs";
 import { canUpdate, checkUpdate, isNative, ringNow, scheduleRest, syncSystemBars } from "../native";
 import { Auth } from "./Auth";
-import { Landing } from "./Landing";
 import { Component, type ReactNode } from "react";
 import { startAssignment } from "../lib/assign";
 import { scheduleReminders } from "../native";
@@ -15,7 +14,7 @@ import { dismissNotice, logout, markSeen, noticesOf, resume, setAfterPull, unrea
 import { ConsentGate, SyncChip, VerifyBanner, needsConsent, useVerifyLink } from "./Account";
 import { SIMPLE_TABS, useShowAdvanced } from "../lib/mode";
 import { syncMealcost } from "../mealcost";
-import { T, tl } from "../data/learn";
+import { tl, type L } from "../i18n";
 
 /** Screens that are not the first thing you see load on demand, so the log opens sooner on a slow phone. */
 const Progress = lazy(() => import("./Progress").then((m) => ({ default: m.Progress })));
@@ -23,6 +22,7 @@ const Coach = lazy(() => import("./Coach").then((m) => ({ default: m.Coach })));
 const LibraryHub = lazy(() => import("./Tools").then((m) => ({ default: m.LibraryHub })));
 const Learn = lazy(() => import("./Learn").then((m) => ({ default: m.Learn })));
 const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
+const Landing = lazy(() => import("./Landing").then((m) => ({ default: m.Landing })));
 
 const TABS = [
   { id: "train", label: "Train", Icon: Dumbbell }, { id: "plan", label: "Plan", Icon: CalendarRange },
@@ -101,14 +101,20 @@ function CoachNotices({ tab, go }: { tab: string; go: (t: TabId) => void }) {
   );
 }
 
+const PROMPT: Record<"title" | "text" | "open", L> = {
+  title: ["New here? Read the quick guide", "Νέος εδώ; Διάβασε τον σύντομο οδηγό"],
+  text: ["Five minutes on RIR, how weight goes up and what the words in the app mean.", "Πέντε λεπτά για το RIR, πώς ανεβαίνει το βάρος και τι σημαίνουν οι λέξεις στην εφαρμογή."],
+  open: ["Open the guide", "Άνοιξε τον οδηγό"],
+};
+
 /** A new client is sent to the guide once: it stays until they open it or put it off. */
 function LearnPrompt({ go }: { go: () => void }) {
   const setSettings = useStore((s) => s.setSettings);
   return (
-    <div className="panel row between wrap" style={{ padding: 12, gap: 8, marginBottom: 16, borderColor: "var(--accent)" }} role="region" aria-label={tl(T.promptTitle)}>
-      <div className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0, flex: "1 1 220px" }}><BookOpen size={18} color="var(--accent)" style={{ flex: "none" }} /><div style={{ minWidth: 0 }}><b>{tl(T.promptTitle)}</b><div className="dim small">{tl(T.promptText)}</div></div></div>
+    <div className="panel row between wrap" style={{ padding: 12, gap: 8, marginBottom: 16, borderColor: "var(--accent)" }} role="region" aria-label={tl(PROMPT.title)}>
+      <div className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0, flex: "1 1 220px" }}><BookOpen size={18} color="var(--accent)" style={{ flex: "none" }} /><div style={{ minWidth: 0 }}><b>{tl(PROMPT.title)}</b><div className="dim small">{tl(PROMPT.text)}</div></div></div>
       <div className="row" style={{ gap: 4 }}>
-        <button className="btn sm primary" onClick={go}>{tl(T.promptOpen)}</button>
+        <button className="btn sm primary" onClick={go}>{tl(PROMPT.open)}</button>
         <button className="btn ghost icon sm" aria-label="Dismiss" onClick={() => setSettings({ learn: "later" })}><X size={16} /></button>
       </div>
     </div>
@@ -199,7 +205,7 @@ export function App() {
     const mq = window.matchMedia("(prefers-color-scheme: dark)"); const on = () => syncSystemBars(settings.theme); mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, [settings.theme]);
-  if (phase === "out") return <>{entry ? <Auth initialMode={entry} onBack={landingOk ? () => setEntry(null) : undefined} /> : <Landing go={setEntry} />}{toast && <div className="toast" role="status">{toast}</div>}</>;
+  if (phase === "out") return <>{entry ? <Auth initialMode={entry} onBack={landingOk ? () => setEntry(null) : undefined} /> : <Suspense fallback={null}><Landing go={setEntry} /></Suspense>}{toast && <div className="toast" role="status">{toast}</div>}</>;
   if (phase === "booting" || !ready) return <div className="main"><h1>Ledger</h1><p className="sub">Loading your log</p></div>;
   if (needsConsent(user)) return <ConsentGate />;
   const noProgram = !settings.onboarded || mesos.length === 0;

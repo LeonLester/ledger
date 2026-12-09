@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
-import { Combo, Fold, IntBox } from "./common";
-import { ExerciseEditor, useAllMuscles } from "./Library";
+import { Combo, Fold, IntBox, lazyPart } from "./common";
+import { useAllMuscles } from "./useAllMuscles";
+
+const ExerciseEditor = lazyPart(() => import("./Library").then((m) => m.ExerciseEditor));
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Layers, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
 import { joinPrev, linkPrev, muscleColor, prefix, runs } from "../lib/groups";
 import { DEFAULT_RIR_TYPES, rirForType } from "../lib/rir";
@@ -21,7 +23,6 @@ const copyName = (name: string, taken: string[]) => {
   for (let n = 2; used.has(out.toLowerCase()); n++) out = `${base} ${n}`;
   return out;
 };
-const num = (v: string, d: number | null) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
 
 /** Exercise name field with a solid suggestion list you can walk with the arrow keys. */
 export function ExerciseInput({ names, value, onPick }: { names: string[]; value: string; onPick: (v: string) => void }) {

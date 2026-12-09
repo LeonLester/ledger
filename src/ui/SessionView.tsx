@@ -2,11 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
-import { TechSheet } from "./Technique";
-import { LeverSheet } from "./Lever";
 import { summarize } from "../lib/lever";
 import { extraLoad, pickVariant, r1, resFit, trueRes, variantOf, variantText, weightFor, withVariant } from "../lib/mech";
-import { MachineSheet } from "./Machines";
 import { useStore } from "../store";
 import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
@@ -19,9 +16,14 @@ import { FormVideos } from "./FormVideos";
 import { FormBeforeSession } from "./Reminders";
 import { hostOf, openLink } from "../lib/links";
 import type { ExLog, SetLog } from "../types";
-import { IntBox, Seg, Sheet, TimeBox } from "./common";
+import { IntBox, Seg, Sheet, TimeBox, lazyPart } from "./common";
 import { openLearn } from "../lib/learnNav";
-import { ExerciseEditor, useAllMuscles } from "./Library";
+import { useAllMuscles } from "./useAllMuscles";
+
+const TechSheet = lazyPart(() => import("./Technique").then((m) => m.TechSheet));
+const LeverSheet = lazyPart(() => import("./Lever").then((m) => m.LeverSheet));
+const MachineSheet = lazyPart(() => import("./Machines").then((m) => m.MachineSheet));
+const ExerciseEditor = lazyPart(() => import("./Library").then((m) => m.ExerciseEditor));
 
 const clock = (ms: number) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`; };
 
