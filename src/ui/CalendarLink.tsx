@@ -10,7 +10,9 @@ export function CalendarLink() {
   const { schedule, saveSchedule, say } = useStore();
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { let on = true; api<{ url: string | null }>("/api/cal").then((r) => on && setUrl(r.url)).catch(() => on && setUrl(undefined)); return () => { on = false; }; }, []);
+  /** the calendar your coach keeps for you, if they made one */
+  const [coach, setCoach] = useState<{ url: string; name: string | null } | null>(null);
+  useEffect(() => { let on = true; api<{ url: string | null; coachUrl?: string | null; coachName?: string | null }>("/api/cal").then((r) => { if (!on) return; setUrl(r.url); setCoach(r.coachUrl ? { url: r.coachUrl, name: r.coachName ?? null } : null); }).catch(() => on && setUrl(undefined)); return () => { on = false; }; }, []);
   const call = async (method: "POST" | "DELETE", done: string) => {
     setBusy(true);
     try { const r = await api<{ url: string | null }>("/api/cal", {}, method); setUrl(r.url); say(done); } catch (e) { say((e as Error).message); }
@@ -20,6 +22,14 @@ export function CalendarLink() {
   const mins = schedule.mins ?? 75;
   return (
     <Fold title="Google Calendar" hint="Your usual time, and a link to subscribe">
+      {coach && <div className="stack" style={{ gap: 8 }}>
+        <b className="small">{coach.name ? `${coach.name}'s calendar for you` : "Your coach's calendar for you"}</b>
+        <p className="dim small">Check-ins, form video days and your reminders, set by your coach. Add it to Google Calendar once and it keeps itself up to date. It is separate from your workouts below.</p>
+        <div className="row wrap">
+          <button className="btn" onClick={() => void openUrl(`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(coach.url.replace(/^https?:/, "webcal:"))}`)}><ExternalLink size={16} /> Add to Google Calendar</button>
+          <button className="btn ghost" onClick={() => void (async () => { try { await navigator.clipboard.writeText(coach.url); say("Link copied"); } catch { say("Could not copy the link"); } })()}><Copy size={16} /> Copy link</button>
+        </div>
+      </div>}
       <div className="row wrap" style={{ gap: 12, alignItems: "end" }}>
         <label className="field" style={{ flex: "1 1 140px" }}><span>Usual start time</span><input className="input" type="time" value={schedule.t ?? ""} onChange={(e) => saveSchedule({ ...schedule, t: e.target.value || undefined })} /></label>
         <label className="field" style={{ flex: "1 1 140px" }}><span>How long</span>

@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import { cleanUrl, hostOf } from "../lib/links";
 import { DAY_NAMES, KINDS, PRESETS, type ReminderKind } from "../lib/reminders";
 import type { ClientView } from "../lib/view";
+import { ClientCalendar } from "./ClientCalendar";
 
 const when = (days: number[], time: string) => (days.length === 7 ? `every day at ${time}` : days.length ? `${days.map((d) => DAY_NAMES[d]).join(", ")} at ${time}` : "at the start of every session");
 
@@ -27,8 +28,9 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
   const valid = title.trim() && (kind === "form" || days.length > 0);
   return (
     <div className="stack-lg">
+      <ClientCalendar client={client} reload={reload} />
       <section className="panel stack" style={{ padding: 16 }}>
-        <div><h3>Reminders for {client.name}</h3><p className="dim small">They show on {client.name}'s Train screen when they come up, as a phone notification on the Android app, and in their calendar link (Google Calendar, Apple Calendar). Form videos open by themselves at the start of each session.</p></div>
+        <div><h3>Reminders for {client.name}</h3><p className="dim small">They show on {client.name}'s Train screen when they come up, as a phone notification on the Android app, and in their coach calendar (Google Calendar, Apple Calendar), once you have made its link above. Form videos open by themselves at the start of each session.</p></div>
         <div className="row wrap">
           {PRESETS.map((p) => <button key={p.id} className="btn sm" disabled={busy || (has(p.kind) && p.kind === "form")} onClick={() => p.kind === "form" ? void post({ kind: p.kind, title: p.title, body: p.body }, "Form videos will open before every session") : fill(p)}>{p.label}</button>)}
         </div>

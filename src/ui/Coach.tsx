@@ -132,8 +132,8 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
   const backRef = useRef(onBack); backRef.current = onBack;
   const load = useCallback(async () => {
     try {
-      const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"]; forms: ClientView["forms"]; notes: ClientView["notes"]; reminders: ClientView["reminders"] }>(`/api/coach/clients/${id}/data`);
-      set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments, forms: r.forms ?? [], notes: r.notes ?? [], reminders: r.reminders ?? [] });
+      const r = await api<{ client: { id: string; name: string; email: string }; data: ClientView["data"]; comments: ClientView["comments"]; assignments: ClientView["assignments"]; forms: ClientView["forms"]; notes: ClientView["notes"]; reminders: ClientView["reminders"]; calendar: ClientView["calendar"] }>(`/api/coach/clients/${id}/data`);
+      set({ ...r.client, data: r.data, comments: r.comments, assignments: r.assignments, forms: r.forms ?? [], notes: r.notes ?? [], reminders: r.reminders ?? [], calendar: r.calendar ?? { url: null, events: [] } });
     } catch (e) { say((e as Error).message); backRef.current(); }
   }, [id, set, say]);
   useEffect(() => { void load(); return () => set(null); }, [load, set]);

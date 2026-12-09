@@ -2,11 +2,12 @@
 /** Ledger API: accounts, sync and coaching on Cloudflare Workers + D1. Static assets are served by the assets binding. */
 
 import { emailKey } from "./email";
-import { addDays, anchorOf, cleanSchedule, ics, planned, todayISO, type SplitRow } from "../src/lib/calendar";
+import { addDays, anchorOf, cleanSchedule, ics, isDate, planned, todayISO, type SplitRow } from "../src/lib/calendar";
 import { cleanUrl } from "../src/lib/url";
 import { activateProgram } from "../src/lib/activate";
 import { MAX_NOTE, SECTION_KEYS } from "../src/lib/notes";
 import { nightly, syncAll, syncClient, vaultOn, webhook } from "./vault";
+import { cleanCount, cleanMins, coachFeed, validEventTime, type CoachEvent } from "../src/lib/coachcal";
 import { parseDays, reminderEvents, validTime, type Reminder, type ReminderKind } from "../src/lib/reminders";
 
 const enc = new TextEncoder();
@@ -214,8 +215,21 @@ async function feed(db: D1Database, userId: string): Promise<string> {
   // `any` here: the rows come from stored JSON and the calendar code validates what it uses
   const inp = { meso, sessions, split, start: start?.set ? start.date : null, schedule, today } as any;
   const list = planned(inp).placed.filter((e) => e.date >= addDays(today, -1));
-  const reminders = await remindersOf(db, userId, true);
+  // once the coach has a calendar link for this client the reminders live there, so they do not show twice
+  const hasCoachCal = !!(await db.prepare("SELECT 1 AS x FROM users WHERE id = ? AND coach_cal_token IS NOT NULL AND coach_id IS NOT NULL").bind(userId).first());
+  const reminders = hasCoachCal ? [] : await remindersOf(db, userId, true);
   return ics(list, { name: "Ledger workouts", time: schedule.t, mins: schedule.mins ?? 75, link: ORIGIN, extra: reminderEvents(reminders, today, ORIGIN) });
+}
+
+/** The dated entries a coach put on one client's calendar. */
+async function coachEventsOf(db: D1Database, clientId: string, coachId: string): Promise<CoachEvent[]> {
+  return (await db.prepare("SELECT id, title, body, link, date, time, mins, count, created FROM coach_events WHERE client_id = ? AND coach_id = ? ORDER BY date, time LIMIT 300").bind(clientId, coachId).all<CoachEvent>()).results;
+}
+
+/** What the coach sees of one client's calendar: the link, if there is one, and the dated entries. */
+async function coachCalendarOf(db: D1Database, clientId: string, coachId: string) {
+  const t = (await db.prepare("SELECT coach_cal_token FROM users WHERE id = ?").bind(clientId).first<{ coach_cal_token: string | null }>())?.coach_cal_token ?? null;
+  return { url: t ? `${ORIGIN}/api/coachcal/${t}.ics` : null, events: await coachEventsOf(db, clientId, coachId) };
 }
 
 /** A client's reminders in the shape the apps use. Clients get the active ones; their coach gets all of them. */
@@ -244,6 +258,15 @@ async function handle(req: Request, env: Env): Promise<Response> {
     const u = await db.prepare("SELECT id FROM users WHERE cal_token = ?").bind(feedMatch[1]).first<{ id: string }>();
     if (!u) return new Response("This calendar link is not valid any more.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     return new Response(await feed(db, u.id), { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=900", "content-disposition": 'inline; filename="ledger.ics"' } });
+  }
+
+  /** The coach calendar link is its own key too: it lists what the coach put there for this one client (titles, notes, dates) and their reminders. */
+  const coachFeedMatch = /^\/api\/coachcal\/([\w-]{20,64})\.ics$/.exec(path);
+  if (coachFeedMatch && req.method === "GET") {
+    const u = await db.prepare("SELECT id, coach_id FROM users WHERE coach_cal_token = ? AND coach_id IS NOT NULL").bind(coachFeedMatch[1]).first<{ id: string; coach_id: string }>();
+    if (!u) return new Response("This calendar link is not valid any more.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+    const text = coachFeed({ coachName: (await coachName(db, u.coach_id)) ?? "", events: await coachEventsOf(db, u.id, u.coach_id), reminders: await remindersOf(db, u.id, true, u.coach_id), today: todayISO(), link: ORIGIN });
+    return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=900", "content-disposition": 'inline; filename="coach.ics"' } });
   }
 
   if (path === "/api/config") return json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), mail: !!env.EMAIL });
@@ -444,7 +467,11 @@ async function handle(req: Request, env: Env): Promise<Response> {
   /* ---- Calendar link: create, replace or turn off the private link a calendar app subscribes to ---- */
   if (path === "/api/cal") {
     const link = (t: string | null) => json({ url: t ? `${ORIGIN}/api/cal/${t}.ics` : null });
-    if (req.method === "GET") return link((await db.prepare("SELECT cal_token FROM users WHERE id = ?").bind(me.id).first<{ cal_token: string | null }>())?.cal_token ?? null);
+    if (req.method === "GET") {
+      const r = await db.prepare("SELECT cal_token, coach_cal_token FROM users WHERE id = ?").bind(me.id).first<{ cal_token: string | null; coach_cal_token: string | null }>();
+      const coachUrl = r?.coach_cal_token && me.coach_id ? `${ORIGIN}/api/coachcal/${r.coach_cal_token}.ics` : null;
+      return json({ url: r?.cal_token ? `${ORIGIN}/api/cal/${r.cal_token}.ics` : null, coachUrl, coachName: coachUrl ? await coachName(db, me.coach_id) : null });
+    }
     if (req.method === "POST") { const t = b64(rand(24)); await db.prepare("UPDATE users SET cal_token = ? WHERE id = ?").bind(t, me.id).run(); return link(t); }
     if (req.method === "DELETE") { await db.prepare("UPDATE users SET cal_token = NULL WHERE id = ?").bind(me.id).run(); return link(null); }
   }
@@ -502,7 +529,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
   if (path === "/api/join" && req.method === "POST") {
     const b = await body<{ code?: string }>();
-    if (!b.code) { await db.prepare("UPDATE users SET coach_id = NULL WHERE id = ?").bind(me.id).run(); return json({ user: pub({ ...me, coach_id: null }) }); }
+    if (!b.code) { await db.prepare("UPDATE users SET coach_id = NULL, coach_cal_token = NULL WHERE id = ?").bind(me.id).run(); return json({ user: pub({ ...me, coach_id: null }) }); }
     const c = await db.prepare("SELECT id, name FROM users WHERE invite = ? AND role = 'coach'").bind(clean(b.code, 12).toUpperCase()).first<{ id: string; name: string }>();
     if (!c) return fail(400, "That coach code was not found.");
     await db.prepare("UPDATE users SET coach_id = ? WHERE id = ?").bind(c.id, me.id).run();
@@ -565,7 +592,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       const uid = String(b.userId ?? "");
       if (uid === me.id) return fail(400, "You cannot change your own role.");
       if (b.role === "coach") await db.prepare("UPDATE users SET role = 'coach', invite = COALESCE(invite, ?) WHERE id = ?").bind(code(), uid).run();
-      else if (b.role === "athlete") await db.batch([db.prepare("UPDATE users SET coach_id = NULL WHERE coach_id = ?").bind(uid), db.prepare("UPDATE users SET role = 'athlete' WHERE id = ?").bind(uid)]);
+      else if (b.role === "athlete") await db.batch([db.prepare("UPDATE users SET coach_id = NULL, coach_cal_token = NULL WHERE coach_id = ?").bind(uid), db.prepare("UPDATE users SET role = 'athlete' WHERE id = ?").bind(uid)]);
       else return fail(400, "Unknown role.");
       return json({ ok: true });
     }
@@ -574,8 +601,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
 
   if (path === "/api/account" && req.method === "DELETE") {
     await db.batch([db.prepare("DELETE FROM docs WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM mail_tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM coach_requests WHERE user_id = ?").bind(me.id),
-      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM reminders WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
-      db.prepare("UPDATE users SET coach_id = NULL WHERE coach_id = ?").bind(me.id), db.prepare("DELETE FROM users WHERE id = ?").bind(me.id)]);
+      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM reminders WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM coach_events WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
+      db.prepare("UPDATE users SET coach_id = NULL, coach_cal_token = NULL WHERE coach_id = ?").bind(me.id), db.prepare("DELETE FROM users WHERE id = ?").bind(me.id)]);
     return json({ ok: true });
   }
 
@@ -681,7 +708,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (!vaultOn(env) || !isAdmin(me)) return fail(400, "Vault sync is not set up.");
       try { return json({ ok: true, ...(await syncAll(env, me.id)) }); } catch (e) { console.error("vault sync failed", String(e)); return fail(502, "GitHub did not accept the sync. Check the token and repo name, then try again."); }
     }
-    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log|forms|notes|reminders))?$/.exec(path);
+    const m = /^\/api\/coach\/clients\/([^/]+)(?:\/(data|archive|remove|reset-link|program|log|forms|notes|reminders|calendar))?$/.exec(path);
     if (m) {
       const client = await db.prepare("SELECT id, name, email FROM users WHERE id = ? AND coach_id = ?").bind(m[1], me.id).first<{ id: string; name: string; email: string }>();
       if (!client) return fail(404, "Client not found.");
@@ -697,7 +724,8 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const forms = (await db.prepare("SELECT id, exercise, url, title, note, created FROM form_links WHERE client_id = ? AND coach_id = ? ORDER BY exercise, created DESC LIMIT 1000").bind(client.id, me.id).all()).results;
         const notes = (await db.prepare("SELECT id, section, body, created, updated FROM client_notes WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 1000").bind(client.id, me.id).all()).results;
         const reminders = await remindersOf(db, client.id, false, me.id);
-        return json({ client, data: out, comments, assignments, forms, notes, reminders, days });
+        const calendar = await coachCalendarOf(db, client.id, me.id);
+        return json({ client, data: out, comments, assignments, forms, notes, reminders, calendar, days });
       }
       if (m[2] === "program" && req.method === "POST") {
         // The coach edits the weeks of one of the client's blocks. Only the plan changes: logged sessions, settings and the block's other fields stay as they are.
@@ -842,6 +870,27 @@ async function handle(req: Request, env: Env): Promise<Response> {
         await notify(env, db, client.id, `${me.name} set a reminder for you`, `${me.name} added a reminder: ${title}.\n\nOpen the app to see when it comes up. It shows on your Train screen and, on Android, as a notification.`);
         return json({ ok: true, id: rid });
       }
+      if (m[2] === "calendar" && req.method === "POST") {
+        // The calendar this coach keeps for this client: make, replace or turn off its link, and add or delete dated entries.
+        const b = await body<{ op?: string; id?: string; title?: string; body?: string; link?: string; date?: string; time?: string; mins?: number; count?: number }>();
+        if (b.op === "link") { await db.prepare("UPDATE users SET coach_cal_token = ? WHERE id = ?").bind(b64(rand(24)), client.id).run(); return json(await coachCalendarOf(db, client.id, me.id)); }
+        if (b.op === "off") { await db.prepare("UPDATE users SET coach_cal_token = NULL WHERE id = ?").bind(client.id).run(); return json(await coachCalendarOf(db, client.id, me.id)); }
+        if (b.op === "delete") { await db.prepare("DELETE FROM coach_events WHERE id = ? AND client_id = ? AND coach_id = ?").bind(String(b.id ?? ""), client.id, me.id).run(); return json(await coachCalendarOf(db, client.id, me.id)); }
+        if (b.op === "event") {
+          const title = clean(b.title, 80), text = clean(b.body, 500);
+          if (!title) return fail(400, "Give the entry a title.");
+          if (!isDate(b.date)) return fail(400, "Choose a date.");
+          const time = b.time ?? "";
+          if (!validEventTime(time)) return fail(400, "Choose a time, or leave it empty for an all day entry.");
+          const link = b.link ? cleanUrl(b.link) : null;
+          if (b.link && !link) return fail(400, "That is not a web link. Paste the full address, for example https://youtu.be/...");
+          const n = (await db.prepare("SELECT COUNT(*) AS n FROM coach_events WHERE client_id = ? AND coach_id = ?").bind(client.id, me.id).first<{ n: number }>())?.n ?? 0;
+          if (n >= 300) return fail(400, "That client has the most calendar entries allowed. Delete some first.");
+          await db.prepare("INSERT INTO coach_events (id,coach_id,client_id,title,body,link,date,time,mins,count,created) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id(), me.id, client.id, title, text || null, link, b.date, time, cleanMins(b.mins), cleanCount(b.count), Date.now()).run();
+          return json(await coachCalendarOf(db, client.id, me.id));
+        }
+        return fail(400, "Unknown calendar action.");
+      }
       if (m[2] === "reminders" && req.method === "DELETE") {
         const b = await body<{ id?: string }>();
         await db.prepare("DELETE FROM reminders WHERE id = ? AND client_id = ? AND coach_id = ?").bind(String(b.id ?? ""), client.id, me.id).run();
@@ -854,7 +903,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         return json({ ok: true });
       }
       if (m[2] === "remove" && req.method === "POST") {
-        await db.prepare("UPDATE users SET coach_id = NULL, coach_archived = 0 WHERE id = ?").bind(client.id).run();
+        await db.batch([db.prepare("UPDATE users SET coach_id = NULL, coach_archived = 0, coach_cal_token = NULL WHERE id = ?").bind(client.id), db.prepare("DELETE FROM coach_events WHERE client_id = ? AND coach_id = ?").bind(client.id, me.id)]);
         return json({ ok: true });
       }
       if (m[2] === "reset-link" && req.method === "POST") {
