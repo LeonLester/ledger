@@ -171,7 +171,7 @@ function SplitDemo() {
 
 const EVERYTHING: [string, string][] = [
   ["Your own sheet", "Edit the plan, rotate two week layouts, build custom programs with repeated sessions."],
-  ["Supersets of any size", "A1 and A2 share a letter. The rest timer waits for the last set of the group."],
+  ["Supersets of any size", "A1 and A2 share a letter. Put two lifts in one set as A1.1 and A1.2. The rest timer waits for the end of the round."],
   ["RIR or RPE", "Switch at any time. Plans move RIR from week to week by RIR type."],
   ["Myo-reps", "Write 8+3+3, set how many hard sets each mini-set counts for in your volume."],
   ["Powerlifting programs", "StrongLifts 5x5, Starting Strength, GZCLP, 5/3/1 BBB, Texas Method and a six week RPE peak, from your training maxes."],

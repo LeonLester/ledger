@@ -240,6 +240,13 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .ex.ss:not(.ss-last) { border-bottom: 0; }
 .ex.ss + .ex.ss:not(.ss-first) { border-top: 1px solid var(--line); border-top-left-radius: 0; }
 .ss-tag { font-size: .78rem; font-weight: 600; color: var(--accent); padding: 2px 0 8px; }
+.ss-flow { display: grid; gap: 6px; font-size: .82rem; color: var(--dim); padding: 0 0 8px; }
+.ss-flow b { color: var(--text); }
+.ss-steps { display: flex; flex-wrap: wrap; gap: 4px; }
+.ss-step { display: inline-flex; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--s2); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-step.done { opacity: .55; text-decoration: line-through; }
+.ss-step.next { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--s2)); color: var(--text); }
+.set.next { border-radius: 10px; outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 3px; }
 .ex-cell::before, td.sheet-ex::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--mc); margin-right: 8px; flex: none; vertical-align: baseline; }
 .ex-cell { display: flex; align-items: flex-start; gap: 0; border-radius: var(--rc); padding: 4px 8px; color: var(--text); background: var(--s2); border: 1px solid var(--line); }
 .ex-cell::before { margin-top: 4px; }

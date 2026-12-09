@@ -4,7 +4,7 @@ import { markAllDirty, resetRemote } from "./sync";
 import { setFormulas } from "./lib/formulas";
 import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
-import { linkPrev, moveGroup, relabel, runs } from "./lib/groups";
+import { joinPrev, linkPrev, moveGroup, relabel, runs } from "./lib/groups";
 import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { activateProgram } from "./lib/activate";
 import { mergeBody, type BodyKey } from "./lib/body";
@@ -83,6 +83,8 @@ interface State {
   toggleSet(sessionId: string, exIdx: number, setIdx: number): void;
   addExercise(sessionId: string, name: string, link?: boolean): void;
   linkExercise(sessionId: string, idx: number, link: boolean): void;
+  /** makes the exercise part of the set above it (A1.1, A1.2), or splits it off as a set of its own */
+  joinExercise(sessionId: string, idx: number, join: boolean): void;
   /** moves the exercise group (a superset moves whole) that contains idx one group up or down; letters stay as planned */
   moveGroup(sessionId: string, idx: number, dir: -1 | 1): void;
   /** drops one exercise from this session only; the plan and the library are not touched */
@@ -381,6 +383,15 @@ export const useStore = create<State>((set, get) => ({
     });
     set({ sessions });
   },
+  joinExercise(sessionId, idx, join) {
+    const sessions = get().sessions.map((s) => {
+      if (s.id !== sessionId) return s;
+      const next = { ...s, exercises: joinPrev(s.exercises, idx, join) };
+      persistSession(next);
+      return next;
+    });
+    set({ sessions });
+  },
   /** Renames an exercise everywhere: library, every plan and every logged session. Renaming onto an existing name merges the two. */
   renameExercise(from, to) {
     const name = to.trim().slice(0, 80);
@@ -435,7 +446,11 @@ export const useStore = create<State>((set, get) => ({
   toggleSet(sessionId, exIdx, setIdx) {
     let started = false;
     const list = get().sessions.find((x) => x.id === sessionId)?.exercises ?? [];
-    const lastOfGroup = runs(list)[exIdx]?.last ?? true;
+    const r = runs(list)[exIdx];
+    const from = exIdx - (r?.pos ?? 0);
+    const members = list.slice(from, from + (r?.size ?? 1));
+    // the set closes its round when no member after it has a set in the same round; a member with fewer sets drops out of later rounds
+    const roundEnd = !members.some((m, k) => from + k > exIdx && m.sets.length > setIdx);
     get().updateEx(sessionId, exIdx, (e) => ({
       ...e, sets: e.sets.map((s, i) => {
         if (i !== setIdx) return s;
@@ -443,11 +458,11 @@ export const useStore = create<State>((set, get) => ({
         return { ...s, done };
       }),
     }));
-    if (started && lastOfGroup) {
+    if (started && roundEnd) {
       const s = get().sessions.find((x) => x.id === sessionId);
-      const members = s ? s.exercises.slice(exIdx - (runs(list)[exIdx]?.pos ?? 0), exIdx + 1) : [];
-      // a superset rests once, for as long as its longest member asks
-      get().startRest(members.length && s ? Math.max(...members.map((m) => restFor(s, m, get().library, get().settings.restSec))) : undefined);
+      const inRound = members.filter((m) => m.sets.length > setIdx);
+      // a superset rests once per round, for as long as its longest member asks
+      get().startRest(inRound.length && s ? Math.max(...inRound.map((m) => restFor(s, m, get().library, get().settings.restSec))) : undefined);
     }
   },
 

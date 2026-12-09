@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
 import { Combo, Fold, IntBox } from "./common";
 import { ExerciseEditor, useAllMuscles } from "./Library";
-import { ArrowDown, ArrowUp, ChevronDown, Copy, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
-import { linkPrev, muscleColor, prefix, runs } from "../lib/groups";
+import { ArrowDown, ArrowUp, ChevronDown, Copy, Layers, Link2, Plus, SlidersHorizontal, Trash2, Unlink2 } from "lucide-react";
+import { joinPrev, linkPrev, muscleColor, prefix, runs } from "../lib/groups";
 import { DEFAULT_RIR_TYPES, rirForType } from "../lib/rir";
 import { setsForWeek } from "../lib/volplan";
 import { useStore } from "../store";
@@ -67,8 +67,9 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
             {s.items.map((it, j) => {
               const g = runs(s.items)[j];
               const linked = prefix(it.letter) !== "" && g.pos > 0;
+              const joined = linked && g.sub > 0;
               return (
-              <div key={j} className="stack" style={{ gap: 8, paddingBottom: 8, borderBottom: "1px solid var(--line)", marginLeft: linked ? 14 : 0 }}>
+              <div key={j} className="stack" style={{ gap: 8, paddingBottom: 8, borderBottom: "1px solid var(--line)", marginLeft: joined ? 28 : linked ? 14 : 0 }}>
                 <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
                   <span className="letter" style={{ background: `color-mix(in srgb, ${muscleColor(muscleOf(it.exercise))} 55%, var(--s1))`, color: "#0b0d10", borderColor: muscleColor(muscleOf(it.exercise)) }}>{it.letter === "~" ? "A1" : it.letter}</span>
                   <ExerciseInput names={names} value={it.exercise} onPick={(v) => { const d = library[v]; setItem(i, j, { exercise: v, ...(d?.rirType && !it.rirType && types.some((t) => t.id === d.rirType) ? { rirType: d.rirType } : {}) }); }} />
@@ -93,6 +94,7 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
                   <div className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
                     <label className="row" style={{ gap: 8, flex: "1 1 100%" }}><input type="checkbox" checked={!!it.filler} onChange={(e) => setItem(i, j, { filler: e.target.checked || undefined })} /><span className="small"><b>Filler.</b> Can be done early while the planned equipment is taken.</span></label>
                     {j > 0 && <button className="btn sm" aria-pressed={linked} aria-label={linked ? "Remove from superset" : "Superset with the exercise above"} onClick={() => setSess(i, (x) => ({ ...x, items: linkPrev(x.items, j, !linked) }))}>{linked ? <Unlink2 size={16} color="var(--accent)" /> : <Link2 size={16} />}{linked ? "Unlink" : "Superset"}</button>}
+                    {j > 0 && <button className="btn sm" aria-pressed={joined} title="Two exercises in one set of a superset, done back to back: A1.1 then A1.2" aria-label={joined ? "Separate from the set above" : "Same set as the exercise above"} onClick={() => setSess(i, (x) => ({ ...x, items: joinPrev(x.items, j, !joined) }))}><Layers size={16} color={joined ? "var(--accent)" : undefined} />{joined ? "Separate set" : "Same set"}</button>}
                     <label className="field" style={{ flex: 1, minWidth: 140 }}><span className="xs">RIR type</span>
                       <select className="input" aria-label="RIR type" value={it.rirType ?? ""} onChange={(e) => setItem(i, j, { rirType: e.target.value || undefined })}>
                         <option value="">Program default</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.start} to {t.end})</option>)}</select></label>

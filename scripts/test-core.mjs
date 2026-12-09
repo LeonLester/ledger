@@ -4,7 +4,7 @@ import { buildSplit, TEMPLATES } from "../src/data/templates.ts";
 import { PROGRAMS, trainingMaxes } from "../src/data/programs.ts";
 import { sessionPrs } from "../src/lib/pr.ts";
 import { parseSets } from "../src/lib/sheet.ts";
-import { linkPrev, relabel, runs, muscleColor } from "../src/lib/groups.ts";
+import { linkPrev, joinPrev, relabel, runs, roundOrder, muscleColor } from "../src/lib/groups.ts";
 import { sampleYear } from "../src/data/sampleYear.ts";
 import { tr as gr } from "../src/i18n/index.ts";
 import { rirForType, DEFAULT_RIR_TYPES } from "../src/lib/rir.ts";
@@ -129,6 +129,25 @@ ok(parseWarm("40%x8, 60 x 5")?.length === 2 && parseWarm("junk") === null, "warm
   ok(linkPrev(tri, 1, false).map((x) => x.letter).join() === "A1,B1,B2", "unlink splits the group at that exercise");
   ok(runs(L("A1", "A2", "B1")).map((r) => `${r.size}${r.last ? "L" : ""}`).join() === "2,2L,1L", "runs mark group ends");
   ok(runs(L("1", "2")).every((r) => r.size === 1), "digit-only legacy letters are not supersets");
+  // sets of two or more exercises inside a superset: A1.1 A1.2 then A2.1 A2.2
+  const four = L("A1", "B1", "C1", "D1");
+  const j1 = joinPrev(linkPrev(four, 1, true), 1, true);
+  ok(j1.map((x) => x.letter).join() === "A1.1,A1.2,B1,C1", "join puts the exercise in the set above, one superset group");
+  const j2 = joinPrev(linkPrev(linkPrev(j1, 2, true), 3, true), 3, true);
+  ok(j2.map((x) => x.letter).join() === "A1.1,A1.2,A2.1,A2.2", "two sets of two exercises");
+  ok(runs(j2).map((r) => `${r.size}/${r.slot}.${r.sub}/${r.subs}`).join() === "4/0.0/2,4/0.1/2,4/1.0/2,4/1.1/2", "runs report set and place in set");
+  ok(relabel(j2).map((x) => x.letter).join() === "A1.1,A1.2,A2.1,A2.2", "relabel keeps the sets");
+  ok(joinPrev(j2, 1, false).map((x) => x.letter).join() === "A1,A2,A3.1,A3.2", "unjoin splits the set at that exercise");
+  ok(joinPrev(j2, 2, true).map((x) => x.letter).join() === "A1.1,A1.2,A1.3,A1.4", "join takes the whole set below along");
+  ok(linkPrev(j2, 2, false).map((x) => x.letter).join() === "A1.1,A1.2,B1.1,B1.2", "unlink keeps a set together");
+  ok(linkPrev(j2, 3, false).map((x) => x.letter).join() === "A1.1,A1.2,A2,B1", "unlink in the middle of a set cuts it");
+  ok(relabel(L("A1.1", "A1.2", "B1")).map((x) => x.letter).join() === "A1.1,A1.2,B1", "plain list with a set");
+  ok(relabel(L("A2.1")).map((x) => x.letter).join() === "A1", "a lone member loses its second number");
+  ok(joinPrev(L("A1", "B1"), 0, true).map((x) => x.letter).join() === "A1,B1", "first item cannot join");
+  // order: Curl x2, Hammer x1, Pushdown x3, Overhead x4
+  const ord = roundOrder([2, 1, 3, 4]);
+  ok(ord.map((o) => `${o.m}${o.end ? "|" : ""}`).join(" ") === "0 1 2 3| 0 2 3| 2 3| 3|", "round order drops members that ran out of sets");
+  ok(ord.length === 10 && ord.filter((o) => o.end).length === 4, "every set once, rest after each round");
   ok(muscleColor("Chest") === "#f4b183" && muscleColor("Quads") === "#8fd3c8" && muscleColor("Adductors") === "#bfbfbf" && muscleColor("Calves") === "#d5a6bd", "muscle colours follow the Log 4 legend");
 }
 for (const t of TEMPLATES) {

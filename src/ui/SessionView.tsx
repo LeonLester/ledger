@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
-import { muscleColor, runs } from "../lib/groups";
+import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
+import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { TechSheet } from "./Technique";
 import { LeverSheet } from "./Lever";
@@ -93,6 +93,12 @@ export function SessionView({ id }: { id: string }) {
   const done = sess.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const readOnly = sess.status === "done";
   const grp = runs(sess.exercises);
+  /** the order a superset is done in: its steps by round, and the first set not ticked yet */
+  const flowOf = (gi: number) => {
+    const from = gi - grp[gi].pos, mem = sess.exercises.slice(from, from + grp[gi].size);
+    const steps = roundOrder(mem.map((m) => m.sets.length)).map((o) => ({ ...o, ex: from + o.m }));
+    return { steps, next: steps.find((o) => !sess.exercises[o.ex].sets[o.set]?.done) ?? null, rounds: Math.max(...mem.map((m) => m.sets.length)) };
+  };
 
   /** weights that give the same true resistance after the load maths change, or null when neither side has any */
   const converter = (from: ReturnType<typeof resFit>, to: ReturnType<typeof resFit>, xOld: number, xNew: number, inc: number) =>
@@ -209,12 +215,26 @@ export function SessionView({ id }: { id: string }) {
         const demo = item?.link;
         return (
           <article className={`ex ${g.size > 1 ? `ss ${g.first ? "ss-first" : ""} ${g.last ? "ss-last" : ""}` : ""}`} key={ex.letter + ex.exercise + i} style={{ "--mc": col } as CSSProperties}>
-            {g.size > 1 && g.first && <div className="ss-tag">Superset of {g.size}: alternate, rest after the last</div>}
+            {g.size > 1 && g.first && <div className="ss-tag">{g.slots === g.size ? `Superset of ${g.size}: alternate, rest after the last` : g.slots === 1 ? `${g.size} exercises back to back: rest after each round` : `Superset of ${g.slots} sets, ${g.size} exercises: alternate, rest after each round`}</div>}
+            {g.size > 1 && g.first && (() => {
+              const f = flowOf(i);
+              if (!f.next) return <div className="ss-flow"><span>All rounds done</span></div>;
+              const nx = sess.exercises[f.next.ex];
+              return (
+                <div className="ss-flow" aria-live="polite">
+                  <span><b>{`Round ${f.next.round + 1} of ${f.rounds}.`}</b> Next: <b>{`${nx.letter} ${nx.exercise}`}</b>{`, set ${f.next.set + 1}`}</span>
+                  <div className="ss-steps">
+                    {f.steps.filter((o) => o.round === f.next!.round).map((o) => <span key={o.m} className={`ss-step ${sess.exercises[o.ex].sets[o.set]?.done ? "done" : ""} ${o === f.next ? "next" : ""}`}><b>{sess.exercises[o.ex].letter}</b> {sess.exercises[o.ex].exercise}</span>)}
+                  </div>
+                </div>
+              );
+            })()}
             <div className="ex-head">
               <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
               <div className="ex-name">{ex.exercise}</div>
               <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
+                {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-pressed={g.sub > 0} aria-label={g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above"} title={g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above: done back to back, A1.1 then A1.2"} onClick={() => st.joinExercise(id, i, g.sub === 0)}><Layers size={17} color={g.sub > 0 ? "var(--accent)" : undefined} /></button>}
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
                 {(demo || reviews.length > 0) && <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color="var(--accent)" /></button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
@@ -256,7 +276,7 @@ export function SessionView({ id }: { id: string }) {
                 const rirClass = s.rir == null ? "" : s.rir <= 0 ? "rir-1" : s.rir === 1 ? "rir-2" : s.rir === 2 ? "rir-3" : "rir-4";
                 return (
                   <div key={j} className="set-block">
-                  <div className={`set ${fit ? "tr" : ""} ${s.done ? "done" : ""}`}>
+                  <div className={`set ${fit ? "tr" : ""} ${s.done ? "done" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
                     <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`Set ${j + 1} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly}
                       onClick={() => patchSet(i, j, isMyo(s) ? { myoOn: false, myo: [] } : { myoOn: true })}>{isMyo(s) ? "M" : j + 1}</button>
                     <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${repsText(p)}` : "-"}</span>
