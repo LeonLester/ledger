@@ -703,6 +703,31 @@ async function handle(req: Request, env: Env): Promise<Response> {
       const split = isActive && Array.isArray(await kvDoc("split")) ? await kvDoc("split") : null;
       return json({ meso, split, library });
     }
+    if (pg && req.method === "DELETE") {
+      // Takes a program off the client, started or not. Logged sessions stay. If it was their active one, the newest remaining one becomes active.
+      const c = await db.prepare("SELECT id FROM users WHERE id = ? AND coach_id = ?").bind(pg[1], me.id).first();
+      if (!c) return fail(404, "Client not found.");
+      const mid = decodeURIComponent(pg[2]);
+      const row = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'mesos' AND doc_id = ? AND deleted = 0").bind(pg[1], mid).first<{ data: string }>();
+      if (!row) return fail(404, "That program was not found.");
+      const name = String((JSON.parse(row.data) as { name?: string }).name ?? "A program");
+      const now = Date.now();
+      const stmts = [db.prepare("UPDATE docs SET deleted = 1, ts = ?, updated = ? WHERE user_id = ? AND kind = 'mesos' AND doc_id = ?").bind(now, now, pg[1], mid)];
+      const st = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'settings' AND doc_id = 'main' AND deleted = 0").bind(pg[1]).first<{ data: string }>();
+      const settings = st ? (JSON.parse(st.data) as { activeMeso?: string; week?: number }) : null;
+      if (settings && settings.activeMeso === mid) {
+        const left = (await db.prepare("SELECT doc_id, data FROM docs WHERE user_id = ? AND kind = 'mesos' AND deleted = 0 AND doc_id != ?").bind(pg[1], mid).all<{ doc_id: string; data: string }>()).results
+          .sort((a, b) => (Number(b.doc_id.replace(/\D/g, "")) || 0) - (Number(a.doc_id.replace(/\D/g, "")) || 0))[0];
+        if (left) {
+          const weeks = ((JSON.parse(left.data) as { weeks?: { week: number }[] }).weeks ?? []).map((w) => w.week);
+          stmts.push(db.prepare("UPDATE docs SET data = ?, ts = ?, updated = ? WHERE user_id = ? AND kind = 'settings' AND doc_id = 'main'").bind(JSON.stringify({ ...settings, activeMeso: left.doc_id, week: weeks[0] ?? 1 }), now, now, pg[1]));
+        }
+      }
+      stmts.push(db.prepare("INSERT INTO comments (id,coach_id,client_id,session_id,body,created,kind,ref) VALUES (?,?,?,?,?,?,'program',?)").bind(id(), me.id, pg[1], null, `I removed ${clean(name, 120)} from your programs.`, now, mid));
+      await db.batch(stmts);
+      await poke(env, pg[1]);
+      return json({ ok: true });
+    }
     if (path === "/api/coach/vault" && req.method === "GET") return json({ enabled: vaultOn(env) && isAdmin(me), repo: vaultOn(env) && isAdmin(me) ? env.GITHUB_REPO : null });
     if (path === "/api/coach/vault/sync" && req.method === "POST") {
       if (!vaultOn(env) || !isAdmin(me)) return fail(400, "Vault sync is not set up.");
@@ -938,6 +963,16 @@ async function handle(req: Request, env: Env): Promise<Response> {
       await db.batch([put("mesos", r.id, r.meso), put("kv", "library", { key: "library", value: r.library }), put("kv", "split", { key: "split", value: r.split }), put("settings", "main", { ...r.settings, key: "main" }), db.prepare("UPDATE assignments SET state = 'accepted', auto = 0 WHERE id = ?").bind(a.id)]);
       await poke(env, a.client_id);
       return json({ ok: true, applied: true });
+    }
+    if (path === "/api/coach/assignments/remove" && req.method === "POST") {
+      // Takes back a program the client has not started. A started one is already theirs, so it stays.
+      const b = await body<{ id?: string }>();
+      const a = await db.prepare("SELECT id, client_id, state FROM assignments WHERE id = ? AND coach_id = ?").bind(String(b.id ?? ""), me.id).first<{ id: string; client_id: string; state: string }>();
+      if (!a) return fail(404, "Program not found.");
+      if (a.state !== "sent") return fail(400, "The client already started that program.");
+      await db.prepare("DELETE FROM assignments WHERE id = ? AND state = 'sent'").bind(a.id).run();
+      await poke(env, a.client_id);
+      return json({ ok: true });
     }
     if (path === "/api/coach/assign" && req.method === "POST") {
       const b = await body<{ clientId: string; name: string; payload: unknown; note?: string }>();

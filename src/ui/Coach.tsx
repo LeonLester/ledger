@@ -110,13 +110,21 @@ function PendingProgram({ client, reload }: { client: ClientView; reload: () => 
       await reload();
     } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
+  const remove = async (a: { id: string; name: string }) => {
+    if (!confirm(`Remove ${a.name} from ${client.name}? They have not started it, so it disappears from their app.`)) return;
+    setBusy(a.id);
+    try { await api("/api/coach/assignments/remove", { id: a.id }); say(`${a.name} removed`); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(""); }
+  };
   return (
     <section className="panel stack" style={{ padding: 16, borderColor: "var(--yel)" }} aria-label="Program not started">
       {pending.map((a) => (
         <div key={a.id} className="stack" style={{ gap: 6 }}>
           <div><b>{client.name} has not started {a.name}.</b> <span className="faint small">Sent {ago(a.created)}.</span></div>
           <p className="dim small">What you see below is their current program. {a.auto ? "It starts by itself the next time they open the app." : "They start it with the button on their Train screen, or you can start it for them."}</p>
-          {a.auto ? <span className="pill acc" style={{ justifySelf: "start" }}>Starts when they open the app</span> : <button className="btn sm primary" style={{ justifySelf: "start" }} disabled={busy === a.id} onClick={() => void start(a)}>Start for {client.name}</button>}
+          <div className="row" style={{ gap: 8, justifySelf: "start" }}>
+            {a.auto ? <span className="pill acc">Starts when they open the app</span> : <button className="btn sm primary" disabled={busy === a.id} onClick={() => void start(a)}>Start for {client.name}</button>}
+            <button className="btn sm ghost" disabled={busy === a.id} onClick={() => void remove(a)}>Remove</button>
+          </div>
         </div>
       ))}
     </section>
@@ -295,6 +303,11 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
     setBusy(true);
     try { await api("/api/coach/assign", { clientId: client.id, name, payload, note }); say(`${name} sent to ${client.name}`); setNote(""); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
+  const unsend = async (a: { id: string; name: string }) => {
+    if (!confirm(`Remove ${a.name} from ${client.name}? They have not started it, so it disappears from their app.`)) return;
+    setBusy(true);
+    try { await api("/api/coach/assignments/remove", { id: a.id }); say(`${a.name} removed`); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
   const m = mesos.find((x) => x.id === pick);
   const other = pick.startsWith("c:") ? others.find((p) => `c:${p.clientId}:${p.id}` === pick) : undefined;
   /** copies another client's program: its plan, its exercise muscles, and its weekly layout when it was their active one */
@@ -310,7 +323,8 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
   return (
     <div className="stack-lg">
       {client.assignments.length > 0 && <section className="panel stack" style={{ padding: 16 }}><h3>Assigned so far</h3>
-        {client.assignments.map((a) => <div key={a.id} className="row between"><span>{a.name}</span><span className={`pill ${a.state === "accepted" ? "ok" : ""}`}>{a.state === "accepted" ? "Started" : a.auto ? "Starting" : "Waiting"}</span></div>)}</section>}
+        {client.assignments.map((a) => <div key={a.id} className="row between"><span>{a.name}</span><span className="row" style={{ gap: 8 }}><span className={`pill ${a.state === "accepted" ? "ok" : ""}`}>{a.state === "accepted" ? "Started" : a.auto ? "Starting" : "Waiting"}</span>
+          {a.state === "sent" && <button className="btn sm ghost" disabled={busy} onClick={() => void unsend(a)}>Remove</button>}</span></div>)}</section>}
       <label className="field"><span>Note for the client (optional)</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <Seg full value={mode} onChange={setMode} label="Source" options={[{ v: "mine", label: "One of my programs" }, { v: "build", label: "Build a new one" }, { v: "file", label: "From a file" }]} />
       {mode === "file" ? (

@@ -71,7 +71,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
   const w = meso.weeks.find((x) => x.week === week) ?? meso.weeks[0];
   const cur = w.sessions.find((s) => s.name === sess) ?? w.sessions[0];
   if (!cur) return <p className="dim">This week has no sessions.</p>;
-  const key = `${mesoId}|${w.week}|${cur.name}`;
+  const key = `${meso.id}|${w.week}|${cur.name}`;
   const rows = draft[key] ?? cur.items.map((i) => ({ ...i, was: i.exercise }));
   const dirty = Object.keys(draft).length > 0 || Object.keys(vid).length > 0;
   const put = (next: typeof rows) => setDraft({ ...draft, [key]: next });
@@ -92,8 +92,17 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
         const [, wk, name] = k.split("|");
         weeks = applyVideo(weeks, Number(wk), scope, name, cleanUrl(v) ?? "");
       }
-      await api(`/api/coach/clients/${client.id}/program`, { mesoId, weeks, note });
+      await api(`/api/coach/clients/${client.id}/program`, { mesoId: meso.id, weeks, note });
       setDraft({}); setVid({}); setNote(""); say(`Program updated for ${client.name}`); await reload();
+    } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+
+  const removeBlock = async () => {
+    if (!confirm(`Remove ${meso.name} from ${client.name}? It disappears from their app, even if they have started it. Their logged sessions stay.`)) return;
+    setBusy(true);
+    try {
+      await api(`/api/coach/clients/${client.id}/programs/${encodeURIComponent(meso.id)}`, undefined, "DELETE");
+      setDraft({}); setVid({}); setMesoId(""); setWeek(1); setSess(""); say(`${meso.name} removed`); await reload();
     } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -101,7 +110,8 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
     <div className="stack-lg">
       <section className="panel stack" style={{ padding: 16 }}>
         <div><h3>Edit {client.name}'s program</h3><p className="dim small">Change exercises, sets, reps and effort. Their app updates as soon as you save, and they get a note in their messages. Their logged sessions are not touched.</p></div>
-        {mesos.length > 1 && <Seg value={mesoId} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
+        {mesos.length > 1 && <Seg value={meso.id} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
+        <div className="row between wrap"><span className="dim small">{meso.name}</span><button className="btn sm ghost" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
         <div className="row wrap">
           <Seg value={w.week} onChange={(v) => { setWeek(v); setSess(""); }} options={meso.weeks.map((x) => ({ v: x.week, label: `W${x.week}` }))} label="Week" />
           <Seg value={cur.name} onChange={setSess} options={w.sessions.map((s) => ({ v: s.name, label: s.name }))} label="Session" />

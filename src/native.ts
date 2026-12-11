@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from "@capacit
 import { App } from "@capacitor/app";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { phoneWeekday } from "./lib/reminders";
+import type { LiveNotice } from "./lib/liveNotice";
 
 /** Where the Android build is published by .github/workflows/android.yml */
 const REPO = "LeonLester/ledger";
@@ -15,6 +16,12 @@ export const isNative = Capacitor.isNativePlatform();
 export const canUpdate = isNative && Capacitor.getPlatform() === "android";
 
 const AppUpdate = registerPlugin<{ install(o: { url: string }): Promise<{ started?: boolean; needsPermission?: boolean }> }>("AppUpdate");
+
+/** Android only: the session in the notification bar, and the ring when a rest ends. See SessionNoticePlugin.java. */
+const SessionNotice = registerPlugin<{
+  show(o: LiveNotice & { ring: boolean }): Promise<void>;
+  hide(): Promise<void>;
+}>("SessionNotice");
 
 export interface UpdateInfo { current: number; latest: number; available: boolean; url: string }
 
@@ -58,9 +65,7 @@ export function syncSystemBars(theme: "auto" | "dark" | "light") {
 }
 
 
-/* Rest timer alarm. The WebView stops running timers when the app is in the background, so the phone is rung by a scheduled system notification. */
-const REST_ID = 7001;
-let channelReady = false;
+/* Rest timer alarm and the session in the notification bar. The WebView stops running timers when the app is in the background, so on Android the phone is rung by a system alarm (SessionNotice) and the bar keeps its own clock. The browser shows the same through the service worker. */
 let notifOk = false;
 let ctx: AudioContext | null = null;
 
@@ -68,51 +73,77 @@ let ctx: AudioContext | null = null;
 export async function primeAlarm() {
   try { ctx = ctx ?? new AudioContext(); if (ctx.state === "suspended") await ctx.resume(); } catch { /* no audio */ }
   if (!isNative) {
-    try { if (restNotify && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission(); } catch { /* unsupported */ }
+    try { if ((restNotify || liveNotify) && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission(); } catch { /* unsupported */ }
     return;
   }
   try {
     const p = await LocalNotifications.checkPermissions();
     const r = p.display === "granted" ? p : await LocalNotifications.requestPermissions();
     notifOk = r.display === "granted";
-    if (!channelReady) {
-      await LocalNotifications.createChannel({ id: "rest", name: "Rest timer", description: "Rings when your rest is over", importance: 5, visibility: 1, vibration: true, lights: true });
-      channelReady = true;
-    }
   } catch { /* permission or plugin missing */ }
 }
 
 let restNotify = true;
+let liveNotify = true;
 let webTimer: ReturnType<typeof setTimeout> | undefined;
 export const setRestNotify = (on: boolean) => { restNotify = on; if (!on) void cancelRest(); };
+export const setLiveNotify = (on: boolean) => { liveNotify = on; };
+
+/** Browser: the notifications go through the service worker when there is one, because only it can show them with the page closed or in the background. */
+async function webNotify(title: string, o: NotificationOptions & { renotify?: boolean; timestamp?: number; vibrate?: number[] }) {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (reg) await reg.showNotification(title, o); else new Notification(title, o);
+}
+const webAllowed = () => typeof Notification !== "undefined" && Notification.permission === "granted";
+const closeWeb = async (tag: string) => {
+  try { const reg = await navigator.serviceWorker?.getRegistration(); (await reg?.getNotifications({ tag }))?.forEach((n) => n.close()); } catch { /* none open */ }
+};
+
+/** What the browser notification says when the rest ends: the next set, from the last session update. */
+let webNext = "Next set";
 
 /** Browser: a notification when the rest ends. Only shown while the page is hidden, because the page rings by itself when you are looking at it. */
 async function showWebRest() {
   if (document.visibilityState === "visible") return;
   try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    const o = { body: "Next set", tag: "rest", icon: "/icon-192.png", requireInteraction: false };
-    if (reg) await reg.showNotification("Rest over", o); else new Notification("Rest over", o);
+    await webNotify("Rest over", { body: webNext, tag: "rest", icon: "/icon-192.png", badge: "/icon-192.png", renotify: true, requireInteraction: false, vibrate: [400, 150, 400, 150, 400] });
+    if (lastLive) void showWebLive({ ...lastLive, restUntil: 0 });
   } catch { /* notifications blocked */ }
 }
 
 export async function scheduleRest(at: number) {
-  if (!restNotify) return;
-  if (!isNative) {
-    clearTimeout(webTimer);
-    if (typeof Notification !== "undefined" && Notification.permission === "granted") webTimer = setTimeout(() => void showWebRest(), Math.max(0, at - Date.now()));
-    return;
-  }
-  try {
-    await LocalNotifications.cancel({ notifications: [{ id: REST_ID }] });
-    await LocalNotifications.schedule({ notifications: [{ id: REST_ID, title: "Rest over", body: "Next set", channelId: "rest", schedule: { at: new Date(at), allowWhileIdle: true }, autoCancel: true }] });
-  } catch { /* notifications blocked */ }
+  if (!restNotify || isNative) return; // on Android the alarm is set together with the session notification
+  clearTimeout(webTimer);
+  if (webAllowed()) webTimer = setTimeout(() => void showWebRest(), Math.max(0, at - Date.now()));
 }
 
 export async function cancelRest() {
   clearTimeout(webTimer);
-  if (!isNative) return;
-  try { await LocalNotifications.cancel({ notifications: [{ id: REST_ID }] }); } catch { /* none pending */ }
+}
+
+let lastLive: LiveNotice | null = null;
+const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/** Browser: the session while the page is hidden. A web notification cannot count down by itself, so a rest shows the time it ends. */
+async function showWebLive(n: LiveNotice) {
+  if (!webAllowed() || !liveNotify) return;
+  try {
+    const resting = n.restUntil > Date.now();
+    const body = resting ? `Rest until ${hhmm(n.restUntil)}. ${n.next}` : n.text;
+    await webNotify(resting ? "Rest" : n.title, { body: n.detail ? `${body}\n${n.detail}` : body, tag: "session", icon: "/icon-192.png", badge: "/icon-192.png", silent: true, requireInteraction: true, timestamp: n.start });
+  } catch { /* notifications blocked */ }
+}
+
+/** Puts the running session in the notification bar, or takes it out when `n` is null. On Android it stays while the app is in the background; in a browser it shows only while the page is hidden. */
+export async function showLive(n: LiveNotice | null) {
+  lastLive = n;
+  if (n) webNext = n.next;
+  if (isNative) {
+    try { if (n && liveNotify) await SessionNotice.show({ ...n, ring: restNotify }); else await SessionNotice.hide(); } catch { /* plugin missing */ }
+    return;
+  }
+  if (!n || !liveNotify || document.visibilityState === "visible") { await closeWeb("session"); return; }
+  await showWebLive(n);
 }
 
 /** One short tone, for the timer cues. */
@@ -129,7 +160,7 @@ export function buzz(pattern: number | number[]) { try { navigator.vibrate?.(pat
 
 /** In-app alert: three beeps and a buzz. */
 export function ringNow() {
-  if (notifOk) return; // the system notification rings instead
+  if (notifOk && restNotify) return; // the system notification rings instead
   try { navigator.vibrate?.([400, 150, 400, 150, 400]); } catch { /* unsupported */ }
   try {
     const a = ctx ?? new AudioContext(); ctx = a;

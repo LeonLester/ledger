@@ -47,7 +47,7 @@ Regenerate the seed from the workbook: `SRC="/path/Training Log Leo 2026.xlsx" n
 - The plan letter is the workbook's: the same letter is one superset, the number is the order inside it (A1, A2, B1). Link or unlink an exercise with the chain button in the plan builder and in a live session; any number of exercises can share a letter. The rest timer starts after the last exercise of a superset.
 - Exercise cells use the workbook colours: push blue, pull green, quads red, hamstrings, glutes and erectors yellow, everything else pink.
 - More, Exercise library is one scrolling table grouped by muscle. Muscle, unit and load step are editable, and exercises can be added or removed.
-- On Android the rest timer schedules a system notification, so it rings with the app in the background. Allow notifications when asked.
+- While a session runs, the Android notification bar shows it: session name, exercise and set, sets done, and a clock the system keeps itself (rest time left while resting, elapsed time otherwise). Tap it to return to the session. When the rest ends a system alarm rings with your ringtone and vibrates, with the app in the background or closed. In a browser the same notifications appear while the page is hidden, through the service worker; a web notification cannot count down, so a rest shows the time it ends. Permission is asked when you start a session. Two switches in More, Training: ring when the rest is over, and show the session in the notification bar. Both notifications are removed when the session ends.
 
 ## Rotations and A/B days
 

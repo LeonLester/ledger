@@ -6,6 +6,7 @@ import { Plan } from "./Plan";
 import { More } from "./More";
 import { Welcome } from "./Programs";
 import { canUpdate, checkUpdate, isNative, ringNow, scheduleRest, syncSystemBars } from "../native";
+import { startLiveNotice } from "../sessionNotice";
 import { Auth } from "./Auth";
 import { Component, type ReactNode } from "react";
 import { startAssignment } from "../lib/assign";
@@ -143,6 +144,7 @@ export function App() {
   /** opening the plan is following a plan change */
   useEffect(() => { if (tab === "plan" && !openSession) { const ids = notices.filter((n) => n.go === "plan").map((n) => n.id); if (ids.length) dismissNotice(...ids); } }, [tab, openSession, notices]);
   useVerifyLink();
+  useEffect(() => startLiveNotice(), []);
   const remindersNow = useSync((s) => s.reminders);
   useEffect(() => { if (phase === "in") void scheduleReminders(remindersNow); }, [phase, remindersNow]);
   /** A program the coach started for you becomes the active one by itself, unless a session is being logged right now: then it waits until that one is finished. */

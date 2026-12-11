@@ -299,6 +299,7 @@ export const useStore = create<State>((set, get) => ({
     const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name: name.trim().slice(0, 60) || "Extra session", date: isoDate(new Date()), status: "active", exercises: [], started: Date.now(), extra: true, ...(replaces ? { replaces } : {}) };
     set({ sessions: [...sessions, s], openSession: id });
     persistSession(s);
+    void primeAlarm();
     return id;
   },
   addTimedSession(week, name, blocks, replaces) {
@@ -343,6 +344,7 @@ export const useStore = create<State>((set, get) => ({
     const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name, date: isoDate(new Date()), status: "active", exercises, started: Date.now() };
     set({ sessions: [...sessions, s], openSession: id });
     persistSession(s);
+    void primeAlarm(); // a tap, so the browser may ask for notification permission now
     return id;
   },
   closeSession() { set({ openSession: null }); },
@@ -485,6 +487,7 @@ export const useStore = create<State>((set, get) => ({
     const sessions = get().sessions.map((s) => (s.id === id ? { ...s, status: "active" as const } : s));
     set({ sessions, openSession: id });
     persistSession(sessions.find((s) => s.id === id)!);
+    void primeAlarm();
   },
   deleteSession(id) {
     set({ sessions: get().sessions.filter((s) => s.id !== id), openSession: null });
