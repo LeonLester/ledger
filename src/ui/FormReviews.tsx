@@ -46,7 +46,7 @@ export function FormReviews({ client, reload }: { client: ClientView; reload: ()
 
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Add a form review link</h3><p className="dim small">A video of {client.name}'s lift, or a demo to copy. {client.name} sees it on that exercise in their session. Add as many as you like per exercise.</p></div>
         <div className="field"><span>Exercise</span><Combo names={names} label="Exercise" value={exercise} onPick={setExercise} /></div>
         <label className="field"><span>Link</span><input className="input" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} placeholder="https://youtu.be/..." value={url} onChange={(e) => setUrl(e.target.value)} /></label>
@@ -55,7 +55,7 @@ export function FormReviews({ client, reload }: { client: ClientView; reload: ()
         <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy || !exercise.trim() || !url.trim()} onClick={() => void add()}>Save link</button>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap"><h3>Saved links</h3><span className="pill">{client.forms.length}</span></div>
         {used.length > 1 && (
           <select className="input" aria-label="Show exercise" value={filter} onChange={(e) => setFilter(e.target.value)}>

@@ -3,7 +3,7 @@ import { db } from "./db";
 import { markAllDirty, resetRemote } from "./sync";
 import { setFormulas } from "./lib/formulas";
 import baseJson from "./data/seed-base.json";
-import { cancelRest, primeAlarm, scheduleRest, setRestNotify } from "./native";
+import { cancelRest, primeAlarm, scheduleRest, setRestNotify, setRestTone } from "./native";
 import { joinPrev, linkPrev, moveGroup, relabel, runs } from "./lib/groups";
 import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { activateProgram } from "./lib/activate";
@@ -581,7 +581,7 @@ export const useStore = create<State>((set, get) => ({
     const total = sec ?? get().settings.restSec;
     const until = Date.now() + total * 1000;
     set({ rest: { until, total } });
-    setRestNotify(get().settings.restNotify !== false);
+    setRestNotify(get().settings.restNotify !== false); setRestTone(get().settings.restTone);
     void primeAlarm().then(() => scheduleRest(until));
   },
   stopRest() { set({ rest: null }); void cancelRest(); },

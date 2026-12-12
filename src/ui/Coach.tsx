@@ -59,7 +59,7 @@ export function Coach() {
   return (
     <div className="stack-lg">
       <div className="page-head"><div><h1>Clients</h1><p className="sub">Athletes registered under you. Their logs sync to you automatically.</p></div></div>
-      <section className="panel row between wrap" style={{ padding: 16 }}>
+      <section className="panel row between wrap" style={{ padding: 10 }}>
         <div><div className="faint xs">Your coach code</div><div className="name num" style={{ fontSize: "1.8rem", letterSpacing: ".12em" }}>{user?.invite}</div>
           <div className="dim small">Clients enter it when they sign up, or under More, Coach.</div></div>
         <div className="row"><button className="btn" onClick={() => { void navigator.clipboard?.writeText(user?.invite ?? ""); say("Code copied"); }}><Copy size={18} /> Code</button>
@@ -116,7 +116,7 @@ function PendingProgram({ client, reload }: { client: ClientView; reload: () => 
     try { await api("/api/coach/assignments/remove", { id: a.id }); say(`${a.name} removed`); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(""); }
   };
   return (
-    <section className="panel stack" style={{ padding: 16, borderColor: "var(--yel)" }} aria-label="Program not started">
+    <section className="panel stack" style={{ padding: 10, borderColor: "var(--yel)" }} aria-label="Program not started">
       {pending.map((a) => (
         <div key={a.id} className="stack" style={{ gap: 6 }}>
           <div><b>{client.name} has not started {a.name}.</b> <span className="faint small">Sent {ago(a.created)}.</span></div>
@@ -262,7 +262,7 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
   const general = client.comments.filter((c) => !c.sessionId);
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>General feedback</h3>
         {box(null)}
         {general.slice(0, 8).map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="row between" style={{ gap: 8 }}><div className="faint xs">{c.fromClient ? client.name : "You"}, {new Date(c.created).toLocaleDateString("en-GB")}</div>{!c.fromClient && <button className="linkbtn" onClick={() => void del(c.id)}>Delete</button>}</div>{c.body}</div>)}
@@ -322,7 +322,7 @@ function Assign({ client, reload }: { client: ClientView; reload: () => Promise<
   };
   return (
     <div className="stack-lg">
-      {client.assignments.length > 0 && <section className="panel stack" style={{ padding: 16 }}><h3>Assigned so far</h3>
+      {client.assignments.length > 0 && <section className="panel stack" style={{ padding: 10 }}><h3>Assigned so far</h3>
         {client.assignments.map((a) => <div key={a.id} className="row between"><span>{a.name}</span><span className="row" style={{ gap: 8 }}><span className={`pill ${a.state === "accepted" ? "ok" : ""}`}>{a.state === "accepted" ? "Started" : a.auto ? "Starting" : "Waiting"}</span>
           {a.state === "sent" && <button className="btn sm ghost" disabled={busy} onClick={() => void unsend(a)}>Remove</button>}</span></div>)}</section>}
       <label className="field"><span>Note for the client (optional)</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></label>
@@ -361,11 +361,11 @@ function ClientProfile({ client, archived, onBack }: { client: ClientView; archi
   const act = (path: string, body: unknown, msg: string, then?: () => void) => api(path, body).then(() => { say(msg); then?.(); }).catch((e) => say(e.message));
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Profile</h3>
         {intake && rows.some(([, v]) => v) ? <dl className="kv">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl> : <p className="dim small">{client.name} has not filled in a profile yet. They can do it under More.</p>}
       </section>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Account</h3>
         <p className="dim small">Locked out? Create a reset link and send it to {client.name} yourself. It works once, for 24 hours.</p>
         <div className="row wrap"><button className="btn" onClick={() => void api<{ link: string }>(`/api/coach/clients/${client.id}/reset-link`, {}).then((r) => { setLink(r.link); void navigator.clipboard?.writeText(r.link); say("Reset link copied"); }).catch((e) => say(e.message))}>Create reset link</button></div>

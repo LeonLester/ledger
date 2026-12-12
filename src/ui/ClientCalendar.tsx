@@ -51,7 +51,7 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
 
   return (
     <>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Calendar for {client.name}</h3>
           <p className="dim small">One private calendar that you control. {client.name} adds the link to Google Calendar once, and everything you put here, plus their reminders, shows up there and stays in step. They also see the link in their own app, under Calendar.</p></div>
         {!url && <button className="btn" style={{ justifySelf: "start" }} disabled={busy} onClick={() => void post({ op: "link" }, "Calendar link created")}>Create {client.name}'s calendar link</button>}
@@ -69,7 +69,7 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
         </>}
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Add to the calendar</h3>
         <div className="row wrap" style={{ gap: 6 }}>{QUICK_TITLES.map((t) => <button key={t} className="btn sm" onClick={() => setTitle(t)}>{t}</button>)}</div>
         <label className="field"><span>Title</span><input className="input" maxLength={80} placeholder="Weekly check-in" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -86,7 +86,7 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
         <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy || !title.trim() || !date} onClick={save}>Add entry</button>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap"><h3>On the calendar</h3><span className="pill">{upcoming.length}</span></div>
         {upcoming.length === 0 && <p className="dim small">Nothing coming up.</p>}
         {upcoming.map(row)}

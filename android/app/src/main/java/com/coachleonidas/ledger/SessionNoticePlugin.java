@@ -21,7 +21,8 @@ public class SessionNoticePlugin extends Plugin {
             call.getString("detail", ""),
             d.optLong("start", System.currentTimeMillis()),
             d.optLong("restUntil", 0),
-            call.getBoolean("ring", true)
+            call.getBoolean("ring", true),
+            call.getString("tone", "ringtone")
         );
         call.resolve();
     }

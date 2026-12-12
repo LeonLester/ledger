@@ -59,7 +59,7 @@ function Start({ go }: { go: (v: View, term?: string) => void }) {
 
 function Rows({ ex }: { ex: Example }) {
   return (
-    <div className="panel stack" style={{ padding: 16, gap: 12 }}>
+    <div className="panel stack" style={{ padding: 10, gap: 12 }}>
       <div className="row between wrap" style={{ gap: 8 }}><b>{tl(ex.name)}</b><span className="pill">{ex.range}</span></div>
       <div className="learn-table ex"><table>
         <thead><tr><th>{tl(T.week)}</th><th>{tl(T.weight)}</th><th>{tl(T.repsH)}</th><th /></tr></thead>

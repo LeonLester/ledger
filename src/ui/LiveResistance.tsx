@@ -176,7 +176,7 @@ export function LiveResistanceTool() {
         <button className="btn" onClick={zero} disabled={!last}>Zero</button>
         {!cam && <button className="btn" onClick={startCam}><Camera size={18} /> Camera</button>}
       </div>
-      <div className="panel" style={{ padding: 16 }} aria-live="off">
+      <div className="panel" style={{ padding: 10 }} aria-live="off">
         <div className="faint xs">Scale reading above zero</div>
         <div className="num" style={{ fontSize: "2.4rem", fontWeight: 700 }}>{shown == null ? "-" : `${f1(shown)} kg`}</div>
         <div className="faint xs">{last ? `${SCALES.find((s) => s.id === last.model)?.name ?? "Scale"}: ${last.stable ? "stable" : "moving"},${hz.toFixed(1)} readings per second, raw ${f1(last.kg)} kg, zero at ${f1(tare.current)} kg` : scanning ? "Step on the scale to wake it." : "Not connected."}</div>

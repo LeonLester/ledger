@@ -61,7 +61,7 @@ export function Train() {
       <CoachInbox />
 
       {update?.available && (
-        <section className="panel row between wrap" style={{ padding: 16 }} role="status">
+        <section className="panel row between wrap" style={{ padding: 10 }} role="status">
           <div><b>Update ready</b><div className="dim small">Build {update.latest} is out. You have build {update.current}.</div></div>
           <div className="row"><button className="btn sm ghost" onClick={() => useStore.setState({ update: null })}>Later</button>
             <button className="btn sm primary" onClick={() => { useStore.getState().say("Downloading the update"); installUpdate(update.url).then((r) => r.needsPermission && useStore.getState().say("Allow installs from Ledger, then tap Download again")).catch(() => useStore.getState().say("Could not download the update. Try again when online.")); }}>Download</button></div>
@@ -75,7 +75,7 @@ export function Train() {
       </div>
 
       {suggestions.length > 0 && (
-        <section className="panel stack" style={{ padding: 16 }} aria-label="Set suggestions">
+        <section className="panel stack" style={{ padding: 10 }} aria-label="Set suggestions">
           <h3>Next week's sets</h3>
           <div className="list">
             {suggestions.map((f) => (

@@ -123,7 +123,7 @@ export function IntakeForm() {
   if (!v) return null;
   const set = (k: keyof Intake) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { setV({ ...v, [k]: e.target.value }); setDirty(true); };
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="Your profile">
+    <section className="panel stack" style={{ padding: 10 }} aria-label="Your profile">
       <div><h3>Your profile</h3><p className="dim small">Helps your coach plan for you. Only your coach sees it.</p></div>
       <label className="field"><span>Main goal</span><input className="input" value={v.goal} onChange={set("goal")} placeholder="For example: add 10 kg to my squat" /></label>
       <div className="row" style={{ alignItems: "end" }}>

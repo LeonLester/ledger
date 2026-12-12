@@ -24,7 +24,7 @@ export function DueReminders() {
     try { localStorage.setItem(doneKey(uid), JSON.stringify(next)); } catch { /* storage blocked */ }
   };
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="Reminders from your coach">
+    <section className="panel stack" style={{ padding: 10 }} aria-label="Reminders from your coach">
       {due.map((r) => (
         <div key={r.id} className="stack" style={{ gap: 6 }}>
           <b>{r.title}</b>

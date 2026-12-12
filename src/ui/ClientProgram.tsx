@@ -108,7 +108,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
 
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Edit {client.name}'s program</h3><p className="dim small">Change exercises, sets, reps and effort. Their app updates as soon as you save, and they get a note in their messages. Their logged sessions are not touched.</p></div>
         {mesos.length > 1 && <Seg value={meso.id} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
         <div className="row between wrap"><span className="dim small">{meso.name}</span><button className="btn sm ghost" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
@@ -118,7 +118,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
         </div>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between"><h3>{cur.name}, week {w.week}</h3><span className="pill">{rows.reduce((a, r) => a + r.sets, 0)} sets</span></div>
         <label className="field"><span>Follow-along video for this session (optional)</span>
           <input className="input" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} placeholder="https://youtube.com/watch?v=..." value={vid[key] ?? cur.video ?? ""} onChange={(e) => setVid({ ...vid, [key]: e.target.value })} /></label>
@@ -144,7 +144,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
         <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => put([...rows, { letter: "", exercise: "", sets: 3, repLo: 8, repHi: 12, rir: 2 }])}><Plus size={16} /> Add exercise</button>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="field"><span>Apply the changes to</span>
           <Seg full value={scope} onChange={setScope} label="Apply to" options={[{ v: "this", label: `Week ${w.week} only` }, { v: "onward", label: `Week ${w.week} onward` }, { v: "all", label: "All weeks" }]} /></div>
         <label className="field"><span>Note for the client (optional)</span><input className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: hack squat instead of leg press while your knee settles" /></label>

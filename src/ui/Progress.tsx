@@ -100,7 +100,7 @@ function Trends() {
         <LiftPicker options={counts} value={chosen} onChange={setSel} />
         {chosen.length > 1 && <Seg value={rel ? "rel" : "abs"} onChange={(v) => setRel(v === "rel")} label="Scale" options={[{ v: "abs", label: "Actual load" }, { v: "rel", label: "% of first" }]} />}
       </section>
-      {active.length > 0 && <section className="panel stack" style={{ padding: 16 }}>
+      {active.length > 0 && <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap">
           <h2>{active.length === 1 ? active[0] : "Comparison"}</h2>
           {series.length === 1 && series[0].pts.length > 0 && <span className="pill acc num">{series[0].pts[series[0].pts.length - 1].y.toFixed(1)} {series[0].unit}</span>}
@@ -116,7 +116,7 @@ function Trends() {
         </tbody></table>}
       </section>}
       {counts.length === 0 && <p className="dim">Nothing logged yet. Finish a session to start the charts.</p>}
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Best lifts</h3>
         <table className="t"><thead><tr><th>Lift</th><th>Best set</th><th>e1RM</th></tr></thead><tbody>{prs.map(([n, p]) => <tr key={n}><td>{n}<div className="faint xs">{p.where}</div></td><td className="num">{fmtW(p.w)} x {p.r}</td><td className="num"><b>{p.e1.toFixed(1)}</b></td></tr>)}</tbody></table>
       </section>

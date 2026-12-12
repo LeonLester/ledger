@@ -68,7 +68,7 @@ export function SessionComments({ sessionId }: { sessionId: string }) {
   const coachId = useSync((s) => s.user?.coachId);
   if (!coachId) return null;
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="Coach feedback">
+    <section className="panel stack" style={{ padding: 10 }} aria-label="Coach feedback">
       <h3>Coach feedback</h3>
       {comments.map((c) => <Msg key={c.id} c={c} />)}
       <ReplyBox sessionId={sessionId} placeholder="Reply or ask about this session" />

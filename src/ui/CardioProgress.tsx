@@ -22,7 +22,7 @@ export function CardioProgress() {
   const [pick, setPick] = useState("");
   const [metric, setMetric] = useState<Metric>("sec");
   const [range, setRange] = useState(3);
-  if (!rows.length) return <section className="panel stack" style={{ padding: 16 }}><h3>Cardio</h3><p className="dim small">Nothing yet. Add a timed session on Train (treadmill, bike, rower), mark the block done and fill in the numbers. They chart here.</p></section>;
+  if (!rows.length) return <section className="panel stack" style={{ padding: 10 }}><h3>Cardio</h3><p className="dim small">Nothing yet. Add a timed session on Train (treadmill, bike, rower), mark the block done and fill in the numbers. They chart here.</p></section>;
 
   const last = rows[rows.length - 1].day;
   const cut = range ? last - range * 30 : -Infinity;
@@ -46,7 +46,7 @@ export function CardioProgress() {
   const ranges = [{ v: 1, label: "1M" }, { v: 3, label: "3M" }, { v: 6, label: "6M" }, { v: 12, label: "1Y" }, { v: 0, label: "All" }];
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap"><h2>{chosen || "All cardio"}</h2>{mode && chosen && <span className="pill">{mode.name}</span>}</div>
         <div className="row wrap">
           <label className="field" style={{ minWidth: 180 }}><span className="xs">Activity</span>
@@ -72,12 +72,12 @@ export function CardioProgress() {
           : <p className="dim small">{pts.length === 1 ? `One entry so far (${pts[0].y.toFixed(1)} ${UNIT[m]}). Log it again to see a trend.` : "No entries in this range."}</p>}
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Minutes per week</h3>
         <BarChart bars={bars} unit="min" color="var(--grn)" />
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Latest</h3>
         <table className="t"><tbody>
           {[...scope].reverse().slice(0, 10).map((x, i) => <tr key={x.id + i}><td>{x.name}<div className="faint xs">{fmtDay(x.day)}</div></td><td className="num">{resultLine(x.r)}</td></tr>)}

@@ -108,20 +108,20 @@ export function Plan() {
         );
       })}
 
-      {view === "plan" && <section className="panel stack" style={{ padding: 16 }}>
+      {view === "plan" && <section className="panel stack" style={{ padding: 10 }}>
         <h3>Feedback ledger</h3>
         {ledger.length === 0 ? <p className="dim">No set changes yet. Finish a session, rate pump and workload, then rate soreness next time you train the muscle.</p> :
           <table className="t"><thead><tr><th>Week</th><th>Muscle</th><th>Sets</th></tr></thead><tbody>{ledger.map((a) => <tr key={a.id}><td>W{a.week}</td><td>{a.muscle}</td><td className="num">{a.delta > 0 ? "+" : ""}{a.delta}</td></tr>)}</tbody></table>}
         <p className="faint xs">Pending ratings: {feedback.filter((f) => f.soreness == null).length}. Pump scale: {pumpLabels.join(", ")}.</p>
       </section>}
 
-      {view === "plan" && meso.flexible && <section className="panel stack" style={{ padding: 16 }}>
+      {view === "plan" && meso.flexible && <section className="panel stack" style={{ padding: 10 }}>
         <h3>Schedule</h3>
         <p className="dim small">No fixed weekdays. Train the sessions in order, on any day, and the next one is marked in Train. Nothing is placed on the calendar for you.</p>
         <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => { if (!globalSplit.some((r) => r.session !== "Rest")) saveSplit(evenSplit(eff.map((x) => x.name))); saveMeso({ ...meso, flexible: false }); say("Weekdays are on"); }}>Use fixed weekdays</button>
       </section>}
 
-      {view === "plan" && !meso.flexible && <section className="panel stack" style={{ padding: 16 }}>
+      {view === "plan" && !meso.flexible && <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between"><h3>Weekly split{own ? `, week ${week}` : ""}</h3>
           {draft ? <div className="row"><button className="btn sm ghost" onClick={() => setDraft(null)}>Cancel</button><button className="btn sm primary" onClick={() => { if (own) saveMeso({ ...meso, weeks: meso.weeks.map((w) => (w.week === week ? { ...w, split: draft } : w)) }); else saveSplit(draft); setDraft(null); say("Weekly split saved"); }}>Save</button></div>
             : <div className="row"><button className="btn ghost sm" onClick={() => { saveMeso({ ...meso, flexible: true }); say("Weekdays are off"); }}>No fixed weekdays</button><button className="btn sm" onClick={() => setDraft(split.length ? split : [])}>Edit week</button></div>}</div>

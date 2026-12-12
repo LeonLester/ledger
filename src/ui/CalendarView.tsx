@@ -221,7 +221,7 @@ export function CalendarView() {
             {WD.map((d) => <div key={d} className="cal-wd faint xs" aria-hidden="true">{fmt(d, { weekday: "short" })}</div>)}
             {days.map((d) => cell(d, false))}
           </div>
-          <section className="panel stack" style={{ padding: 16 }} aria-label={dayLong(sel)}>
+          <section className="panel stack" style={{ padding: 10 }} aria-label={dayLong(sel)}>
             <div className="row between"><h3 style={{ textTransform: "capitalize" }}>{dayLong(sel)}</h3><button className="btn sm" onClick={() => setAdding(sel)}><Plus size={16} /> Add a workout</button></div>
             {selected.length === 0 ? <p className="dim small">{sel < today ? "Nothing was logged on this day." : "Nothing planned. Add a workout or drag one here from another day."}</p> : <div className="stack" style={{ gap: 8 }}>{selected.map((e) => item(e, true))}</div>}
           </section>

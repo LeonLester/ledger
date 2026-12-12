@@ -19,7 +19,7 @@ const AppUpdate = registerPlugin<{ install(o: { url: string }): Promise<{ starte
 
 /** Android only: the session in the notification bar, and the ring when a rest ends. See SessionNoticePlugin.java. */
 const SessionNotice = registerPlugin<{
-  show(o: LiveNotice & { ring: boolean }): Promise<void>;
+  show(o: LiveNotice & { ring: boolean; tone: string }): Promise<void>;
   hide(): Promise<void>;
 }>("SessionNotice");
 
@@ -118,7 +118,7 @@ export async function scheduleRest(at: number) {
 }
 
 export async function cancelRest() {
-  clearTimeout(webTimer);
+  clearTimeout(webTimer); stopRing();
 }
 
 let lastLive: LiveNotice | null = null;
@@ -139,7 +139,7 @@ export async function showLive(n: LiveNotice | null) {
   lastLive = n;
   if (n) webNext = n.next;
   if (isNative) {
-    try { if (n && liveNotify) await SessionNotice.show({ ...n, ring: restNotify }); else await SessionNotice.hide(); } catch { /* plugin missing */ }
+    try { if (n && liveNotify) await SessionNotice.show({ ...n, ring: restNotify, tone: restTone }); else await SessionNotice.hide(); } catch { /* plugin missing */ }
     return;
   }
   if (!n || !liveNotify || document.visibilityState === "visible") { await closeWeb("session"); return; }
@@ -158,19 +158,52 @@ export function beep(freq = 880, ms = 140, vol = 0.35) {
 }
 export function buzz(pattern: number | number[]) { try { navigator.vibrate?.(pattern); } catch { /* unsupported */ } }
 
-/** In-app alert: three beeps and a buzz. */
-export function ringNow() {
-  if (notifOk && restNotify) return; // the system notification rings instead
-  try { navigator.vibrate?.([400, 150, 400, 150, 400]); } catch { /* unsupported */ }
+export type RestTone = "ringtone" | "notification" | "alarm";
+export const REST_TONES: { v: RestTone; label: string }[] = [
+  { v: "ringtone", label: isNative ? "Phone ringtone" : "Classic beeps" },
+  { v: "notification", label: isNative ? "Notification chime" : "Soft chime" },
+  { v: "alarm", label: isNative ? "Alarm" : "Alarm" },
+];
+/** The ring never lasts longer than this, however long the tone is. */
+export const RING_MAX_MS = 10_000;
+let restTone: RestTone = "ringtone";
+export const setRestTone = (t: RestTone | undefined) => { restTone = t ?? "ringtone"; };
+
+let ringTimer: ReturnType<typeof setInterval> | undefined;
+let ringStop: ReturnType<typeof setTimeout> | undefined;
+/** Stops a ring that is still playing. */
+export function stopRing() {
+  clearInterval(ringTimer); clearTimeout(ringStop); ringTimer = ringStop = undefined;
+  try { navigator.vibrate?.(0); } catch { /* unsupported */ }
+}
+
+/** One cycle of a tone, and how often it repeats. */
+function playCycle(a: AudioContext, tone: RestTone) {
+  const t0 = a.currentTime;
+  const note = (type: OscillatorType, f: number, at: number, len: number, vol: number) => {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+    o.connect(g); g.connect(a.destination); o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+  };
+  if (tone === "alarm") { for (let k = 0; k < 4; k++) note("square", k % 2 ? 1320 : 990, k * 0.14, 0.12, 0.4); return 900; }
+  if (tone === "notification") { note("sine", 880, 0, 0.5, 0.45); note("sine", 1318, 0.18, 0.7, 0.4); return 1600; }
+  for (let k = 0; k < 3; k++) note("square", k === 2 ? 1175 : 880, k * 0.32, 0.25, 0.5);
+  return 1300;
+}
+
+/** Rings in the page: the chosen tone, repeated, for at most ten seconds. `force` plays it even when the system notification would ring. */
+export function ringNow(opts: { tone?: RestTone; force?: boolean; once?: boolean } = {}) {
+  if (!opts.force && notifOk && restNotify) return; // the system notification rings instead
+  stopRing();
+  const tone = opts.tone ?? restTone;
+  try { if (!opts.once) navigator.vibrate?.([400, 150, 400, 150, 400, 150, 400]); } catch { /* unsupported */ }
   try {
-    const a = ctx ?? new AudioContext(); ctx = a;
-    const t0 = a.currentTime;
-    for (let k = 0; k < 3; k++) {
-      const o = a.createOscillator(), g = a.createGain();
-      o.type = "square"; o.frequency.value = k === 2 ? 1175 : 880;
-      g.gain.setValueAtTime(0.0001, t0 + k * 0.32); g.gain.exponentialRampToValueAtTime(0.5, t0 + k * 0.32 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + k * 0.32 + 0.25);
-      o.connect(g); g.connect(a.destination); o.start(t0 + k * 0.32); o.stop(t0 + k * 0.32 + 0.27);
-    }
+    const a = ctx ?? new AudioContext(); ctx = a; if (a.state === "suspended") void a.resume();
+    const every = playCycle(a, tone);
+    if (opts.once) return;
+    ringTimer = setInterval(() => { try { playCycle(a, tone); } catch { /* audio blocked */ } }, every);
+    ringStop = setTimeout(stopRing, RING_MAX_MS);
   } catch { /* audio blocked */ }
 }
 

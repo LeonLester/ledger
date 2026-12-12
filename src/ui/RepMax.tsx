@@ -25,7 +25,7 @@ export function RepMax() {
   return (
     <div className="stack-lg">
       <p className="sub">Enter one hard set and see the load for every rep count.</p>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <label className="field"><span>Exercise</span>
           <select className="input" value={name} onChange={(e) => setName(e.target.value)}>
             <option value="">Any lift, no adjustments</option>
@@ -44,7 +44,7 @@ export function RepMax() {
         {needBw && <p className="dim small">Log a bodyweight in Progress, Body, so the bodyweight share can be counted.</p>}
       </section>
       {t && (
-        <section className="panel stack" style={{ padding: 16 }} aria-label="Rep maxes">
+        <section className="panel stack" style={{ padding: 10 }} aria-label="Rep maxes">
           <div className="row between"><div className="dim small">Estimated 1RM</div><b className="num" style={{ fontSize: "1.4rem" }}>{fmtW(+t.e1.toFixed(1))} {unitLabel(unit)}</b></div>
           <div>
             {t.rows.map((r) => (

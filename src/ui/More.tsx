@@ -13,7 +13,7 @@ import { LINK_PAGE, connectMealcost, disconnectMealcost, syncMealcost, useMealco
 import { joinCoach, logout, syncNow, useSync } from "../sync";
 import { Devices, IntakeForm, NotifyToggle } from "./Account";
 import { useAdvanced, useShowAdvanced } from "../lib/mode";
-import { APK_URL, BUILD, canUpdate, checkUpdate, checkWebUpdate, installUpdate, isNative, openApkInBrowser } from "../native";
+import { APK_URL, BUILD, canUpdate, checkUpdate, checkWebUpdate, installUpdate, isNative, openApkInBrowser, primeAlarm, REST_TONES, ringNow, type RestTone } from "../native";
 
 function save(name: string, text: string, type = "text/plain") {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -192,7 +192,7 @@ export function More() {
       <div className="page-head"><div><h1>More</h1></div><Seg full value={view} onChange={setView} label="Section" options={[{ v: "profile", label: "Profile" }, { v: "training", label: "Training" }, { v: "data", label: "Data" }]} /></div>
 
       {view === "profile" && <>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Account</h3>
         <div><b>{acct.user?.name}</b><div className="dim small">{acct.user?.email}{acct.user?.role === "coach" ? ", coach" : ""}</div></div>
         <p className="dim small" role="status">{acct.status === "syncing" ? "Syncing" : acct.status === "offline" ? "Offline. Changes sync when you are back online." : acct.status === "error" ? `Sync problem: ${acct.error}` : acct.last ? `Synced at ${new Date(acct.last).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Not synced yet"}</p>
@@ -210,7 +210,7 @@ export function More() {
       </section>
 
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>App</h3>
         <label className="row" style={{ gap: 8, alignItems: "flex-start" }}>
           <input type="checkbox" style={{ marginTop: 4 }} checked={showAll} disabled={acct.user?.tools != null} onChange={(e) => setAdv(e.target.checked)} />
@@ -224,11 +224,13 @@ export function More() {
       </>}
 
       {view === "training" && <>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Training</h3>
         <div className="row between"><div><b>Progression mode</b><div className="dim small">{MODE_NAMES[settings.mode] ?? settings.mode}</div></div><ModeMenu value={settings.mode} onChange={(mode) => setSettings({ mode })} /></div>
         <label className="field"><span>Mesocycle start date (needed to date the old sessions)</span><input type="date" className="input" value={settings.mesoStart ?? ""} onChange={(e) => setSettings({ mesoStart: e.target.value || null })} /></label>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={settings.restNotify !== false} onChange={(e) => setSettings({ restNotify: e.target.checked })} /><span>Ring when the rest is over</span></label>
+        {settings.restNotify !== false && <div className="field"><span>Ring sound (plays for 10 seconds at most)</span>
+          <Seg full value={settings.restTone ?? "ringtone"} label="Ring sound" options={REST_TONES.map((t) => ({ v: t.v, label: t.label }))} onChange={(restTone: RestTone) => { setSettings({ restTone }); void primeAlarm().then(() => ringNow({ tone: restTone, force: true, once: true })); }} /></div>}
         <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={settings.liveNotify !== false} onChange={(e) => setSettings({ liveNotify: e.target.checked })} /><span>Show the session in the notification bar</span></label>
         <label className="field"><span>Rest timer (seconds)</span><IntBox label="Rest timer (seconds)" min={15} max={3600} value={settings.restSec} onCommit={(n) => n != null && setSettings({ restSec: n })} /></label>
         <div className="row"><label className="field" style={{ flex: 1 }}><span>Bar (kg)</span><DecBox label="Bar (kg)" min={1} max={100} value={settings.bar} onCommit={(n) => n != null && setSettings({ bar: n })} /></label>
@@ -242,7 +244,7 @@ export function More() {
       </>}
 
       {view === "data" && <>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Your data</h3>
         <p className="dim small">Your log is stored on this device, works offline and syncs to your account. A backup file is still worth keeping. <a href="/privacy.html" target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>Privacy notice</a>.</p>
         <div className="row wrap">
@@ -261,7 +263,7 @@ export function More() {
 
       <Fold title="Mealcost" hint="Read your weigh-ins from Mealcost"><MealcostLink /></Fold>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>App updates</h3>
         <p className="dim small">Version: build {BUILD}{isNative ? " (Android app)" : ""}. {canUpdate ? "Updates download from GitHub and install over the current app. Your data stays." : "The web app updates itself. Reload after a new release if it has not already."}</p>
         {st.updateNote && <p className="small" role="status">{st.updateNote}</p>}
@@ -275,7 +277,7 @@ export function More() {
       </section>
 
       {!isNative && (
-        <section className="panel stack" style={{ padding: 16 }}>
+        <section className="panel stack" style={{ padding: 10 }}>
           <h3>Get the app</h3>
           <p className="dim small">Android: download the APK, open it and allow installs from your browser when asked. Updates then install from inside the app. iPhone and iPad: in Safari tap Share, then Add to Home Screen. On a computer, use the install icon in the address bar.</p>
           <a className="btn primary" style={{ justifySelf: "start" }} href={APK_URL}><Download size={18} /> Download for Android</a>

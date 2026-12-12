@@ -64,7 +64,7 @@ export function LeverTool({ exercise, weight, onSaved }: { exercise?: string; we
       </details>
 
       {bad ? <p className="small" role="status">Enter two different angles and arm lengths above zero.</p> : (
-        <section className="panel stack" style={{ padding: 16 }} aria-label="Result">
+        <section className="panel stack" style={{ padding: 10 }} aria-label="Result">
           <div className="row between wrap" style={{ gap: 16 }}>
             <div><div className="faint xs">Bottom</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(s.bottom)} kg</div></div>
             <div><div className="faint xs">Top</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(s.top)} kg</div></div>

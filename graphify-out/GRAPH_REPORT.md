@@ -1,16 +1,16 @@
-# Graph Report - ledger-app  (2026-12-11)
+# Graph Report - ledger-app  (2026-12-12)
 
 ## Corpus Check
-- 155 files · ~168,877 words
+- 155 files · ~169,473 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1508 nodes · 3652 edges · 70 communities (63 shown, 7 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 51 edges (avg confidence: 0.79)
+- 1513 nodes · 3667 edges · 73 communities (66 shown, 7 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 52 edges (avg confidence: 0.79)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `800142e0`
+- Built from commit: `89255e07`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -80,6 +80,9 @@
 - [[_COMMUNITY_Community 62|Community 62]]
 - [[_COMMUNITY_Community 63|Community 63]]
 - [[_COMMUNITY_Community 64|Community 64]]
+- [[_COMMUNITY_Community 65|Community 65]]
+- [[_COMMUNITY_Community 66|Community 66]]
+- [[_COMMUNITY_Community 67|Community 67]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `useStore` - 110 edges
@@ -110,237 +113,249 @@
 - **Build, deploy and release pipeline** — readme_deploy_pipeline, readme_android_pipeline, readme_staging, wrangler [EXTRACTED 0.95]
 - **Ledger design rules** — design_plate_colour_rule, design_one_accent_rule, design_swatch_rule, design_tabular_rule, design_no_nested_card_rule, design_flat_by_default [EXTRACTED 0.95]
 
-## Communities (70 total, 7 thin omitted)
+## Communities (73 total, 7 thin omitted)
 
 ### Community 0 - "Client Notes and Vault Sync"
-Cohesion: 0.06
-Nodes (58): ClientNote, NOTE_SECTIONS, body(), cell(), clientMarkdown(), day(), indexNote(), Intake (+50 more)
+Cohesion: 0.05
+Nodes (50): FN, openLink(), fail(), isObj(), item(), LogFile, optNum(), parseLogFile() (+42 more)
 
 ### Community 1 - "Train, Cardio and Timed Sessions"
 Cohesion: 0.06
-Nodes (51): ALL_METRICS, BlockResult, CARDIO_MODES, lastResult(), MetricKey, METRICS, modeOf(), num() (+43 more)
+Nodes (46): Example, EXAMPLES, Faq, FAQS, GROUPS, MICRO, RULE, START (+38 more)
 
 ### Community 2 - "Auth and Point Picker"
-Cohesion: 0.07
-Nodes (41): openLink(), fail(), isObj(), item(), LogFile, optNum(), parseLogFile(), parseProgramFile() (+33 more)
+Cohesion: 0.04
+Nodes (46): a, armed, base, bwHist, ctx, cur, d, dated() (+38 more)
 
 ### Community 3 - "Program Files and Links"
 Cohesion: 0.06
-Nodes (46): Example, EXAMPLES, Faq, FAQS, GROUPS, MICRO, RULE, START (+38 more)
+Nodes (43): LiveNotice, liveSession(), noticeKey(), where(), a, closed, full, n (+35 more)
 
 ### Community 4 - "BLE Fitness Machine Scale"
 Cohesion: 0.09
-Nodes (48): SECTION_KEYS, back, reps, emailKey(), ADMINS, auth(), b64(), clean() (+40 more)
+Nodes (40): ALL_METRICS, BlockResult, CARDIO_MODES, lastResult(), MetricKey, METRICS, modeOf(), num() (+32 more)
 
 ### Community 5 - "Learn Content and i18n"
-Cohesion: 0.04
-Nodes (42): a, armed, base, bwHist, ctx, cur, d, dates (+34 more)
+Cohesion: 0.1
+Nodes (43): Account, api(), ApiError, loadAuth(), saveAuth(), setToken(), LedgerDB, openDb() (+35 more)
 
 ### Community 6 - "Progress and Strength Charts"
 Cohesion: 0.07
-Nodes (40): addr(), Advert, be16(), C0_PROPS, echoes(), EUFY_FINAL, hex(), le16() (+32 more)
+Nodes (38): Run, SIMPLE_TABS, useAdvanced, useShowAdvanced(), db, setAfterPull(), unreadCount(), useSync (+30 more)
 
 ### Community 7 - "Worker API and Calendar Feeds"
 Cohesion: 0.07
-Nodes (38): BUILT, checkFormula(), compile(), DEFAULT_WARM, DOTS, E1RM_LABEL, E1RM_TEXT, E1rmKey (+30 more)
+Nodes (37): addr(), Advert, be16(), C0_PROPS, echoes(), EUFY_FINAL, hex(), le16() (+29 more)
 
 ### Community 8 - "Sync, Local DB and Live Hub"
-Cohesion: 0.08
-Nodes (45): addDays(), Added, addMonths(), alias(), anchorOf(), convertLayout(), cycleDays(), cycleOf() (+37 more)
+Cohesion: 0.1
+Nodes (43): back, reps, ADMINS, auth(), b64(), clean(), coachCalendarOf(), coachEventsOf() (+35 more)
 
 ### Community 9 - "Sample Data and Catalog"
 Cohesion: 0.08
-Nodes (30): Run, setAfterPull(), unreadCount(), useSync, watchGoogleReturn(), ConsentGate(), Device, Devices() (+22 more)
+Nodes (32): AREAS, BODY_FIELDS, BODY_KEYS, BodyField, BodyKey, change(), FIELD, isActive() (+24 more)
 
 ### Community 10 - "Lever Tool"
-Cohesion: 0.09
-Nodes (31): SplitRow, pumpLabels, mesoLabel(), useViewing, useStore, PlanItem, PlanWeek, evenSplit() (+23 more)
+Cohesion: 0.1
+Nodes (38): addDays(), Added, addMonths(), alias(), cleanSchedule(), compact(), dayIndex(), dayNo() (+30 more)
 
 ### Community 11 - "Body Log and Charts"
+Cohesion: 0.09
+Nodes (30): ClientNote, NOTE_SECTIONS, SECTION_KEYS, body(), cell(), clientMarkdown(), day(), indexNote() (+22 more)
+
+### Community 12 - "Library, Machines and RepMax"
 Cohesion: 0.06
 Nodes (38): src/lib/barpath.ts (Tracker), Plate Colour Rule, Tabular Rule (tabular numerals), Roboto Variable typography system, Volume track component, First deploy checklist (gh, wrangler, secrets), Known gaps, Phase 2: sync, auth, coach view, history import (+30 more)
 
-### Community 12 - "Library, Machines and RepMax"
-Cohesion: 0.12
-Nodes (32): KINDS, LedgerDB, onRowChange(), openDb(), SyncKind, watch(), afterPull(), announceNew() (+24 more)
-
 ### Community 13 - "Simple Mode and Settings"
-Cohesion: 0.06
-Nodes (30): cleanSchedule(), compact(), googleLink(), isTime(), span(), a, all8, base (+22 more)
+Cohesion: 0.1
+Nodes (29): Pt, JointId, angDiff(), at(), JointFrame, jointProfile(), leverCsv(), LeverGeo (+21 more)
 
 ### Community 14 - "Account, Admin and API Client"
-Cohesion: 0.1
-Nodes (25): AREAS, BODY_FIELDS, BODY_KEYS, BodyField, BodyKey, change(), FIELD, isActive() (+17 more)
+Cohesion: 0.11
+Nodes (24): CAT, Generated, activateProgram(), Library, defaultIncrement(), uid(), Reminder, Data (+16 more)
 
 ### Community 15 - "Coach Client View"
 Cohesion: 0.11
-Nodes (25): CatEntry, LIFT_LABEL, LIFT_NAME, LIFTS, effReps(), est1rm(), weightForReps(), bestE1rm() (+17 more)
+Nodes (26): getLang(), addWorkout(), anchorOf(), byDate(), CalInput, cycleOf(), Entry, isRolling() (+18 more)
 
 ### Community 16 - "Docs: Product and Bar Path"
-Cohesion: 0.15
-Nodes (22): ClientView, Data, changed(), db, listener(), DEFAULTS, seed, State (+14 more)
+Cohesion: 0.12
+Nodes (21): useMealcost, useStore, SessionsEditor(), CalendarLink(), Fold(), MODE_NAMES, ModeMenu(), MODES (+13 more)
 
 ### Community 17 - "Lever Path and Joints"
-Cohesion: 0.1
-Nodes (27): angDiff(), at(), JointFrame, jointProfile(), leverCsv(), LeverGeo, leverGeometry(), leverProfile() (+19 more)
+Cohesion: 0.12
+Nodes (25): esc(), ics(), todayISO(), cleanCount(), cleanMins(), CoachEvent, coachEventLines(), coachFeed() (+17 more)
 
 ### Community 18 - "Bar Path Tracker"
-Cohesion: 0.12
-Nodes (23): fmtW(), unitLabel(), extraLoad(), Fit, fitOf(), pickVariant(), RepRow, repTable() (+15 more)
+Cohesion: 0.07
+Nodes (26): EMPTY, a, all8, base, dirty, eight, file, grid (+18 more)
 
 ### Community 19 - "Calendar Tests"
-Cohesion: 0.1
-Nodes (24): activateProgram(), Library, buildFitNotes(), CAT_MUSCLE, dayNum(), FnBuild, FnParse, FnRow (+16 more)
-
-### Community 20 - "Formulas and Scoring"
-Cohesion: 0.11
-Nodes (23): getLang(), addWorkout(), byDate(), CalInput, Entry, putPlanned(), weekDays(), dayLong() (+15 more)
-
-### Community 21 - "Live Pose Angles"
 Cohesion: 0.07
 Nodes (29): Buttons, Colors, Components, Design System: Ledger, Do:, Do's and Don'ts, Don't:, Elevation & Depth (+21 more)
 
+### Community 20 - "Formulas and Scoring"
+Cohesion: 0.13
+Nodes (23): effReps(), bestE1rm(), isMyo(), kgLoad(), MyoCfg, PLATE_COLORS, setCredit(), topSet() (+15 more)
+
+### Community 21 - "Live Pose Angles"
+Cohesion: 0.14
+Nodes (20): angle3(), AngleRep, bestSide(), idx(), jointAngle(), JOINTS, LM, P3 (+12 more)
+
 ### Community 22 - "Programs and Templates"
 Cohesion: 0.13
-Nodes (21): angle3(), AngleRep, bestSide(), idx(), jointAngle(), JointId, JOINTS, LM (+13 more)
+Nodes (20): fmtW(), unitLabel(), extraLoad(), Fit, fitOf(), RepRow, repTable(), resFit() (+12 more)
 
 ### Community 23 - "FitNotes Import"
-Cohesion: 0.11
-Nodes (24): phoneWeekday(), AppUpdate, beep(), buzz(), cancelRest(), checkUpdate(), checkWebUpdate(), closeWeb() (+16 more)
+Cohesion: 0.16
+Nodes (25): norm(), parseNote(), scheduled(), applyNote(), branch(), clientsOf(), ensureRows(), gh() (+17 more)
 
 ### Community 24 - "Builder Schedule Layout"
-Cohesion: 0.14
-Nodes (20): curve(), LEVER_DEFAULT, LEVER_PRESETS, loadFor(), Pt, rad(), raw(), summarize() (+12 more)
+Cohesion: 0.12
+Nodes (20): buildFitNotes(), CAT_MUSCLE, dayNum(), FnBuild, FnParse, FnRow, FnSummary, muscleFor() (+12 more)
 
 ### Community 25 - "Reminders"
-Cohesion: 0.12
-Nodes (21): acc(), desc(), L(), linear(), lp(), main(), Maxes, Program (+13 more)
+Cohesion: 0.13
+Nodes (20): acc(), desc(), L(), linear(), lp(), main(), Maxes, Program (+12 more)
 
 ### Community 26 - "Calendar View"
-Cohesion: 0.14
-Nodes (18): ics(), todayISO(), cleanCount(), cleanMins(), CoachEvent, coachEventLines(), coachFeed(), DURATIONS (+10 more)
+Cohesion: 0.12
+Nodes (22): BUILT, checkFormula(), compile(), DEFAULT_WARM, DOTS, E1RM_TEXT, E1rmKey, est1rm() (+14 more)
 
 ### Community 27 - "Lever Path Tests"
 Cohesion: 0.14
-Nodes (18): esc(), validEventTime(), BYDAY, DAY_NAMES, isDue(), KINDS, lastFire(), p2() (+10 more)
+Nodes (15): Analysis, analyze(), Gray, smooth(), toGray(), Tracker, frame(), BarPathRec (+7 more)
 
 ### Community 28 - "Set Expansion and RIR"
-Cohesion: 0.14
-Nodes (16): expand(), expandLayouts(), Row, typed(), DEFAULT_RIR_TYPES, rirForType(), setsForWeek(), RirType (+8 more)
-
-### Community 29 - "Mealcost and Samples"
-Cohesion: 0.11
-Nodes (18): CAT, POOL, addDays(), rng(), SAMPLE_OPTS(), sampleYear(), START, Year (+10 more)
-
-### Community 30 - "Coach Calendar"
 Cohesion: 0.09
 Nodes (20): a, b, chk, F, flat, fr, g, gm (+12 more)
 
-### Community 31 - "Volume and Progression"
+### Community 29 - "Mealcost and Samples"
+Cohesion: 0.14
+Nodes (15): diffSets(), rampTargets(), suggestSets(), volumeOf(), Weights, Mode, PlanItem, PlanSession (+7 more)
+
+### Community 30 - "Coach Calendar"
 Cohesion: 0.13
-Nodes (14): LiveNotice, liveSession(), noticeKey(), where(), a, closed, full, n (+6 more)
+Nodes (16): BYDAY, DAY_NAMES, isDue(), KINDS, lastFire(), p2(), parseDays(), phoneWeekday() (+8 more)
+
+### Community 31 - "Volume and Progression"
+Cohesion: 0.12
+Nodes (16): SplitRow, pumpLabels, blank(), BuilderForm(), BuilderProps, DraftState, evenSplit(), ExerciseEditor (+8 more)
 
 ### Community 32 - "Log Sheet and Session View"
-Cohesion: 0.15
-Nodes (18): coarse(), CONTRIB, RULES, suggestContrib(), e1(), effectiveSessions(), feedbackDelta(), mrvFor() (+10 more)
+Cohesion: 0.11
+Nodes (18): exHistory(), lastLog(), sortSessions(), ClientView, useViewing, Assign(), CLIENT_TABS, ClientDetail() (+10 more)
 
 ### Community 33 - "Live Resistance"
-Cohesion: 0.16
-Nodes (17): muscleColor(), MyoCfg, workedSets(), exHistory(), lastLog(), mesoNum(), orderKey(), parseReps() (+9 more)
+Cohesion: 0.13
+Nodes (16): addDays(), rng(), SAMPLE_OPTS(), sampleYear(), START, Year, DAYS, Opts (+8 more)
 
 ### Community 34 - "Machines Data"
-Cohesion: 0.2
-Nodes (14): Account, api(), ApiError, loadAuth(), saveAuth(), setToken(), isNative, authenticate() (+6 more)
+Cohesion: 0.15
+Nodes (15): CatEntry, LIFT_LABEL, LIFT_NAME, LIFTS, POOL, bwAt(), Pr, PR_LABEL (+7 more)
 
 ### Community 35 - "Coach Inbox and Assignments"
 Cohesion: 0.17
-Nodes (14): Formulas, warmups(), useData(), BodyProgress(), DayLog(), PainForm(), Pains(), COLORS (+6 more)
+Nodes (16): coarse(), CONTRIB, RULES, suggestContrib(), e1(), effectiveSessions(), feedbackDelta(), mrvFor() (+8 more)
 
 ### Community 36 - "Program Generator Pool"
-Cohesion: 0.16
-Nodes (14): Analysis, analyze(), Pt, smooth(), toGray(), frame(), BarPathRec, RepMetric (+6 more)
+Cohesion: 0.14
+Nodes (14): LEVER_DEFAULT, LEVER_PRESETS, Pt, rad(), raw(), Summary, torque(), base (+6 more)
 
 ### Community 37 - "Detect Tests"
 Cohesion: 0.15
-Nodes (12): plateLoad(), SessionsEditor(), TimeBox(), LeverSheet(), clock(), ExerciseEditor, LeverSheet, MachineSheet (+4 more)
+Nodes (12): curve(), summarize(), EVERYTHING, f1(), Go, Landing(), LoggerDemo(), MachineDemo() (+4 more)
 
 ### Community 38 - "Superset Groups"
-Cohesion: 0.17
-Nodes (13): Gray, Circle, detectPlates(), fitCircle(), y, PlateMark, Mark, paintMarks() (+5 more)
+Cohesion: 0.18
+Nodes (12): ALL_BRANDS, MACHINE_NAMES, MACHINES, SETUP_NAMES, variantText(), MachineVariant, SetupItem, BW_SHARES (+4 more)
 
 ### Community 39 - "Cycle and Planned Dates"
 Cohesion: 0.18
-Nodes (12): ALL_BRANDS, MACHINE_NAMES, MACHINES, SETUP_NAMES, variantText(), MachineVariant, SetupItem, Combo() (+4 more)
+Nodes (11): E1RM_LABEL, Formulas, warmups(), BarChart(), COLORS, MultiChart(), Series, Trends() (+3 more)
 
 ### Community 40 - "Date Helpers"
-Cohesion: 0.14
-Nodes (10): LineChart(), EVERYTHING, f1(), Go, Landing(), LoggerDemo(), Preset, PRESETS (+2 more)
+Cohesion: 0.19
+Nodes (11): Circle, detectPlates(), fitCircle(), y, PlateMark, paintMarks(), PickSource, PickValue (+3 more)
 
 ### Community 41 - "Cloudflare Env Types"
-Cohesion: 0.19
-Nodes (9): SIMPLE_TABS, useAdvanced, useShowAdvanced(), useView(), Library(), More(), Progress(), LibraryHub() (+1 more)
+Cohesion: 0.2
+Nodes (12): LiveSample, pairSamples(), rate(), resistanceByRom(), RomPoint, ScaleReading, SCALES, startScaleScan() (+4 more)
 
 ### Community 42 - "Volume Plan Ramps"
+Cohesion: 0.17
+Nodes (10): loadFor(), DecBox(), LineChart(), useView(), f1(), LeverSheet(), LeverTool(), Library() (+2 more)
+
+### Community 43 - "Program Tests"
 Cohesion: 0.22
 Nodes (11): made(), remember(), startAssignment(), Assignment, deleteMessage(), sendMessage(), CoachInbox(), Msg() (+3 more)
 
-### Community 43 - "Program Tests"
-Cohesion: 0.36
-Nodes (11): joinPrev(), L, layout(), linkPrev(), moveGroup(), parseLetter(), prefix(), relabel() (+3 more)
-
 ### Community 44 - "Calendar Placement"
+Cohesion: 0.18
+Nodes (9): plateLoad(), pickVariant(), variantOf(), withVariant(), ExerciseEditor, LeverSheet, MachineSheet, PlateCalc() (+1 more)
+
+### Community 45 - "Design Rules: Flat and Tonal"
 Cohesion: 0.18
 Nodes (9): a, b, big, c, e, frame(), rnd(), small (+1 more)
 
-### Community 45 - "Design Rules: Flat and Tonal"
-Cohesion: 0.29
-Nodes (9): LiveSample, pairSamples(), rate(), resistanceByRom(), RomPoint, f1(), LiveResistanceTool(), RomChart() (+1 more)
-
 ### Community 46 - "Design Rules: Accent and Supersets"
+Cohesion: 0.36
+Nodes (11): joinPrev(), L, layout(), linkPrev(), moveGroup(), parseLetter(), prefix(), relabel() (+3 more)
+
+### Community 47 - "Order Tests"
 Cohesion: 0.17
 Nodes (11): Accessibility & Inclusion, Brand Commitments, Capabilities and Constraints, Evidence on Hand, Operating Context, Platform, Positioning, Product (+3 more)
 
-### Community 47 - "Order Tests"
-Cohesion: 0.24
-Nodes (10): distFit(), r1(), PROG_INFO, MechSpec, DecBox(), BW_SHARES, ExerciseEditor(), num() (+2 more)
-
 ### Community 48 - "Error Boundary"
-Cohesion: 0.2
-Nodes (9): D1Database, D1PreparedStatement, D1Result, DurableObjectNamespace, DurableObjectState, DurableObjectStub, Env, Mailer (+1 more)
+Cohesion: 0.24
+Nodes (10): distFit(), r1(), PROG_INFO, DEFAULT_RIR_TYPES, MechSpec, ProgKind, BW_SHARES, ExerciseEditor() (+2 more)
 
 ### Community 49 - "Durable Object Hub"
 Cohesion: 0.2
-Nodes (9): Accounts, sync and coaching, Deploy and updates, Features, Ledger, Programs, records and bar path, Rotations and A/B days, Run, Running it with real clients (+1 more)
+Nodes (9): D1Database, D1PreparedStatement, D1Result, DurableObjectNamespace, DurableObjectState, DurableObjectStub, Env, Mailer (+1 more)
 
 ### Community 50 - "Bar Path Tracker Class"
 Cohesion: 0.2
-Nodes (9): code:block1 (gh repo create LeonLester/ledger --public --source . --push), code:block2 (gh secret set CLOUDFLARE_ACCOUNT_ID), Conventions, Do this, in order, Known gaps, Ledger handoff, Phase 2, not started, State (+1 more)
+Nodes (6): added, db, get(), md, put(), sql
 
 ### Community 51 - "Email Key"
-Cohesion: 0.39
-Nodes (6): diffSets(), rampTargets(), suggestSets(), volumeOf(), Weights, PlanSession
+Cohesion: 0.2
+Nodes (9): Accounts, sync and coaching, Deploy and updates, Features, Ledger, Programs, records and bar path, Rotations and A/B days, Run, Running it with real clients (+1 more)
 
 ### Community 52 - "PR Engine and Progress Docs"
+Cohesion: 0.2
+Nodes (9): code:block1 (gh repo create LeonLester/ledger --public --source . --push), code:block2 (gh secret set CLOUDFLARE_ACCOUNT_ID), Conventions, Do this, in order, Known gaps, Ledger handoff, Phase 2, not started, State (+1 more)
+
+### Community 53 - "Swatches and Library Docs"
+Cohesion: 0.33
+Nodes (7): expand(), expandLayouts(), Row, typed(), rirForType(), setsForWeek(), RirType
+
+### Community 54 - "Privacy Notice"
 Cohesion: 0.25
 Nodes (6): Admin(), Inv, link(), Overview, Req, U
 
-### Community 53 - "Swatches and Library Docs"
+### Community 55 - "Layout Rules"
+Cohesion: 0.46
+Nodes (7): connectMealcost(), disconnectMealcost(), load(), save(), Saved, soon(), syncMealcost()
+
+### Community 56 - "Vite Config"
 Cohesion: 0.38
 Nodes (4): h(), log(), ok(), t
 
-### Community 54 - "Privacy Notice"
-Cohesion: 0.33
-Nodes (6): One Accent Rule, Plate Blue single accent (#2f6bff), Rest timer bar component, Superset frame and letter badge, Rest timer with notification, Supersets with A1/B2 letters
-
-### Community 55 - "Layout Rules"
+### Community 57 - "Web Build Script"
 Cohesion: 0.33
 Nodes (4): Flat-By-Default Rule (no resting shadows), The Programming Sheet (creative north star), Five-step tonal surface ladder, Project conventions (no emojis, no em dashes)
 
-### Community 57 - "Web Build Script"
-Cohesion: 0.4
-Nodes (5): dated(), ses(), set(), IntakeForm(), Auth()
+### Community 58 - "Mediapipe Copy"
+Cohesion: 0.33
+Nodes (6): One Accent Rule, Plate Blue single accent (#2f6bff), Rest timer bar component, Superset frame and letter badge, Rest timer with notification, Supersets with A1/B2 letters
 
-### Community 60 - "Handoff Doc"
+### Community 61 - "Community 61"
+Cohesion: 0.4
+Nodes (5): convertLayout(), cycleDays(), layoutDays(), spread(), SplitEditor()
+
+### Community 63 - "Community 63"
 Cohesion: 0.5
 Nodes (4): src/lib/pr.ts, Mealcost app bodyweight link, PR engine (records checks), Progress: Trends, Strength, Records
 
@@ -352,17 +367,17 @@ Nodes (4): src/lib/pr.ts, Mealcost app bodyweight link, PR engine (records check
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `useStore` connect `Lever Tool` to `Client Notes and Vault Sync`, `Train, Cardio and Timed Sessions`, `Program Files and Links`, `Worker API and Calendar Feeds`, `Sync, Local DB and Live Hub`, `Sample Data and Catalog`, `Account, Admin and API Client`, `Coach Client View`, `Docs: Product and Bar Path`, `Lever Path and Joints`, `Bar Path Tracker`, `Calendar Tests`, `Formulas and Scoring`, `Builder Schedule Layout`, `Reminders`, `Calendar View`, `Lever Path Tests`, `Set Expansion and RIR`, `Volume and Progression`, `Log Sheet and Session View`, `Live Resistance`, `Coach Inbox and Assignments`, `Program Generator Pool`, `Detect Tests`, `Cycle and Planned Dates`, `Cloudflare Env Types`, `Volume Plan Ramps`, `Order Tests`, `Email Key`, `PR Engine and Progress Docs`, `Web Build Script`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
-- **Why does `str()` connect `Auth and Point Picker` to `Worker API and Calendar Feeds`?**
-  _High betweenness centrality (0.016) - this node is a cross-community bridge._
-- **Why does `Seg()` connect `Program Generator Pool` to `Train, Cardio and Timed Sessions`, `Machines Data`, `Coach Inbox and Assignments`, `Program Files and Links`, `Detect Tests`, `Worker API and Calendar Feeds`, `Date Helpers`, `Cloudflare Env Types`, `Lever Tool`, `Account, Admin and API Client`, `Order Tests`, `Coach Client View`, `Lever Path and Joints`, `Formulas and Scoring`, `Programs and Templates`, `Builder Schedule Layout`, `Reminders`?**
-  _High betweenness centrality (0.015) - this node is a cross-community bridge._
+- **Why does `useStore` connect `Docs: Product and Bar Path` to `Train, Cardio and Timed Sessions`, `Program Files and Links`, `BLE Fitness Machine Scale`, `Progress and Strength Charts`, `Sample Data and Catalog`, `Body Log and Charts`, `Simple Mode and Settings`, `Account, Admin and API Client`, `Coach Client View`, `Lever Path and Joints`, `Programs and Templates`, `Reminders`, `Calendar View`, `Lever Path Tests`, `Mealcost and Samples`, `Coach Calendar`, `Volume and Progression`, `Log Sheet and Session View`, `Machines Data`, `Coach Inbox and Assignments`, `Superset Groups`, `Volume Plan Ramps`, `Program Tests`, `Calendar Placement`, `Error Boundary`, `Privacy Notice`, `Layout Rules`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+- **Why does `Seg()` connect `Docs: Product and Bar Path` to `Log Sheet and Session View`, `Train, Cardio and Timed Sessions`, `Machines Data`, `BLE Fitness Machine Scale`, `Learn Content and i18n`, `Detect Tests`, `Cycle and Planned Dates`, `Sample Data and Catalog`, `Volume Plan Ramps`, `Calendar Placement`, `Simple Mode and Settings`, `Coach Client View`, `Error Boundary`, `Live Pose Angles`, `Reminders`, `Lever Path Tests`, `Mealcost and Samples`, `Volume and Progression`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `handle()` (e.g. with `back` and `link()`) actually correct?**
   _`handle()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `good`, `g`, `wrapped` to the rest of the system?**
   _414 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Client Notes and Vault Sync` be split into smaller, more focused modules?**
-  _Cohesion score 0.06 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05 - nodes in this community are weakly interconnected._
 - **Should `Train, Cardio and Timed Sessions` be split into smaller, more focused modules?**
   _Cohesion score 0.06 - nodes in this community are weakly interconnected._
+- **Should `Auth and Point Picker` be split into smaller, more focused modules?**
+  _Cohesion score 0.04 - nodes in this community are weakly interconnected._

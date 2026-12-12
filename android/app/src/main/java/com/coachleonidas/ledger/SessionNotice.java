@@ -27,6 +27,7 @@ final class SessionNotice {
 
     static final String LIVE_CHANNEL = "session_live";
     static final String ALERT_CHANNEL = "rest_alert";
+    static final String[] TONES = {"ringtone", "notification", "alarm"};
     static final int LIVE_ID = 7002;
     static final int ALERT_ID = 7003;
     static final String ACTION_REST_END = "com.coachleonidas.ledger.REST_END";
@@ -47,22 +48,30 @@ final class SessionNotice {
         live.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(live);
 
-        NotificationChannel alert = new NotificationChannel(ALERT_CHANNEL, "Rest over", NotificationManager.IMPORTANCE_HIGH);
-        alert.setDescription("Rings and vibrates when your rest is over");
-        AudioAttributes aa = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build();
-        alert.setSound(ringtone(), aa);
-        alert.enableVibration(true);
-        alert.setVibrationPattern(BUZZ);
-        alert.enableLights(true);
-        alert.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        nm.createNotificationChannel(alert);
+        // a channel's sound cannot change after it is made, so each tone has its own channel
+        for (String tone : TONES) {
+            NotificationChannel alert = new NotificationChannel(alertChannel(tone), "Rest over: " + tone, NotificationManager.IMPORTANCE_HIGH);
+            alert.setDescription("Rings and vibrates when your rest is over");
+            AudioAttributes aa = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+            alert.setSound(ringtone(tone), aa);
+            alert.enableVibration(true);
+            alert.setVibrationPattern(BUZZ);
+            alert.enableLights(true);
+            alert.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(alert);
+        }
     }
 
-    private static Uri ringtone() {
-        return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+    private static String alertChannel(String tone) {
+        return "ringtone".equals(tone) ? ALERT_CHANNEL : ALERT_CHANNEL + "_" + tone;
+    }
+
+    private static Uri ringtone(String tone) {
+        int type = "alarm".equals(tone) ? RingtoneManager.TYPE_ALARM : "notification".equals(tone) ? RingtoneManager.TYPE_NOTIFICATION : RingtoneManager.TYPE_RINGTONE;
+        return RingtoneManager.getDefaultUri(type);
     }
 
     private static SharedPreferences prefs(Context c) {
@@ -82,10 +91,10 @@ final class SessionNotice {
     }
 
     /** Stores what the notification shows and posts it. Sets the rest alarm when a rest is running and the ring is wanted. */
-    static void show(Context c, String title, String text, String next, String detail, long start, long restUntil, boolean ring) {
+    static void show(Context c, String title, String text, String next, String detail, long start, long restUntil, boolean ring, String tone) {
         prefs(c).edit()
             .putBoolean("live", true).putString("title", title).putString("text", text).putString("next", next).putString("detail", detail)
-            .putLong("start", start).putLong("restUntil", restUntil).putBoolean("ring", ring)
+            .putLong("start", start).putLong("restUntil", restUntil).putBoolean("ring", ring).putString("tone", tone)
             .apply();
         arm(c, restUntil);
         post(c);
@@ -144,13 +153,13 @@ final class SessionNotice {
         long restUntil = p.getLong("restUntil", 0);
         if (restUntil == 0 || restUntil > System.currentTimeMillis() + 2000) return; // a stale alarm: the rest was moved
         p.edit().putLong("restUntil", 0).apply();
-        if (p.getBoolean("ring", true)) ring(c, p.getString("next", "Next set"));
+        if (p.getBoolean("ring", true)) ring(c, p.getString("next", "Next set"), p.getString("tone", "ringtone"));
         post(c);
     }
 
-    private static void ring(Context c, String next) {
+    private static void ring(Context c, String next, String tone) {
         channels(c);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, ALERT_CHANNEL)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, alertChannel(tone))
             .setSmallIcon(R.drawable.ic_stat_ledger)
             .setColor(0xFF2F6BFF)
             .setContentTitle("Rest over")
@@ -159,7 +168,7 @@ final class SessionNotice {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSound(ringtone())
+            .setSound(ringtone(tone))
             .setVibrate(BUZZ)
             .setTimeoutAfter(RING_MS)
             .setContentIntent(open(c));

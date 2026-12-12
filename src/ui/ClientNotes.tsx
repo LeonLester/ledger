@@ -50,7 +50,7 @@ export function ClientNotes({ client, reload }: { client: ClientView; reload: ()
 
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Private notes on {client.name}</h3><p className="dim small">Only you see these. {client.name} cannot, and they never go to their app.</p></div>
         <div className="row wrap">
           <button className="btn" onClick={() => save(`${safeName(client.name)}.md`, clientMarkdown(client), "text/markdown")}><Download size={16} /> Download for Obsidian</button>
@@ -71,7 +71,7 @@ export function ClientNotes({ client, reload }: { client: ClientView; reload: ()
         </section>
       ))}
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Log</h3><p className="dim small">Dated entries: how a session went, a new pain, a change at work.</p></div>
         <textarea className="input" style={{ minHeight: 72, padding: 8 }} maxLength={MAX_NOTE} aria-label="New log entry" placeholder="Add an entry" value={entry} onChange={(e) => setEntry(e.target.value)} />
         <button className="btn primary sm" style={{ justifySelf: "start" }} disabled={busy || !entry.trim()} onClick={() => void post("log", entry, () => setEntry(""))}>Add entry</button>

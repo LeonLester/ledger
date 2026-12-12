@@ -64,7 +64,7 @@ export function SetsPlanner({ meso }: { meso: Meso }) {
 
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Weekly sets per muscle</h3>
           <p className="dim small">The big number is what your plan gives now, counting a secondary muscle by its share of each set. Type the sets you want underneath, or use Ramp to move a muscle in a straight line from week 1 to the last build week.</p></div>
         <div className="lib-scroll" tabIndex={0} aria-label="Weekly sets per muscle">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
+import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { summarize } from "../lib/lever";
@@ -77,6 +77,9 @@ export function SessionView({ id }: { id: string }) {
   const [sessionNote, setSessionNote] = useState(false);
   const [sessionRest, setSessionRest] = useState(false);
   const [ordering, setOrdering] = useState(false);
+  /** exercises folded or opened by hand; the rest follow the starting state below */
+  const [fold, setFold] = useState<Record<string, boolean>>({});
+  const base = useRef<Record<string, boolean> | null>(null);
   const [now, setNow] = useState(Date.now());
   const live = sess?.status === "active" && !!sess.started;
   useEffect(() => { if (!live) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [live]);
@@ -95,6 +98,12 @@ export function SessionView({ id }: { id: string }) {
   const done = sess.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
   const readOnly = sess.status === "done";
   const grp = runs(sess.exercises);
+  // when the session opens, only the exercise you are on is open, and a finished session is all folded
+  if (!base.current) { const cur = sess.exercises.findIndex((e) => e.sets.some((s) => !s.done)); base.current = Object.fromEntries(sess.exercises.map((e, i) => [e.letter + e.exercise, readOnly || i !== cur])); }
+  const exKey = (e: ExLog) => e.letter + e.exercise;
+  const isShut = (e: ExLog) => fold[exKey(e)] ?? base.current![exKey(e)] ?? false;
+  const allShut = sess.exercises.every(isShut);
+  const foldAll = (shut: boolean) => setFold(Object.fromEntries(sess.exercises.map((e) => [exKey(e), shut])));
   /** the order a superset is done in: its steps by round, and the first set not ticked yet */
   const flowOf = (gi: number) => {
     const from = gi - grp[gi].pos, mem = sess.exercises.slice(from, from + grp[gi].size);
@@ -146,12 +155,11 @@ export function SessionView({ id }: { id: string }) {
       <button className="note-line session-note" onClick={() => setSessionNote(true)} aria-label="Session note">
         {sess.note ? <span><b>Session:</b> {sess.note}</span> : <span className="faint">{readOnly ? "No session note" : "Add a note for this session"}</span>}
       </button>
-      {!readOnly && (
-        <div className="row" style={{ marginBottom: 16, gap: 4 }}>
-          {sess.exercises.length > 1 && <button className="btn sm ghost" onClick={() => setOrdering(true)}><ArrowUpDown size={16} /> Change order</button>}
-          <button className="btn sm ghost" onClick={() => setSessionRest(true)}><Timer size={16} /> Rest {clockSec(sess.rest ?? settings.restSec)}{sess.rest != null ? "" : ", default"}</button>
-        </div>
-      )}
+      <div className="row" style={{ marginBottom: 8, gap: 4 }}>
+        {sess.exercises.length > 1 && <button className="btn sm ghost" onClick={() => foldAll(!allShut)}>{allShut ? <ChevronsUpDown size={16} /> : <ChevronsDownUp size={16} />} {allShut ? "Open all" : "Fold all"}</button>}
+        {!readOnly && sess.exercises.length > 1 && <button className="btn sm ghost" onClick={() => setOrdering(true)}><ArrowUpDown size={16} /> Change order</button>}
+        {!readOnly && <button className="btn sm ghost" onClick={() => setSessionRest(true)}><Timer size={16} /> Rest {clockSec(sess.rest ?? settings.restSec)}{sess.rest != null ? "" : ", default"}</button>}
+      </div>
       {!readOnly && <ToolLegend />}
       {ordering && (
         <Sheet title="Exercise order" onClose={() => setOrdering(false)}>
@@ -188,7 +196,7 @@ export function SessionView({ id }: { id: string }) {
       )}
 
       {needSoreness.length > 0 && (
-        <section className="panel stack" style={{ padding: 16, marginBottom: 16 }} aria-label="Soreness check">
+        <section className="panel stack" style={{ padding: 10, marginBottom: 16 }} aria-label="Soreness check">
           <div><h3>How sore were these muscles after last time?</h3><p className="dim small">It tells the app whether to add or hold sets next week.</p></div>
           {needSoreness.map((f) => (
             <div key={f.id} className="fb-row">
@@ -215,6 +223,9 @@ export function SessionView({ id }: { id: string }) {
         const col = muscleColor(muscleOf(ex.exercise));
         const reviews = forms.filter((f) => f.exercise.trim().toLowerCase() === ex.exercise.trim().toLowerCase());
         const demo = item?.link;
+        const shut = isShut(ex);
+        const doneN = ex.sets.filter((s) => s.done).length;
+        const top = ex.sets.find((s) => s.done && s.weight != null) ?? ex.sets.find((s) => s.weight != null);
         return (
           <article className={`ex ${g.size > 1 ? `ss ${g.first ? "ss-first" : ""} ${g.last ? "ss-last" : ""}` : ""}`} key={ex.letter + ex.exercise + i} style={{ "--mc": col } as CSSProperties}>
             {g.size > 1 && g.first && <div className="ss-tag">{g.slots === g.size ? `Superset of ${g.size}: alternate, rest after the last` : g.slots === 1 ? `${g.size} exercises back to back: rest after each round` : `Superset of ${g.slots} sets, ${g.size} exercises: alternate, rest after each round`}</div>}
@@ -232,9 +243,13 @@ export function SessionView({ id }: { id: string }) {
               );
             })()}
             <div className="ex-head">
-              <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
-              <div className="ex-name">{ex.exercise}</div>
-              <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
+              <button type="button" className="ex-toggle" aria-expanded={!shut} aria-label={`${shut ? "Open" : "Fold"} ${ex.exercise}`} onClick={() => setFold({ ...fold, [exKey(ex)]: !shut })}>
+                <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
+                <span className="ex-name">{ex.exercise}</span>
+                {shut && <span className="ex-sum num dim xs">{doneN}/{ex.sets.length} sets{top ? `, ${fmtW(top.weight)} ${ex.unit ?? "kg"}${top.reps != null ? ` x ${repsText(top)}` : ""}` : ""}</span>}
+                {shut ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
+              </button>
+              {!shut && <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-pressed={g.sub > 0} aria-label={g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above"} title={g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above: done back to back, A1.1 then A1.2"} onClick={() => st.joinExercise(id, i, g.sub === 0)}><Layers size={17} color={g.sub > 0 ? "var(--accent)" : undefined} /></button>}
                 {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
@@ -249,8 +264,9 @@ export function SessionView({ id }: { id: string }) {
                 {showAdv && <button className="btn ghost icon sm" aria-label="Technique and bar path" onClick={() => setMenu({ i, kind: "tech" })}><Video size={17} color={ex.tech || ex.paths?.length ? "var(--accent)" : undefined} /></button>}
                 {!readOnly && <button className="btn ghost icon sm" aria-label={`Remove ${ex.exercise} from this session`} onClick={() => { if (confirm(`Remove ${ex.exercise} from this session? Your program is not changed.`)) { st.removeFromSession(id, i); st.say(`${ex.exercise} removed from this session`); } }}><Trash2 size={17} /></button>}
               </div>
-              </div>
+              </div>}
             </div>
+            {!shut && <>
             {(vr?.note || setupNow.length > 0) && (
               <button className="note-line" onClick={() => setMenu({ i, kind: "machine" })} aria-label={`Machine settings for ${ex.exercise}`}>
                 {setupNow.length > 0 && <span><b>Setup:</b> {setupNow.map((x) => `${x.k} ${x.v}`.trim()).join(", ")}</span>}
@@ -310,6 +326,7 @@ export function SessionView({ id }: { id: string }) {
               {!readOnly && <button className="btn sm ghost" aria-label="Myo-reps on the last set" onClick={() => { const k = ex.sets.length - 1; patchSet(i, k, isMyo(ex.sets[k]) ? { myoOn: false, myo: [] } : { myoOn: true }); }}><Zap size={16} /> Myo</button>}
               {last && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => ({ ...s, weight: prevSets[k]?.weight ?? prevSets[prevSets.length - 1]?.weight ?? s.weight, reps: prevSets[k]?.reps ?? s.reps, myo: prevSets[k]?.myo ?? s.myo })) }))}>Copy last</button>}
             </div>
+            </>}
 
             {menu?.i === i && menu.kind === "warm" && (
               <Sheet title={`Warm-up for ${ex.exercise}`} onClose={() => setMenu(null)}>

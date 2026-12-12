@@ -273,7 +273,7 @@ export function LeverVideoTool({ exercise, onApply }: { exercise?: string; onApp
       )}
       {msg && <p className="small" role="status">{msg}</p>}
       {res && (
-        <section className="panel stack" style={{ padding: 16 }} aria-label="Lever result">
+        <section className="panel stack" style={{ padding: 10 }} aria-label="Lever result">
           <div className="row between wrap" style={{ gap: 16 }}>
             <div><div className="faint xs">Load rises</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(res.rise)} cm</div></div>
             <div><div className="faint xs">You travel</div><div className="num" style={{ fontFamily: "var(--display)", fontWeight: 600, fontSize: "2rem", lineHeight: 1 }}>{f1(res.travel)} cm</div></div>

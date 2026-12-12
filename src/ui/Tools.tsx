@@ -19,10 +19,10 @@ export function Machines() {
   return (
     <div className="stack-lg">
       <p className="sub">Effective resistance at the bottom and top of a rep, from the lever geometry. Save it to an exercise from its ruler icon in a session.</p>
-      <section className="panel stack" style={{ padding: 16 }} aria-label="Mechanical advantage"><LeverTool /></section>
-      <section className="panel stack" style={{ padding: 16 }} aria-label="Lever from video"><h2 style={{ margin: 0 }}>Measure a machine from video</h2><LeverVideoTool /></section>
-      <section className="panel stack" style={{ padding: 16 }} aria-label="Live resistance"><h2 style={{ margin: 0 }}>Live resistance</h2><LiveResistanceTool /></section>
-      <section className="panel stack" style={{ padding: 16 }} aria-label="Live pose"><h2 style={{ margin: 0 }}>Live joint angles and bar path</h2><LivePoseTool /></section>
+      <section className="panel stack" style={{ padding: 10 }} aria-label="Mechanical advantage"><LeverTool /></section>
+      <section className="panel stack" style={{ padding: 10 }} aria-label="Lever from video"><h2 style={{ margin: 0 }}>Measure a machine from video</h2><LeverVideoTool /></section>
+      <section className="panel stack" style={{ padding: 10 }} aria-label="Live resistance"><h2 style={{ margin: 0 }}>Live resistance</h2><LiveResistanceTool /></section>
+      <section className="panel stack" style={{ padding: 10 }} aria-label="Live pose"><h2 style={{ margin: 0 }}>Live joint angles and bar path</h2><LivePoseTool /></section>
     </div>
   );
 }

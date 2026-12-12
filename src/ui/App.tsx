@@ -5,7 +5,7 @@ import { Train } from "./Train";
 import { Plan } from "./Plan";
 import { More } from "./More";
 import { Welcome } from "./Programs";
-import { canUpdate, checkUpdate, isNative, ringNow, scheduleRest, syncSystemBars } from "../native";
+import { canUpdate, checkUpdate, isNative, RING_MAX_MS, ringNow, scheduleRest, syncSystemBars } from "../native";
 import { startLiveNotice } from "../sessionNotice";
 import { Auth } from "./Auth";
 import { Component, type ReactNode } from "react";
@@ -41,7 +41,7 @@ function RestBar() {
   useEffect(() => {
     if (rest && left === 0) {
       ringNow();
-      const t = setTimeout(stopRest, 6000); return () => clearTimeout(t);
+      const t = setTimeout(stopRest, RING_MAX_MS); return () => clearTimeout(t);
     }
   }, [left, rest, stopRest]);
   if (!rest) return null;

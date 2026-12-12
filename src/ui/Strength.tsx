@@ -63,7 +63,7 @@ export function Strength() {
 
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap"><h3>Estimated maxes</h3>{total > 0 && <span className="pill acc num">Total {total.toFixed(0)} kg</span>}</div>
         <table className="t"><thead><tr><th>Lift</th><th>Best e1RM</th><th>Latest</th><th>{bw ? "x BW" : ""}</th></tr></thead><tbody>
           {LIFTS.map((l) => {
@@ -80,7 +80,7 @@ export function Strength() {
           <select className="input" value={map[sel]} onChange={(e) => setSettings({ liftMap: { ...settings.liftMap, [sel]: e.target.value } })}>{[...new Set([map[sel], ...names])].map((n) => <option key={n}>{n}</option>)}</select></label>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>{LIFT_LABEL[sel]} e1RM</h3>
         <Seg value={range} onChange={setRange} label="Chart range" options={[{ v: 8, label: "Last 8" }, { v: 16, label: "Last 16" }, { v: 32, label: "Last 32" }, { v: 0, label: "All" }]} />
         <LineChart points={pts} unit="kg" />
@@ -90,7 +90,7 @@ export function Strength() {
         </>}
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>{LIFT_LABEL[sel]} by week</h3>
         {weekly.length === 0 ? <p className="dim small">No logged sets for {map[sel]} yet.</p> :
           <div className="heat"><table className="t"><thead><tr><th>Week</th><th>Sets</th><th>Reps</th><th>Tonnage</th><th>Intensity</th><th>RPE</th><th>Tech</th></tr></thead><tbody>
@@ -123,7 +123,7 @@ export function Records() {
   void topSet; void library;
   return (
     <div className="stack-lg">
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Recent records</h3>
         {feed.length === 0 ? <p className="dim small">No records in your last sessions. Beat a previous weight, reps at a weight or estimated 1RM and it shows here.</p> :
           feed.map(({ s, prs }) => (
@@ -133,7 +133,7 @@ export function Records() {
             </div>
           ))}
       </section>
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Best weight by reps</h3>
         <select className="input" aria-label="Exercise" value={ex} onChange={(e) => setEx(e.target.value)}>{[...new Set([ex, ...names])].map((n) => <option key={n}>{n}</option>)}</select>
         {Object.keys(table).length === 0 ? <p className="dim small">No sets logged for this exercise.</p> :

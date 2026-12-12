@@ -40,7 +40,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         ))}
       </div>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Coach requests</h3>
         {d.requests.length === 0 && <p className="dim small">No pending requests.</p>}
         {d.requests.map((r) => (
@@ -52,7 +52,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         ))}
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Invite a coach</h3>
         <p className="dim small">Creates a one-time link. Whoever opens it signs up (email or Google) as a coach. Add an email to lock it to that address.</p>
         <label className="field"><span>Email (optional)</span><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
@@ -78,7 +78,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         </div>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>Everyone ({d.users.length})</h3>
         <input className="input" placeholder="Find a name or email" aria-label="Find a user" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="adm-list" role="list" aria-label="Users">

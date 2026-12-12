@@ -48,7 +48,7 @@ function DayLog() {
       <input className="input num" inputMode="decimal" aria-label={f.label} aria-invalid={bad.includes(f) || undefined} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>
   ); };
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="Log your day">
+    <section className="panel stack" style={{ padding: 10 }} aria-label="Log your day">
       <div className="row between wrap"><h2>{date === today ? "Today" : "Log a day"}</h2>
         <input className="input" type="date" aria-label="Date" style={{ width: "auto" }} value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} /></div>
       <div className="cardio-grid">{BODY_FIELDS.filter((f) => f.group === "daily").map((f) => box(f.key))}</div>
@@ -94,7 +94,7 @@ function Trends() {
   if (k === "kg" || k === "restHr") series.push({ name: "7 day average", color: COLORS[1], unit: f.unit, pts: rolling(all, 7).filter((p) => !range || dayNum(p.date) >= last - range * 30).map((p) => ({ x: dayNum(p.date), y: p.v, label: fmtDay(dayNum(p.date)) })) });
   const ranges = [{ v: 1, label: "1M" }, { v: 3, label: "3M" }, { v: 6, label: "6M" }, { v: 12, label: "1Y" }, { v: 0, label: "All" }];
   return (
-    <section className="panel stack" style={{ padding: 16 }}>
+    <section className="panel stack" style={{ padding: 10 }}>
       <div className="row between wrap"><h2>{f.label}</h2>{pts.length > 0 && <span className="pill acc num">{dec(pts[pts.length - 1].v)} {f.unit}</span>}</div>
       <div className="row wrap">
         <label className="field" style={{ minWidth: 170 }}><span className="xs">Number</span>
@@ -113,7 +113,7 @@ function Tape() {
   const rows = BODY_FIELDS.filter((f) => f.group === "tape").map((f) => ({ f, s: seriesOf(body, f.key) })).filter((x) => x.s.length);
   if (!rows.length) return null;
   return (
-    <section className="panel stack" style={{ padding: 16 }}>
+    <section className="panel stack" style={{ padding: 10 }}>
       <h3>Measurements</h3>
       <table className="t"><thead><tr><th>Where</th><th>First</th><th>Latest</th><th>Change</th></tr></thead><tbody>
         {rows.map(({ f, s }) => { const a = s[0], b = s[s.length - 1], d = b.v - a.v; return (
@@ -177,7 +177,7 @@ function Pains() {
     </div>
   );
   return (
-    <section className="panel stack" style={{ padding: 16 }} aria-label="Pains and issues">
+    <section className="panel stack" style={{ padding: 10 }} aria-label="Pains and issues">
       <div className="row between wrap"><h2>Pains and issues{active.length ? ` (${active.length})` : ""}</h2>{!readOnly && <button className="btn sm primary" onClick={() => setEdit("new")}><Plus size={16} /> Report</button>}</div>
       {!list.length && <p className="dim small">{readOnly ? "Nothing reported." : "Nothing noted. Tell your coach when something hurts, feels tight or limits a lift."}</p>}
       {active.map(card)}

@@ -190,7 +190,7 @@ export function Combo({ names, value, onPick, placeholder, label, max = 8, class
         <ul id={`${id}-l`} role="listbox" style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 30, margin: 0, padding: 4, listStyle: "none", background: "var(--s2)", border: "1px solid var(--line-strong)", borderRadius: "var(--rc)", boxShadow: "0 8px 24px rgba(0,0,0,.28)", maxHeight: 280, overflowY: "auto" }}>
           {hits.map((n, i) => (
             <li key={n} id={`${id}-${i}`} role="option" aria-selected={i === at} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-              style={{ padding: "12px 8px", borderRadius: 6, cursor: "pointer", background: i === at ? "var(--s3, rgba(127,127,127,.22))" : undefined }} onPointerDown={(e) => { e.preventDefault(); choose(n); }}>{n}</li>
+              style={{ padding: "12px 8px", borderRadius: 3, cursor: "pointer", background: i === at ? "var(--s3, rgba(127,127,127,.22))" : undefined }} onPointerDown={(e) => { e.preventDefault(); choose(n); }}>{n}</li>
           ))}
         </ul>
       )}

@@ -29,7 +29,7 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
   return (
     <div className="stack-lg">
       <ClientCalendar client={client} reload={reload} />
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Reminders for {client.name}</h3><p className="dim small">They show on {client.name}'s Train screen when they come up, as a phone notification on the Android app, and in their coach calendar (Google Calendar, Apple Calendar), once you have made its link above. Form videos open by themselves at the start of each session.</p></div>
         <div className="row wrap">
           {PRESETS.map((p) => <button key={p.id} className="btn sm" disabled={busy || (has(p.kind) && p.kind === "form")} onClick={() => p.kind === "form" ? void post({ kind: p.kind, title: p.title, body: p.body }, "Form videos will open before every session") : fill(p)}>{p.label}</button>)}
@@ -37,7 +37,7 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
         <p className="faint xs">Weekly presets fill in the form below so you can change the text, day and time before you save. Add the links themselves under the Form tab.</p>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <h3>New reminder</h3>
         <label className="field"><span>Kind</span>
           <select className="input" value={kind} onChange={(e) => setKind(e.target.value as ReminderKind)}>{KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}</select></label>
@@ -57,7 +57,7 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
           onClick={() => { const l = link.trim() ? cleanUrl(link) : null; if (link.trim() && !l) { say("That is not a web link. Paste the full address, for example https://youtu.be/..."); return; } void post({ kind, title: title.trim(), body: body.trim(), link: l ?? undefined, days, time }, "Reminder saved", () => { setTitle(""); setBody(""); setLink(""); setDays([]); }); }}>Save reminder</button>
       </section>
 
-      <section className="panel stack" style={{ padding: 16 }}>
+      <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap"><h3>Active reminders</h3><span className="pill">{client.reminders.length}</span></div>
         {client.reminders.length === 0 && <p className="dim small">None yet.</p>}
         {client.reminders.map((r) => (

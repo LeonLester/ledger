@@ -39,7 +39,7 @@ export function Library() {
   const hits = (d: ExerciseDef) => Object.entries(d.contrib ?? {}).map(([m, f]) => `${m} ${pct(f)}`).join(", ");
   const extras = (d: ExerciseDef) => [d.bwf ? `+${pct(d.bwf)} BW` : "", d.base ? `base ${d.base} kg` : ""].filter(Boolean).join(", ");
   return (
-    <section className="panel stack" style={{ padding: 16 }}>
+    <section className="panel stack" style={{ padding: 10 }}>
       <div className="row between"><h3>Exercise library</h3><button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button></div>
       <p className="dim small">Each exercise has a primary muscle, the one that fails first, and secondary muscles that earn a share of each set toward their weekly volume. Tap an exercise to edit it.</p>
       <div className="row" style={{ flexWrap: "nowrap" }}>

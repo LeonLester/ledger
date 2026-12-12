@@ -1,5 +1,5 @@
 import { useStore } from "./store";
-import { setLiveNotify, setRestNotify, showLive } from "./native";
+import { setLiveNotify, setRestNotify, setRestTone, showLive } from "./native";
 import { liveNotice, liveSession, noticeKey } from "./lib/liveNotice";
 
 /**
@@ -12,9 +12,10 @@ export function startLiveNotice(): () => void {
     const s = useStore.getState();
     setRestNotify(s.settings.restNotify !== false);
     setLiveNotify(s.settings.liveNotify !== false);
+    setRestTone(s.settings.restTone);
     const now = Date.now();
     const n = liveNotice(liveSession(s.sessions, s.openSession, now), s.rest, now);
-    const key = `${noticeKey(n)}|${s.settings.restNotify !== false}|${s.settings.liveNotify !== false}`;
+    const key = `${noticeKey(n)}|${s.settings.restNotify !== false}|${s.settings.liveNotify !== false}|${s.settings.restTone ?? ""}`;
     if (key === sent) return;
     sent = key;
     void showLive(n);
