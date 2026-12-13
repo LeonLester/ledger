@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Check, Plus } from "lucide-react";
 import { useStore } from "../store";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
 import { SessionView } from "./SessionView";
-import { ModeMenu, Seg, Sheet } from "./common";
+import { Fold, ModeMenu, Seg, Sheet } from "./common";
 import { TimedSession } from "./TimedSession";
 import { PRESETS, blockSec, newBlock, spoken } from "../lib/timed";
 import { installUpdate } from "../native";
@@ -75,8 +75,7 @@ export function Train() {
       </div>
 
       {suggestions.length > 0 && (
-        <section className="panel stack" style={{ padding: 10 }} aria-label="Set suggestions">
-          <h3>Next week's sets</h3>
+        <Fold title="Next week's sets" hint={`${suggestions.length} suggestion${suggestions.length === 1 ? "" : "s"}: ${suggestions.slice(0, 3).map((f) => `${f.muscle} ${f.delta! > 0 ? "+" : ""}${f.delta}`).join(", ")}${suggestions.length > 3 ? ` and ${suggestions.length - 3} more` : ""}`}>
           <div className="list">
             {suggestions.map((f) => (
               <div key={f.id} className="item" style={{ padding: "8px 0" }}>
@@ -88,7 +87,8 @@ export function Train() {
               </div>
             ))}
           </div>
-        </section>
+          {suggestions.length > 1 && <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn sm ghost" onClick={() => suggestions.forEach((f) => resolveFeedback(f.id, false))}>Skip all</button><button className="btn sm primary" onClick={() => suggestions.forEach((f) => resolveFeedback(f.id, true))}>Apply all</button></div>}
+        </Fold>
       )}
 
       <section className="panel list" aria-label={`Sessions in week ${week}`}>

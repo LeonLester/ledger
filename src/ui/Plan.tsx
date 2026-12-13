@@ -4,7 +4,7 @@ import { ProgramPicker } from "./Programs";
 import { useStore } from "../store";
 import { mesoLabel } from "../lib/selectors";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
-import { ChevronDown, FileUp, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, FileUp, FilePlus2, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { ActionMenu, Fold, Sheet, Tabs, useView } from "./common";
 import { MesoEditor, SplitEditor, SwapPair, evenSplit } from "./Builder";
 import { alternateWeeks, baseLayout, sessionBases } from "../lib/expand";
@@ -119,6 +119,7 @@ export function Plan() {
       <div className="page-head plan-head"><div><h1>Plan</h1><p className="sub">{mesoLabel(meso.name)}, week {week} of {nWeeks}</p></div>
         <div className="row"><button className="btn" onClick={() => setEditing(true)}><Pencil size={16} /> Edit sessions</button>
           <ActionMenu label="More plan actions" items={[
+            ...(!meso.flexible ? [{ label: "Alternate weeks", icon: <Repeat size={16} />, onClick: () => setAlternating(true) }] : []),
             { label: "New program", icon: <FilePlus2 size={16} />, onClick: () => setPicking(true) },
             { label: "Import program", icon: <FileUp size={16} />, onClick: () => importFile.current?.click() },
             ...(canDrop ? [{ label: `Remove week ${nWeeks}`, icon: <Trash2 size={16} />, danger: true, onClick: dropWeek }] : []),
@@ -191,6 +192,7 @@ export function Plan() {
         {draft ? <SplitEditor split={draft} cycle={rolling ? cycleOf(meso) : null} sessions={eff.map((s) => s.name)} onChange={setDraft} />
           : <table className="t"><tbody>{split.map((d, k) => <tr key={`${d.day}-${k}`}><td>{split[k - 1]?.day === d.day ? "" : d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
       </Fold>}
+      </>}
       {alternating && <AlternateSheet meso={meso} fallback={globalSplit} logged={(w) => sessions.some((x) => x.meso === meso.id && x.week === w)} onClose={() => setAlternating(false)}
         onApply={(a, b, from) => {
           const r = alternateWeeks(meso.weeks, a, b, from, (w) => sessions.some((x) => x.meso === meso.id && x.week === w));
@@ -198,7 +200,6 @@ export function Plan() {
           setAlternating(false);
           say(`Alternating from week ${from}: ${r.changed.length} week${r.changed.length === 1 ? "" : "s"} changed${r.kept.length ? `. Weeks ${r.kept.join(", ")} kept, because changing them would lose logged sessions` : ""}`);
         }} />}
-      </>}
     </div>
   );
 }
