@@ -48,3 +48,53 @@ export function expandLayouts(base: PlanSession[], weeks: number, rirStart: numb
   const first = build(a, flat[0]);
   return { weeks: out, split: first.split };
 }
+
+/**
+ * The sessions of one week, grouped the way a layout names them. A session placed on several days is stored as "U1 1", "U1 2" with the same
+ * exercises, so those two are one group named "U1". A session that has no twin keeps its own name.
+ */
+export function sessionBases(sessions: PlanSession[]): { items: Map<string, PlanSession["items"]>; baseOf: Map<string, string> } {
+  const cand = new Map<string, PlanSession[]>();
+  for (const s of sessions) { const m = /^(.*\S) (\d+)$/.exec(s.name); const k = m ? m[1] : s.name; cand.set(k, [...(cand.get(k) ?? []), s]); }
+  const items = new Map<string, PlanSession["items"]>(), baseOf = new Map<string, string>();
+  for (const [k, g] of cand) {
+    const twins = g.length > 1 && g.every((s) => s.name !== k && JSON.stringify(s.items) === JSON.stringify(g[0].items));
+    if (twins) { items.set(k, g[0].items); for (const s of g) baseOf.set(s.name, k); }
+    else for (const s of g) { items.set(s.name, s.items); baseOf.set(s.name, s.name); }
+  }
+  return { items, baseOf };
+}
+
+/** A week's layout with each session given by its group name ("U1 2" becomes "U1"), the form the layout editor and `alternateWeeks` work in. */
+export function baseLayout(rows: Row[], sessions: PlanSession[]): Row[] {
+  const { baseOf } = sessionBases(sessions);
+  return rows.map((r) => ({ ...r, session: r.session === REST ? REST : baseOf.get(r.session.trim()) ?? r.session }));
+}
+
+/**
+ * Gives a program that is already running an alternating layout: `a` on odd weeks and `b` on even weeks, from week `from` on. Each week's
+ * sessions are rebuilt from its own exercises, so a session that appears on two days becomes "Name 1" and "Name 2". A week that has logged
+ * sessions is only touched when the new layout uses the same session names (the days change, nothing logged is lost); otherwise it is kept.
+ */
+export function alternateWeeks(weeks: { week: number; sessions: PlanSession[]; split?: Row[] }[], a: Row[], b: Row[], from: number, logged: (week: number) => boolean):
+  { weeks: { week: number; sessions: PlanSession[]; split?: Row[] }[]; changed: number[]; kept: number[] } {
+  const changed: number[] = [], kept: number[] = [];
+  const out = weeks.map((w) => {
+    if (w.week < from) return w;
+    const layout = w.week % 2 === 0 ? b : a;
+    const { items, baseOf } = sessionBases(w.sessions);
+    const baseName = (n: string) => (items.has(n.trim()) ? n.trim() : baseOf.get(n.trim()));
+    const rows = layout.filter((r) => r.session !== REST && baseName(r.session));
+    const total: Record<string, number> = {}; for (const r of rows) { const k = baseName(r.session)!; total[k] = (total[k] ?? 0) + 1; }
+    const seen: Record<string, number> = {}, named = new Map<Row, string>(), sessions: PlanSession[] = [];
+    for (const r of rows) {
+      const k = baseName(r.session)!, idx = (seen[k] = (seen[k] ?? 0) + 1), name = total[k] > 1 ? `${k} ${idx}` : k;
+      named.set(r, name);
+      sessions.push({ ...(w.sessions.find((s) => baseOf.get(s.name) === k) ?? { name }), name, items: items.get(k)!.map((it) => ({ ...it })) });
+    }
+    if (logged(w.week) && [...sessions.map((s) => s.name)].sort().join("|") !== w.sessions.map((s) => s.name).sort().join("|")) { kept.push(w.week); return w; }
+    changed.push(w.week);
+    return { ...w, sessions, split: layout.map((r) => ({ ...r, session: named.get(r) ?? REST })) };
+  });
+  return { weeks: out, changed, kept };
+}

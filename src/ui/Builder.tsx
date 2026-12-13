@@ -146,7 +146,7 @@ export function SplitEditor({ split, sessions, onChange, cycle }: { split: Split
   );
 }
 
-function SwapPair({ names, rows, onChange }: { names: string[]; rows: SplitRow[]; onChange: (s: SplitRow[]) => void }) {
+export function SwapPair({ names, rows, onChange }: { names: string[]; rows: SplitRow[]; onChange: (s: SplitRow[]) => void }) {
   const [a, setA] = useState(""); const [b, setB] = useState("");
   const x = a || names[0] || "", y = b || names[1] || "";
   if (names.length < 2) return null;

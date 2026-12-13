@@ -1,0 +1,30 @@
+import { alternateWeeks, baseLayout, sessionBases } from "../src/lib/expand.ts";
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const it = (e) => [{ letter: "A", exercise: e, sets: 3, repLo: 8, repHi: 10, rir: 2 }];
+const WK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const lay = (...n) => WK.map((day, i) => ({ day, session: n[i] ?? "Rest", emphasis: "" }));
+// a 3U2L block as it was built: U1 on two days, so it is stored as "U1 1" and "U1 2"
+const sess = [{ name: "U1 1", items: it("Press") }, { name: "L1", items: it("Squat") }, { name: "U2", items: it("Row") }, { name: "L2", items: it("RDL") }, { name: "U1 2", items: it("Press") }];
+const A = lay("U1 1", "L1", "U2", "L2", "U1 2");
+const weeks = [1, 2, 3, 4, 5, 6].map((week) => ({ week, sessions: sess.map((s) => ({ ...s })) }));
+const b = sessionBases(sess);
+ok(b.baseOf.get("U1 1") === "U1" && b.baseOf.get("U1 2") === "U1" && b.baseOf.get("U2") === "U2" && b.items.size === 4, "two copies of U1 are one group, the others stand alone");
+ok(baseLayout(A, sess).map((r) => r.session).join() === "U1,L1,U2,L2,U1,Rest,Rest", "a layout is shown by group name");
+const base = baseLayout(A, sess), B = lay("U2", "L1", "U1", "L2", "U1");
+const r = alternateWeeks(weeks, base, B, 3, () => false);
+ok(r.changed.join() === "3,4,5,6" && r.kept.length === 0, "weeks from 3 on change");
+ok(r.weeks[0] === weeks[0] && r.weeks[1] === weeks[1], "earlier weeks are untouched");
+const w3 = r.weeks[2], w4 = r.weeks[3];
+ok(w3.sessions.map((s) => s.name).join() === "U1 1,L1,U2,L2,U1 2" && w3.split.map((x) => x.session).join() === "U1 1,L1,U2,L2,U1 2,Rest,Rest", "odd week uses layout A");
+ok(w4.sessions.map((s) => s.name).join() === "U2,L1,U1 1,L2,U1 2" && w4.split.map((x) => x.session).join() === "U2,L1,U1 1,L2,U1 2,Rest,Rest", "even week starts with U2 and keeps U1 twice");
+ok(w4.sessions[2].items[0].exercise === "Press" && w4.sessions[0].items[0].exercise === "Row", "each session keeps its own exercises");
+ok(w4.sessions[2].items !== sess[0].items, "exercises are copied, not shared");
+// logged weeks: a reorder is fine, a change in what is done is not
+const reorder = alternateWeeks(weeks, base, B, 1, (w) => w === 2);
+ok(reorder.changed.includes(2) && reorder.kept.length === 0, "a logged week can change days when it keeps the same sessions");
+const twoU2 = lay("U2", "L1", "U1", "L2", "U2");
+const keep = alternateWeeks(weeks, base, twoU2, 1, (w) => w === 2);
+ok(keep.kept.join() === "2" && keep.weeks[1] === weeks[1] && keep.changed.join() === "1,3,4,5,6", "a logged week that would lose a session is kept");
+ok(keep.weeks[3].sessions.map((s) => s.name).join() === "U2 1,L1,U1,L2,U2 2", "an unlogged week may use U2 twice");
+if (fails) { console.log(`${fails} failed`); process.exit(1); } console.log("alternate tests ok");

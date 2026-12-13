@@ -5,8 +5,10 @@ import { useStore } from "../store";
 import { mesoLabel } from "../lib/selectors";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
 import { ChevronDown, FileUp, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
-import { ActionMenu, Fold, Tabs, useView } from "./common";
-import { MesoEditor, SplitEditor, evenSplit } from "./Builder";
+import { ActionMenu, Fold, Sheet, Tabs, useView } from "./common";
+import { MesoEditor, SplitEditor, SwapPair, evenSplit } from "./Builder";
+import { alternateWeeks, baseLayout, sessionBases } from "../lib/expand";
+import type { Meso } from "../types";
 import { LogSheet } from "./LogSheet";
 import { SetsPlanner } from "./SetsPlanner";
 import { muscleColor } from "../lib/groups";
@@ -16,6 +18,32 @@ import type { SplitRow } from "../data/templates";
 import { convertLayout, cycleOf, isRolling } from "../lib/calendar";
 
 const CalendarView = lazy(() => import("./CalendarView").then((m) => ({ default: m.CalendarView })));
+
+/** Gives a running program a different weekday layout on odd and even weeks, from a week on. Logged weeks are only touched when nothing logged would be lost. */
+function AlternateSheet({ meso, fallback, logged, onApply, onClose }: { meso: Meso; fallback: SplitRow[]; logged: (week: number) => boolean; onApply: (a: SplitRow[], b: SplitRow[], from: number) => void; onClose: () => void }) {
+  const first = meso.weeks.find((w) => !logged(w.week))?.week ?? meso.weeks[meso.weeks.length - 1].week;
+  const [from, setFrom] = useState(first);
+  const ref = meso.weeks.find((w) => w.week === first) ?? meso.weeks[0];
+  const start = baseLayout(ref.split ?? fallback, ref.sessions);
+  const [a, setA] = useState<SplitRow[]>(start);
+  const [b, setB] = useState<SplitRow[]>(start);
+  const names = [...sessionBases(ref.sessions).items.keys()];
+  const cycle = isRolling(meso) ? cycleOf(meso) : null;
+  return (
+    <Sheet title="Alternate the weeks" onClose={onClose}>
+      <p className="dim small">Use one weekday layout on odd weeks and another on even weeks, for example upper body 1 first one week and upper body 2 first the next. A session on two days becomes "Name 1" and "Name 2".</p>
+      <label className="field"><span>Start alternating from</span>
+        <select className="input" value={from} onChange={(e) => setFrom(Number(e.target.value))}>{meso.weeks.map((w) => <option key={w.week} value={w.week}>Week {w.week}{logged(w.week) ? " (has logged sessions)" : ""}</option>)}</select></label>
+      <h3>Odd weeks (1, 3, 5 ...)</h3>
+      <SplitEditor split={a} cycle={cycle} sessions={names} onChange={setA} />
+      <h3>Even weeks (2, 4, 6 ...)</h3>
+      <SwapPair names={names} rows={b} onChange={setB} />
+      <SplitEditor split={b} cycle={cycle} sessions={names} onChange={setB} />
+      <p className="faint xs">Weeks before week {from} stay as they are. A week with logged sessions only changes days when it keeps the same sessions; otherwise it is left alone.</p>
+      <div className="row"><button className="btn primary" onClick={() => onApply(a, b, from)}>Apply to weeks {from} to {meso.weeks[meso.weeks.length - 1].week}</button><button className="btn ghost" onClick={onClose}>Cancel</button></div>
+    </Sheet>
+  );
+}
 
 /** The weeks of a block as one strip, with a mark on the week you are in and a plus to add one. */
 function WeekStrip({ weeks, week, now, onPick, onAdd }: { weeks: number[]; week: number; now: number | null; onPick: (w: number) => void; onAdd: () => void }) {
@@ -37,6 +65,7 @@ export function Plan() {
   const [picking, setPicking] = useState(false);
   const importFile = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [alternating, setAlternating] = useState(false);
   useEffect(() => { setMesoId(settings.activeMeso); setWeek(settings.week); }, [settings.activeMeso]);
   const meso = mesos.find((m) => m.id === mesoId) ?? mesos[0];
   if (picking) return <div className="stack-lg"><div className="page-head"><div><h1>New program</h1><p className="sub">It becomes your active block. Earlier blocks and logs stay.</p></div><button className="btn ghost" onClick={() => setPicking(false)}>Cancel</button></div><ProgramPicker onDone={() => setPicking(false)} /></div>;
@@ -151,7 +180,7 @@ export function Plan() {
       {view === "plan" && !meso.flexible && <Fold title={`Weekly split${own ? `, week ${week}` : ""}`} hint={rolling ? `Every ${cycleOf(meso)} days` : "Sessions on set weekdays"}>
         <div className="row" style={{ justifyContent: "flex-end" }}>
           {draft ? <div className="row"><button className="btn sm ghost" onClick={() => setDraft(null)}>Cancel</button><button className="btn sm primary" onClick={() => { if (own) saveMeso({ ...meso, weeks: meso.weeks.map((w) => (w.week === week ? { ...w, split: draft } : w)) }); else saveSplit(draft); setDraft(null); say("Weekly split saved"); }}>Save</button></div>
-            : <div className="row"><button className="btn ghost sm" onClick={() => { saveMeso({ ...meso, flexible: true }); say("Weekdays are off"); }}>No fixed weekdays</button><button className="btn sm" onClick={() => setDraft(split.length ? split : [])}>Edit week</button></div>}</div>
+            : <div className="row"><button className="btn ghost sm" onClick={() => setAlternating(true)}>Alternate weeks</button><button className="btn ghost sm" onClick={() => { saveMeso({ ...meso, flexible: true }); say("Weekdays are off"); }}>No fixed weekdays</button><button className="btn sm" onClick={() => setDraft(split.length ? split : [])}>Edit week</button></div>}</div>
         {!draft && <label className="field"><span>Length of a week</span>
           <select className="input" value={rolling ? String(cycleOf(meso)) : "w"} disabled={mesoId !== settings.activeMeso} onChange={(e) => setCycle(e.target.value)}>
             <option value="w">A calendar week, sessions on set weekdays</option>
@@ -162,6 +191,13 @@ export function Plan() {
         {draft ? <SplitEditor split={draft} cycle={rolling ? cycleOf(meso) : null} sessions={eff.map((s) => s.name)} onChange={setDraft} />
           : <table className="t"><tbody>{split.map((d, k) => <tr key={`${d.day}-${k}`}><td>{split[k - 1]?.day === d.day ? "" : d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
       </Fold>}
+      {alternating && <AlternateSheet meso={meso} fallback={globalSplit} logged={(w) => sessions.some((x) => x.meso === meso.id && x.week === w)} onClose={() => setAlternating(false)}
+        onApply={(a, b, from) => {
+          const r = alternateWeeks(meso.weeks, a, b, from, (w) => sessions.some((x) => x.meso === meso.id && x.week === w));
+          saveMeso({ ...meso, weeks: r.weeks });
+          setAlternating(false);
+          say(`Alternating from week ${from}: ${r.changed.length} week${r.changed.length === 1 ? "" : "s"} changed${r.kept.length ? `. Weeks ${r.kept.join(", ")} kept, because changing them would lose logged sessions` : ""}`);
+        }} />}
       </>}
     </div>
   );
