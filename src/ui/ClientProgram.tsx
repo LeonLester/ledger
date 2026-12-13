@@ -111,7 +111,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
       <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Edit {client.name}'s program</h3><p className="dim small">Change exercises, sets, reps and effort. Their app updates as soon as you save, and they get a note in their messages. Their logged sessions are not touched.</p></div>
         {mesos.length > 1 && <Seg value={meso.id} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
-        <div className="item"><span className="dim small">{meso.name}</span><button className="btn sm ghost" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
+        <div className="item"><span className="dim small">{meso.name}</span><button className="btn sm ghost act-remove-all" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
         <div className="row wrap">
           <Seg value={w.week} onChange={(v) => { setWeek(v); setSess(""); }} options={meso.weeks.map((x) => ({ v: x.week, label: `W${x.week}` }))} label="Week" />
           <Seg value={cur.name} onChange={setSess} options={w.sessions.map((s) => ({ v: s.name, label: s.name }))} label="Session" />
@@ -133,7 +133,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
                 <IntBox label={`Highest reps of ${r.exercise}`} min={1} max={100} empty value={r.repHi} onCommit={(n) => upd(i, { repHi: n })} />
               </div>
               <IntBox label={`RIR of ${r.exercise}`} min={0} max={20} empty value={r.rir} onCommit={(n) => upd(i, { rir: n })} />
-              <button className="btn ghost icon sm" aria-label={`Remove ${r.exercise}`} onClick={() => put(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
+              <button className="btn ghost icon sm act-remove" aria-label={`Remove ${r.exercise}`} onClick={() => put(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
               <div style={{ gridColumn: "1 / -1" }}>
                 {linkOpen === i || r.link ? <input className="input" style={{ textAlign: "left" }} inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} aria-label={`Form video link for ${r.exercise || `exercise ${i + 1}`}`} placeholder="Form video link, for example https://youtu.be/..." value={r.link ?? ""} onChange={(e) => upd(i, { link: e.target.value })} />
                   : <button className="linkbtn" style={{ marginLeft: 0 }} onClick={() => setLinkOpen(i)}>Add form video link</button>}

@@ -77,7 +77,7 @@ export function ClientNotes({ client, reload }: { client: ClientView; reload: ()
         <button className="btn primary sm" style={{ justifySelf: "start" }} disabled={busy || !entry.trim()} onClick={() => void post("log", entry, () => setEntry(""))}>Add entry</button>
         {log.map((n) => (
           <div key={n.id} className="msg mine" style={{ justifySelf: "stretch", maxWidth: "100%" }}>
-            <div className="row between" style={{ gap: 8 }}><div className="faint xs">{new Date(n.created).toLocaleDateString("en-GB")}</div><button className="btn ghost icon sm" aria-label="Delete entry" onClick={() => void drop(n.id)}><Trash2 size={16} /></button></div>
+            <div className="row between" style={{ gap: 8 }}><div className="faint xs">{new Date(n.created).toLocaleDateString("en-GB")}</div><button className="btn ghost icon sm act-remove" aria-label="Delete entry" onClick={() => void drop(n.id)}><Trash2 size={16} /></button></div>
             {n.body}
           </div>
         ))}

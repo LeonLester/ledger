@@ -7,7 +7,7 @@ import { cleanUrl } from "../src/lib/url";
 import { activateProgram } from "../src/lib/activate";
 import { MAX_NOTE, SECTION_KEYS } from "../src/lib/notes";
 import { nightly, syncAll, syncClient, vaultOn, webhook } from "./vault";
-import { cleanCount, cleanMins, coachFeed, validEventTime, type CoachEvent } from "../src/lib/coachcal";
+import { cleanCount, cleanEvery, cleanMins, cleanUnit, coachFeed, validEventTime, type CoachEvent } from "../src/lib/coachcal";
 import { parseDays, reminderEvents, validTime, type Reminder, type ReminderKind } from "../src/lib/reminders";
 
 const enc = new TextEncoder();
@@ -223,7 +223,7 @@ async function feed(db: D1Database, userId: string): Promise<string> {
 
 /** The dated entries a coach put on one client's calendar. */
 async function coachEventsOf(db: D1Database, clientId: string, coachId: string): Promise<CoachEvent[]> {
-  return (await db.prepare("SELECT id, title, body, link, date, time, mins, count, created FROM coach_events WHERE client_id = ? AND coach_id = ? ORDER BY date, time LIMIT 300").bind(clientId, coachId).all<CoachEvent>()).results;
+  return (await db.prepare("SELECT id, title, body, link, date, time, mins, count, unit, every, created FROM coach_events WHERE client_id = ? AND coach_id = ? ORDER BY date, time LIMIT 300").bind(clientId, coachId).all<CoachEvent>()).results;
 }
 
 /** What the coach sees of one client's calendar: the link, if there is one, and the dated entries. */
@@ -871,9 +871,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
         return json({ ok: true });
       }
       if (m[2] === "reminders" && req.method === "POST") {
-        // A reminder for this client: a weekly physique update, a nutrition check-in, form videos before each session, or anything else. With an id it only turns one on or off.
+        // A reminder for this client: a weekly physique update, a nutrition check-in, form videos before each session, or anything else. With an id and no title it only turns one on or off; with an id and a title it edits that reminder.
         const b = await body<{ id?: string; active?: boolean; kind?: string; title?: string; body?: string; link?: string; days?: number[]; time?: string }>();
-        if (b.id) {
+        if (b.id && b.title === undefined) {
           await db.prepare("UPDATE reminders SET active = ? WHERE id = ? AND client_id = ? AND coach_id = ?").bind(b.active === false ? 0 : 1, String(b.id), client.id, me.id).run();
           await poke(env, client.id);
           return json({ ok: true });
@@ -887,6 +887,13 @@ async function handle(req: Request, env: Env): Promise<Response> {
         if (kind !== "form" && !days.length) return fail(400, "Choose at least one day.");
         const time = kind === "form" ? "00:00" : b.time;
         if (!validTime(time)) return fail(400, "Choose a time.");
+        if (b.id) {
+          // an edit: the same checks as a new one, and the pause switch stays as it was
+          const r = await db.prepare("UPDATE reminders SET kind = ?, title = ?, body = ?, link = ?, days = ?, time = ? WHERE id = ? AND client_id = ? AND coach_id = ?").bind(kind, title, text || null, link, days.join(","), time, String(b.id), client.id, me.id).run();
+          if (!r.meta.changes) return fail(404, "That reminder is gone. Reload and try again.");
+          await poke(env, client.id);
+          return json({ ok: true, id: b.id });
+        }
         const n = (await db.prepare("SELECT COUNT(*) AS n FROM reminders WHERE client_id = ? AND coach_id = ?").bind(client.id, me.id).first<{ n: number }>())?.n ?? 0;
         if (n >= 30) return fail(400, "That client has the most reminders allowed. Delete some first.");
         const rid = id();
@@ -897,11 +904,11 @@ async function handle(req: Request, env: Env): Promise<Response> {
       }
       if (m[2] === "calendar" && req.method === "POST") {
         // The calendar this coach keeps for this client: make, replace or turn off its link, and add or delete dated entries.
-        const b = await body<{ op?: string; id?: string; title?: string; body?: string; link?: string; date?: string; time?: string; mins?: number; count?: number }>();
+        const b = await body<{ op?: string; id?: string; title?: string; body?: string; link?: string; date?: string; time?: string; mins?: number; count?: number; unit?: string; every?: number }>();
         if (b.op === "link") { await db.prepare("UPDATE users SET coach_cal_token = ? WHERE id = ?").bind(b64(rand(24)), client.id).run(); return json(await coachCalendarOf(db, client.id, me.id)); }
         if (b.op === "off") { await db.prepare("UPDATE users SET coach_cal_token = NULL WHERE id = ?").bind(client.id).run(); return json(await coachCalendarOf(db, client.id, me.id)); }
         if (b.op === "delete") { await db.prepare("DELETE FROM coach_events WHERE id = ? AND client_id = ? AND coach_id = ?").bind(String(b.id ?? ""), client.id, me.id).run(); return json(await coachCalendarOf(db, client.id, me.id)); }
-        if (b.op === "event") {
+        if (b.op === "event" || b.op === "update") {
           const title = clean(b.title, 80), text = clean(b.body, 500);
           if (!title) return fail(400, "Give the entry a title.");
           if (!isDate(b.date)) return fail(400, "Choose a date.");
@@ -909,9 +916,16 @@ async function handle(req: Request, env: Env): Promise<Response> {
           if (!validEventTime(time)) return fail(400, "Choose a time, or leave it empty for an all day entry.");
           const link = b.link ? cleanUrl(b.link) : null;
           if (b.link && !link) return fail(400, "That is not a web link. Paste the full address, for example https://youtu.be/...");
+          const unit = cleanUnit(b.unit), every = cleanEvery(b.every), count = cleanCount(b.count, unit);
+          if (b.op === "update") {
+            // change an entry in place: the calendar link keeps working and the client's app picks up the new version
+            const r = await db.prepare("UPDATE coach_events SET title = ?, body = ?, link = ?, date = ?, time = ?, mins = ?, count = ?, unit = ?, every = ? WHERE id = ? AND client_id = ? AND coach_id = ?").bind(title, text || null, link, b.date, time, cleanMins(b.mins), count, unit, every, String(b.id ?? ""), client.id, me.id).run();
+            if (!r.meta.changes) return fail(404, "That entry is gone. Reload and try again.");
+            return json(await coachCalendarOf(db, client.id, me.id));
+          }
           const n = (await db.prepare("SELECT COUNT(*) AS n FROM coach_events WHERE client_id = ? AND coach_id = ?").bind(client.id, me.id).first<{ n: number }>())?.n ?? 0;
           if (n >= 300) return fail(400, "That client has the most calendar entries allowed. Delete some first.");
-          await db.prepare("INSERT INTO coach_events (id,coach_id,client_id,title,body,link,date,time,mins,count,created) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id(), me.id, client.id, title, text || null, link, b.date, time, cleanMins(b.mins), cleanCount(b.count), Date.now()).run();
+          await db.prepare("INSERT INTO coach_events (id,coach_id,client_id,title,body,link,date,time,mins,count,unit,every,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id(), me.id, client.id, title, text || null, link, b.date, time, cleanMins(b.mins), count, unit, every, Date.now()).run();
           return json(await coachCalendarOf(db, client.id, me.id));
         }
         return fail(400, "Unknown calendar action.");

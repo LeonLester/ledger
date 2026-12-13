@@ -106,7 +106,7 @@ export function VariantList({ exercise }: { exercise: string }) {
           <div style={{ minWidth: 0 }}><div className="small"><b>{variantText(v)}</b></div>{(v.setup?.length || v.note) ? <div className="faint xs">{[...(v.setup ?? []).map((x) => `${x.k} ${x.v}`), v.note].filter(Boolean).join(", ")}</div> : null}</div>
           <div className="row" style={{ flex: "none" }}>
             <button className="btn ghost icon sm" aria-label={`Edit ${variantText(v)}`} onClick={() => setEdit(v)}><Pencil size={16} /></button>
-            <button className="btn ghost icon sm" aria-label={`Remove ${variantText(v)}`} onClick={() => confirm(`Remove ${variantText(v)} from ${exercise}? Logged history keeps its numbers.`) && setExercise(exercise, { variants: list.filter((x) => x.id !== v.id) })}><Trash2 size={16} /></button>
+            <button className="btn ghost icon sm act-remove" aria-label={`Remove ${variantText(v)}`} onClick={() => confirm(`Remove ${variantText(v)} from ${exercise}? Logged history keeps its numbers.`) && setExercise(exercise, { variants: list.filter((x) => x.id !== v.id) })}><Trash2 size={16} /></button>
           </div>
         </div>
       ))}

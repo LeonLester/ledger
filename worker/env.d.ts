@@ -1,5 +1,5 @@
 interface D1Result<T> { results: T[] }
-interface D1PreparedStatement { bind(...v: unknown[]): D1PreparedStatement; run(): Promise<unknown>; first<T = unknown>(): Promise<T | null>; all<T = unknown>(): Promise<D1Result<T>> }
+interface D1PreparedStatement { bind(...v: unknown[]): D1PreparedStatement; run(): Promise<{ meta: { changes: number } }>; first<T = unknown>(): Promise<T | null>; all<T = unknown>(): Promise<D1Result<T>> }
 interface D1Database { prepare(q: string): D1PreparedStatement; batch(s: D1PreparedStatement[]): Promise<unknown[]> }
 interface Mailer { send(m: { to: string; from: string; subject: string; text: string }): Promise<unknown> }
 interface DurableObjectStub { fetch(req: Request): Promise<Response> }

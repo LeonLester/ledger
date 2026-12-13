@@ -36,7 +36,7 @@ function RirTypes() {
             <input className="input" aria-label={`Name of type ${i + 1}`} value={t.name} onChange={(e) => upd(i, { name: e.target.value })} />
             <IntBox label={`${t.name} first week ${rpe ? "RPE" : "RIR"}`} style={{ width: 64, flex: "none", textAlign: "center" }} min={0} max={rpe ? 10 : 20} value={rpe ? 10 - t.start : t.start} onCommit={(n) => n != null && upd(i, { start: rpe ? 10 - n : n })} />
             <IntBox label={`${t.name} last week ${rpe ? "RPE" : "RIR"}`} style={{ width: 64, flex: "none", textAlign: "center" }} min={0} max={rpe ? 10 : 20} value={rpe ? 10 - t.end : t.end} onCommit={(n) => n != null && upd(i, { end: rpe ? 10 - n : n })} />
-            <button className="btn ghost icon sm" aria-label={`Remove ${t.name}`} onClick={() => put(types.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
+            <button className="btn ghost icon sm act-remove" aria-label={`Remove ${t.name}`} onClick={() => put(types.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
           </div>
         ))}
       </div>

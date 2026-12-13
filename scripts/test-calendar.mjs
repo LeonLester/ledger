@@ -120,5 +120,20 @@ ok(file.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75), "n
 const long = fold("SUMMARY:" + "Άσκηση ".repeat(30));
 ok(long.length > 2 && long.every((l) => new TextEncoder().encode(l).length <= 75) && long.slice(1).every((l) => l.startsWith(" ")) && long.join("").replace(/ /g, "") === ("SUMMARY:" + "Άσκηση ".repeat(30)).replace(/ /g, ""), "folding keeps Greek letters whole");
 
+// two sessions on one day: lifting and cardio, or strength and mobility
+const WK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const dbl = WK.flatMap((d, i) => (i === 0 ? [{ day: d, session: "Push", emphasis: "" }, { day: d, session: "Cardio", emphasis: "zone 2" }] : i === 2 ? [{ day: d, session: "Pull", emphasis: "" }] : [{ day: d, session: "Rest", emphasis: "" }]));
+const md = { id: "m", name: "x", weeks: [] };
+ok(plannedDate(md, 1, "Push", dbl, "2026-12-07") === "2026-12-07" && plannedDate(md, 1, "Cardio", dbl, "2026-12-07") === "2026-12-07", "two sessions can share a weekday");
+const to8 = convertLayout(dbl, 8);
+ok(to8.length === 9 && to8[0].day === "Day 1" && to8[1].day === "Day 1" && to8[1].session === "Cardio" && to8[2].day === "Day 2", "a longer week keeps both sessions on Day 1");
+const wk7 = convertLayout(to8, null);
+ok(wk7.length === 8 && wk7.filter((r) => r.day === "Monday").map((r) => r.session).join() === "Push,Cardio", "and converting back to a calendar week keeps them together");
+const tight = convertLayout(dbl, 3);
+ok(tight.map((r) => r.session).filter((x) => x !== "Rest").join() === "Push,Cardio,Pull" && tight.filter((r) => r.day === "Day 1").length === 2, "a shorter week keeps a day's sessions together when it spreads them");
+const md2 = { id: "m", name: "x", weeks: [{ week: 1, sessions: [{ name: "Push", items: [] }, { name: "Cardio", items: [] }, { name: "Pull", items: [] }] }] };
+const pl = planned({ meso: md2, sessions: [], split: dbl, start: "2026-12-07", schedule: { at: {}, added: [] }, today: "2026-12-01" });
+ok(pl.placed.filter((e) => e.date === "2026-12-07").map((e) => e.name).sort().join() === "Cardio,Push" && pl.placed.length === 3, "the planner puts both on the same date");
+
 console.log(fails ? `${fails} failed` : "all passed");
 process.exit(fails ? 1 : 0);

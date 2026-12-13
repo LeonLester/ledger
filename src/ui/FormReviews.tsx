@@ -77,7 +77,7 @@ export function FormReviews({ client, reload }: { client: ClientView; reload: ()
                     {f.note && <div className="dim xs">{f.note}</div>}
                   </td>
                   <td className="faint xs" style={{ whiteSpace: "nowrap" }}>{new Date(f.created).toLocaleDateString("en-GB")}</td>
-                  <td><button className="btn ghost icon sm" aria-label={`Delete link for ${ex}`} onClick={() => void del(f)}><Trash2 size={16} /></button></td>
+                  <td><button className="btn ghost icon sm act-remove" aria-label={`Delete link for ${ex}`} onClick={() => void del(f)}><Trash2 size={16} /></button></td>
                 </tr>
               )))}
             </tbody>

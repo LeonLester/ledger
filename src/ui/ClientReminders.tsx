@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { useStore } from "../store";
 import { cleanUrl, hostOf } from "../lib/links";
-import { DAY_NAMES, KINDS, PRESETS, type ReminderKind } from "../lib/reminders";
+import { DAY_NAMES, KINDS, PRESETS, type Reminder, type ReminderKind } from "../lib/reminders";
 import type { ClientView } from "../lib/view";
 import { ClientCalendar } from "./ClientCalendar";
 
@@ -19,6 +19,13 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
   const [link, setLink] = useState("");
   const [days, setDays] = useState<number[]>([]);
   const [time, setTime] = useState("09:00");
+  const [editing, setEditing] = useState<string | null>(null);
+  const form = useRef<HTMLElement>(null);
+  const reset = () => { setEditing(null); setKind("custom"); setTitle(""); setBody(""); setLink(""); setDays([]); setTime("09:00"); };
+  const edit = (r: Reminder) => {
+    setEditing(r.id); setKind(r.kind); setTitle(r.title); setBody(r.body ?? ""); setLink(r.link ?? ""); setDays(r.days); setTime(r.time === "00:00" && r.kind === "form" ? "09:00" : r.time);
+    setTimeout(() => form.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   const post = async (payload: unknown, done: string, then?: () => void) => {
     setBusy(true);
     try { await api(`/api/coach/clients/${client.id}/reminders`, payload); then?.(); say(done); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
@@ -37,8 +44,8 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
         <p className="faint xs">Weekly presets fill in the form below so you can change the text, day and time before you save. Add the links themselves under the Form tab.</p>
       </section>
 
-      <section className="panel stack" style={{ padding: 10 }}>
-        <h3>New reminder</h3>
+      <section className="panel stack" style={{ padding: 10 }} ref={form}>
+        <h3>{editing ? "Edit reminder" : "New reminder"}</h3>
         <label className="field"><span>Kind</span>
           <select className="input" value={kind} onChange={(e) => setKind(e.target.value as ReminderKind)}>{KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}</select></label>
         <label className="field"><span>Title</span><input className="input" maxLength={80} placeholder="Weekly physique update" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -54,7 +61,8 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
         </>}
         {kind === "form" && <p className="faint xs">A form review reminder has no day or time. At the start of every session {client.name} sees the form videos saved for that session's exercises.</p>}
         <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy || !valid}
-          onClick={() => { const l = link.trim() ? cleanUrl(link) : null; if (link.trim() && !l) { say("That is not a web link. Paste the full address, for example https://youtu.be/..."); return; } void post({ kind, title: title.trim(), body: body.trim(), link: l ?? undefined, days, time }, "Reminder saved", () => { setTitle(""); setBody(""); setLink(""); setDays([]); }); }}>Save reminder</button>
+          onClick={() => { const l = link.trim() ? cleanUrl(link) : null; if (link.trim() && !l) { say("That is not a web link. Paste the full address, for example https://youtu.be/..."); return; } void post({ id: editing ?? undefined, kind, title: title.trim(), body: body.trim(), link: l ?? undefined, days, time }, editing ? "Reminder updated" : "Reminder saved", reset); }}>{editing ? "Save changes" : "Save reminder"}</button>
+        {editing && <button className="btn ghost" style={{ justifySelf: "start" }} disabled={busy} onClick={reset}>Cancel</button>}
       </section>
 
       <section className="panel stack" style={{ padding: 10 }}>
@@ -68,8 +76,9 @@ export function ClientReminders({ client, reload }: { client: ClientView; reload
               {r.body && <div className="faint xs" style={{ overflowWrap: "anywhere" }}>{r.body}</div>}
             </div>
             <div className="row" style={{ gap: 4, flex: "none" }}>
+              <button className="btn ghost icon sm" aria-label={`Edit ${r.title}`} disabled={busy} onClick={() => edit(r)}><Pencil size={16} /></button>
               <button className="btn sm ghost" disabled={busy} onClick={() => void post({ id: r.id, active: r.active === false }, r.active === false ? "Reminder on" : "Reminder paused")}>{r.active === false ? "Turn on" : "Pause"}</button>
-              <button className="btn ghost icon sm" aria-label={`Delete ${r.title}`} disabled={busy} onClick={() => { if (confirm(`Delete "${r.title}"?`)) void (async () => { setBusy(true); try { await api(`/api/coach/clients/${client.id}/reminders`, { id: r.id }, "DELETE"); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } })(); }}><Trash2 size={16} /></button>
+              <button className="btn ghost icon sm act-remove" aria-label={`Delete ${r.title}`} disabled={busy} onClick={() => { if (confirm(`Delete "${r.title}"?`)) void (async () => { setBusy(true); try { await api(`/api/coach/clients/${client.id}/reminders`, { id: r.id }, "DELETE"); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } })(); }}><Trash2 size={16} /></button>
             </div>
           </div>
         ))}

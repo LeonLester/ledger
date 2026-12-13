@@ -69,7 +69,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
                 <div style={{ minWidth: 0 }}><b>{i.note || i.email || "Coach invite"}</b><div className="dim xs">{i.email && i.note ? `${i.email}, ` : ""}{state}</div></div>
                 <div className="row" style={{ gap: 0, flexWrap: "nowrap" }}>
                   {!i.used && i.expires > Date.now() && <button className="btn ghost icon sm" aria-label="Copy invite link" onClick={() => copy(link(i.token))}><Copy size={16} /></button>}
-                  <button className="btn ghost icon sm" aria-label="Delete invite" onClick={() => void act("/api/admin/invite", { id: i.id }, "Invite removed", "DELETE")}><Trash2 size={16} /></button>
+                  <button className="btn ghost icon sm act-remove" aria-label="Delete invite" onClick={() => void act("/api/admin/invite", { id: i.id }, "Invite removed", "DELETE")}><Trash2 size={16} /></button>
                 </div>
               </div>
             );

@@ -655,3 +655,14 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .menu-item.danger { color: var(--red); }
 .menu-item { align-items: center; }
 .plan-head { flex-wrap: nowrap; align-items: center; } .plan-head > :first-child { flex: 1 1 0; min-width: 0; } .plan-head > .row { flex: none; }
+
+/* what an icon button does, in colour: remove is red, removing a whole session or program is red on a red tint, move is blue, duplicate is green */
+.btn.ghost.act-remove, .btn.ghost.act-remove-all { color: var(--red); }
+.btn.ghost.act-remove:hover { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+.btn.ghost.act-remove-all { background: color-mix(in srgb, var(--red) 14%, transparent); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.btn.ghost.act-remove-all:hover { background: color-mix(in srgb, var(--red) 26%, transparent); color: var(--red); border-color: var(--red); }
+.btn.ghost.act-move { color: var(--accent); }
+.btn.ghost.act-move:hover { background: var(--accent-soft); color: var(--accent); }
+.btn.ghost.act-copy { color: var(--grn); }
+.btn.ghost.act-copy:hover { background: color-mix(in srgb, var(--grn) 14%, transparent); color: var(--grn); }
+.btn.ghost.act-move[disabled] { color: var(--faint); }

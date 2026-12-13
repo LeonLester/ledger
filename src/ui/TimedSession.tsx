@@ -219,7 +219,7 @@ export function TimedSession({ id }: { id: string }) {
                 <button className="btn sm ghost" onClick={() => mark(i)}>{b.result ? "Undo done" : "Done"}</button>
                 <button className="btn sm ghost icon" aria-label={`Edit ${b.name}`} onClick={() => setEdit(b)}><Pencil size={16} /></button>
                 <button className="btn sm ghost icon" aria-label={`Copy ${b.name}`} onClick={() => put([...blocks.slice(0, i + 1), { ...b, id: newBlock().id, name: `${b.name} copy`, result: undefined }, ...blocks.slice(i + 1)])}><Copy size={16} /></button>
-                <button className="btn sm ghost icon" aria-label={`Remove ${b.name}`} onClick={() => confirm(`Remove ${b.name}?`) && put(blocks.filter((x) => x.id !== b.id))}><Trash2 size={16} /></button>
+                <button className="btn sm ghost icon act-remove" aria-label={`Remove ${b.name}`} onClick={() => confirm(`Remove ${b.name}?`) && put(blocks.filter((x) => x.id !== b.id))}><Trash2 size={16} /></button>
               </div>
             )}
           </div>

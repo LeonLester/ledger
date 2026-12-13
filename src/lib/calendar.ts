@@ -187,25 +187,32 @@ export function shiftLater(inp: CalInput, from: string, days: number): Schedule 
 const spread = (k: number, n: number) => Array.from({ length: k }, (_, i) => Math.floor((i * n) / k));
 /**
  * Rewrites a layout for another week length: `to` is a number of days, or null for the Monday to Sunday week.
- * The order of the days is kept. A longer week gets rest days at the end. A shorter one drops trailing rest days,
- * and when the sessions still do not fit, spreads them evenly.
+ * The order of the days is kept, and so are the sessions that share a day. A longer week gets rest days at the end. A shorter one
+ * drops trailing rest days, and when the sessions still do not fit, spreads the days evenly.
  */
 export function convertLayout(rows: SplitRow[], to: number | null): SplitRow[] {
   const n = to ?? 7;
   const weekly = rows.length > 0 && rows.every((r) => WEEK.includes(r.day));
-  // a weekly layout may list only some weekdays: the others are rest days
-  const seq: SplitRow[] = weekly ? WEEK.map((d) => rows.find((r) => r.day === d) ?? { day: d, session: REST, emphasis: "" })
-    : rows.map((r, i) => ({ r, k: dayIndex(r, i) })).sort((a, b) => a.k - b.k).map((x) => x.r);
-  let kept: SplitRow[];
-  if (seq.length <= n) kept = [...seq, ...Array.from({ length: n - seq.length }, () => ({ day: "", session: REST, emphasis: "" }))];
-  else if (seq.slice(n).every((r) => r.session === REST)) kept = seq.slice(0, n);
+  const blank = (): SplitRow[] => [{ day: "", session: REST, emphasis: "" }];
+  const isRest = (g: SplitRow[]) => g.every((r) => r.session === REST);
+  // one slot per day, and a slot holds every session done that day. A weekly layout may list only some weekdays: the others are rest days
+  let seq: SplitRow[][];
+  if (weekly) seq = WEEK.map((d) => { const g = rows.filter((r) => r.day === d); return g.length ? g : [{ day: d, session: REST, emphasis: "" }]; });
   else {
-    const work = seq.filter((r) => r.session !== REST);
-    kept = Array.from({ length: n }, () => ({ day: "", session: REST, emphasis: "" }));
-    if (work.length <= n) spread(work.length, n).forEach((p, i) => { kept[p] = work[i]; }); else work.slice(0, n).forEach((r, i) => { kept[i] = r; });
+    const by = new Map<number, SplitRow[]>();
+    rows.forEach((r, i) => { const k = dayIndex(r, i); by.set(k, [...(by.get(k) ?? []), r]); });
+    seq = [...by.entries()].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  }
+  let kept: SplitRow[][];
+  if (seq.length <= n) kept = [...seq, ...Array.from({ length: n - seq.length }, blank)];
+  else if (seq.slice(n).every(isRest)) kept = seq.slice(0, n);
+  else {
+    const work = seq.filter((g) => !isRest(g));
+    kept = Array.from({ length: n }, blank);
+    if (work.length <= n) spread(work.length, n).forEach((p, i) => { kept[p] = work[i]; }); else work.slice(0, n).forEach((g, i) => { kept[i] = g; });
   }
   const names = layoutDays(to);
-  return kept.map((r, i) => ({ ...r, day: names[i] }));
+  return kept.flatMap((g, i) => g.map((r) => ({ ...r, day: names[i] })));
 }
 
 /* ---- calendar files ---- */

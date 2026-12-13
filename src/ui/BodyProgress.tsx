@@ -172,7 +172,7 @@ function Pains() {
       {!readOnly && <div className="row" style={{ gap: 4 }}>
         {isActive(p) && <button className="btn sm" onClick={() => { savePain({ ...p, resolved: today, level: 0 }); say("Marked as gone"); }}>It is gone</button>}
         <button className="btn sm ghost" onClick={() => setEdit(p)}>Update</button>
-        <button className="btn sm ghost icon" aria-label={`Delete ${p.area}`} onClick={() => confirm(`Delete ${p.area}?`) && deletePain(p.id)}><Trash2 size={16} /></button>
+        <button className="btn sm ghost icon act-remove" aria-label={`Delete ${p.area}`} onClick={() => confirm(`Delete ${p.area}?`) && deletePain(p.id)}><Trash2 size={16} /></button>
       </div>}
     </div>
   );

@@ -1,10 +1,15 @@
-import { cleanCount, cleanMins, coachEventLines, coachFeed, lastDate, validEventTime } from "../src/lib/coachcal.ts";
+import { cleanCount, cleanEvery, cleanMins, cleanUnit, coachEventLines, coachFeed, lastDate, repeatText, shiftDate, validEventTime } from "../src/lib/coachcal.ts";
 let bad = 0;
 const ok = (c, m) => { console.log(`${c ? "ok  " : "FAIL"} ${m}`); if (!c) bad++; };
 const now = new Date("2026-12-09T10:00:00Z");
 const ev = (o) => ({ id: "e1", title: "Weekly check-in", body: null, link: null, date: "2026-12-13", time: "18:00", mins: 15, count: 1, created: 0, ...o });
 ok(lastDate(ev({ count: 4 })) === "2027-01-03" && lastDate(ev()) === "2026-12-13", "last date of a weekly run");
 ok(cleanCount(0) === 1 && cleanCount(99) === 52 && cleanCount("x") === 1 && cleanCount(3.4) === 3, "count is 1 to 52");
+ok(lastDate(ev({ count: 4, unit: "day", every: 2 })) === "2026-12-19" && lastDate(ev({ count: 3, unit: "week", every: 2 })) === "2027-01-10", "last date by day and by two weeks");
+ok(shiftDate("2026-01-31", "month", 1) === "2026-02-28" && shiftDate("2026-11-15", "month", 3) === "2027-02-15" && shiftDate("2026-12-13", "day", 20) === "2027-01-02", "month keeps the day or the last day of a short month");
+ok(lastDate(ev({ count: 6, unit: "month", every: 2 })) === "2027-10-13", "last date of a run every two months");
+ok(cleanUnit("year") === "week" && cleanUnit("day") === "day" && cleanEvery(0) === 1 && cleanEvery(99) === 12 && cleanCount(999, "day") === 365 && cleanCount(99, "month") === 24, "unit, gap and count limits");
+ok(repeatText(ev()) === "once" && repeatText(ev({ count: 4 })) === "every week, 4 times" && repeatText(ev({ count: 6, unit: "month", every: 2 })) === "every 2 months, 6 times" && repeatText(ev({ count: 10, unit: "day" })) === "every day, 10 times", "repeat in words");
 ok(cleanMins(1) === 5 && cleanMins(9999) === 600 && cleanMins(undefined) === 15, "minutes are kept in range");
 ok(validEventTime("") && validEventTime("09:30") && !validEventTime("9:30") && !validEventTime("25:00"), "time check");
 const one = coachEventLines([ev({ title: "Check, in", body: "a\nb", link: "https://x.y/z" })], "https://app", now).join("\n");
@@ -12,6 +17,8 @@ ok(one.includes("DTSTART:20261213T180000") && one.includes("DTEND:20261213T18150
 ok(!one.includes("RRULE") && one.includes("TRIGGER:PT0S") && one.includes("https://x.y/z"), "once, with alarm and link");
 const day = coachEventLines([ev({ time: "", count: 3 })], undefined, now).join("\n");
 ok(day.includes("DTSTART;VALUE=DATE:20261213") && day.includes("DTEND;VALUE=DATE:20261214") && day.includes("RRULE:FREQ=WEEKLY;COUNT=3") && day.includes("PT9H"), "all day, repeats 3 weeks, alarm at 09:00");
+const rr = (o) => coachEventLines([ev(o)], undefined, now).join("\n");
+ok(rr({ count: 5, unit: "day" }).includes("RRULE:FREQ=DAILY;COUNT=5") && rr({ count: 3, unit: "week", every: 2 }).includes("RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=3") && rr({ count: 6, unit: "month", every: 3 }).includes("RRULE:FREQ=MONTHLY;INTERVAL=3;COUNT=6"), "repeat rules for days, weeks and months");
 ok(coachEventLines([ev({ date: "2026-02-30" }), ev({ title: "" })]).length === 0, "bad entries are skipped");
 const rem = { id: "r1", kind: "physique", title: "Physique update", body: null, link: null, days: [6], time: "09:00", created: 0, active: true };
 const feed = coachFeed({ coachName: "Leo", events: [ev(), ev({ id: "old", title: "Old", date: "2026-11-01" }), ev({ id: "run", title: "Run", date: "2026-11-01", count: 8 })], reminders: [rem], today: "2026-12-09", now });

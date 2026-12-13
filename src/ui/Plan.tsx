@@ -160,7 +160,7 @@ export function Plan() {
           <span className="faint xs">{mesoId !== settings.activeMeso ? "Make this block active to change it." : rolling ? `Week ${week + 1} starts the day after week ${week} ends, so the sessions drift across the weekdays. Move a day with Edit week.` : "Choose a longer or shorter week for a split that does not fit seven days, such as eight days of push, pull, legs and rest."}</span>
         </label>}
         {draft ? <SplitEditor split={draft} cycle={rolling ? cycleOf(meso) : null} sessions={eff.map((s) => s.name)} onChange={setDraft} />
-          : <table className="t"><tbody>{split.map((d) => <tr key={d.day}><td>{d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
+          : <table className="t"><tbody>{split.map((d, k) => <tr key={`${d.day}-${k}`}><td>{split[k - 1]?.day === d.day ? "" : d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
       </Fold>}
       </>}
     </div>

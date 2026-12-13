@@ -171,8 +171,8 @@ export function SessionView({ id }: { id: string }) {
                   {sess.exercises.slice(i, i + grp[i].size).map((m) => <div key={m.letter} className="small"><b className="num">{m.letter}</b> {m.exercise}{m.filler ? <span className="faint"> (filler)</span> : null}{m.sets.some((s) => s.done) ? <span className="faint"> (started)</span> : null}</div>)}
                 </div>
                 <div className="row">
-                  <button className="btn ghost icon sm" aria-label={`Move ${ex.exercise} up`} disabled={i === 0} onClick={() => st.moveGroup(id, i, -1)}><ChevronUp size={18} /></button>
-                  <button className="btn ghost icon sm" aria-label={`Move ${ex.exercise} down`} disabled={i + grp[i].size >= sess.exercises.length} onClick={() => st.moveGroup(id, i, 1)}><ChevronDown size={18} /></button>
+                  <button className="btn ghost icon sm act-move" aria-label={`Move ${ex.exercise} up`} disabled={i === 0} onClick={() => st.moveGroup(id, i, -1)}><ChevronUp size={18} /></button>
+                  <button className="btn ghost icon sm act-move" aria-label={`Move ${ex.exercise} down`} disabled={i + grp[i].size >= sess.exercises.length} onClick={() => st.moveGroup(id, i, 1)}><ChevronDown size={18} /></button>
                 </div>
               </div>
             ))}
@@ -262,7 +262,7 @@ export function SessionView({ id }: { id: string }) {
                 <button className="btn ghost icon sm" aria-label="Note" onClick={() => setMenu({ i, kind: "note" })}><StickyNote size={17} color={ex.note || def?.note ? "var(--accent)" : undefined} /></button>
                 {showAdv && <button className="btn ghost icon sm" aria-label="Machine mechanical advantage" onClick={() => setMenu({ i, kind: "lever" })}><Ruler size={17} color={def?.lever ? "var(--accent)" : undefined} /></button>}
                 {showAdv && <button className="btn ghost icon sm" aria-label="Technique and bar path" onClick={() => setMenu({ i, kind: "tech" })}><Video size={17} color={ex.tech || ex.paths?.length ? "var(--accent)" : undefined} /></button>}
-                {!readOnly && <button className="btn ghost icon sm" aria-label={`Remove ${ex.exercise} from this session`} onClick={() => { if (confirm(`Remove ${ex.exercise} from this session? Your program is not changed.`)) { st.removeFromSession(id, i); st.say(`${ex.exercise} removed from this session`); } }}><Trash2 size={17} /></button>}
+                {!readOnly && <button className="btn ghost icon sm act-remove" aria-label={`Remove ${ex.exercise} from this session`} onClick={() => { if (confirm(`Remove ${ex.exercise} from this session? Your program is not changed.`)) { st.removeFromSession(id, i); st.say(`${ex.exercise} removed from this session`); } }}><Trash2 size={17} /></button>}
               </div>
               </div>}
             </div>

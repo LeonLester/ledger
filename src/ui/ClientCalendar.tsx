@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { Copy, ExternalLink, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Copy, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { api } from "../api";
 import { useStore } from "../store";
 import { openUrl } from "../native";
 import { cleanUrl, hostOf } from "../lib/links";
 import { todayISO } from "../lib/calendar";
-import { DURATIONS, QUICK_TITLES, lastDate, type CoachEvent } from "../lib/coachcal";
+import { DURATIONS, MAX_TIMES, QUICK_TITLES, cleanCount, cleanEvery, cleanUnit, lastDate, repeatText, type CoachEvent, type RepeatUnit } from "../lib/coachcal";
 import type { ClientView } from "../lib/view";
 
 const dayText = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -24,7 +24,12 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
   const [date, setDate] = useState(todayISO());
   const [time, setTime] = useState("");
   const [mins, setMins] = useState(15);
-  const [count, setCount] = useState(1);
+  /** "once", or the unit the entry repeats in */
+  const [repeat, setRepeat] = useState<"once" | RepeatUnit>("once");
+  const [every, setEvery] = useState(1);
+  const [times, setTimes] = useState(4);
+  const [editing, setEditing] = useState<string | null>(null);
+  const form = useRef<HTMLElement>(null);
   const today = todayISO();
 
   const post = async (payload: Record<string, unknown>, done: string, then?: () => void) => {
@@ -32,20 +37,30 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
     try { await api(`/api/coach/clients/${client.id}/calendar`, payload); then?.(); say(done); await reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
   const copy = async () => { try { await navigator.clipboard.writeText(url!); say("Link copied"); } catch { say("Select the link and copy it"); } };
+  const reset = () => { setEditing(null); setTitle(""); setBody(""); setLink(""); setTime(""); setMins(15); setDate(todayISO()); setRepeat("once"); setEvery(1); setTimes(4); };
+  const edit = (e: CoachEvent) => {
+    setEditing(e.id); setTitle(e.title); setBody(e.body ?? ""); setLink(e.link ?? ""); setDate(e.date); setTime(e.time); setMins(e.mins || 15);
+    setRepeat(e.count > 1 ? cleanUnit(e.unit) : "once"); setEvery(cleanEvery(e.every)); setTimes(e.count > 1 ? e.count : 4);
+    setTimeout(() => form.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   const save = () => {
     const l = link.trim() ? cleanUrl(link) : null;
     if (link.trim() && !l) { say("That is not a web link. Paste the full address, for example https://youtu.be/..."); return; }
-    void post({ op: "event", title: title.trim(), body: body.trim(), link: l ?? undefined, date, time, mins, count }, "Added to the calendar", () => { setTitle(""); setBody(""); setLink(""); setCount(1); });
+    const unit = repeat === "once" ? "week" : repeat;
+    void post({ op: editing ? "update" : "event", id: editing ?? undefined, title: title.trim(), body: body.trim(), link: l ?? undefined, date, time, mins, unit, every: repeat === "once" ? 1 : every, count: repeat === "once" ? 1 : cleanCount(times, unit) }, editing ? "Entry updated" : "Added to the calendar", reset);
   };
   const upcoming = events.filter((e) => lastDate(e) >= today), past = events.filter((e) => lastDate(e) < today).reverse();
   const row = (e: CoachEvent) => (
     <div key={e.id} className="row between" style={{ gap: 8, alignItems: "flex-start", opacity: lastDate(e) < today ? 0.55 : 1 }}>
       <div style={{ minWidth: 0 }}>
         <div><b>{e.title}</b></div>
-        <div className="dim small">{dayText(e.date)}{e.time ? ` at ${e.time}` : ", all day"}{e.count > 1 ? `, every week for ${e.count} weeks` : ""}{e.link ? `, link to ${hostOf(e.link)}` : ""}</div>
+        <div className="dim small">{dayText(e.date)}{e.time ? ` at ${e.time}` : ", all day"}{e.count > 1 ? `, ${repeatText(e)}` : ""}{e.link ? `, link to ${hostOf(e.link)}` : ""}</div>
         {e.body && <div className="faint xs" style={{ overflowWrap: "anywhere" }}>{e.body}</div>}
       </div>
-      <button className="btn ghost icon sm" aria-label={`Delete ${e.title}`} disabled={busy} onClick={() => { if (confirm(`Delete "${e.title}" from ${client.name}'s calendar?`)) void post({ op: "delete", id: e.id }, "Deleted"); }}><Trash2 size={16} /></button>
+      <div className="row" style={{ gap: 0, flex: "none" }}>
+      <button className="btn ghost icon sm" aria-label={`Edit ${e.title}`} disabled={busy} onClick={() => edit(e)}><Pencil size={16} /></button>
+      <button className="btn ghost icon sm act-remove" aria-label={`Delete ${e.title}`} disabled={busy} onClick={() => { if (confirm(`Delete "${e.title}" from ${client.name}'s calendar?`)) void post({ op: "delete", id: e.id }, "Deleted", () => editing === e.id && reset()); }}><Trash2 size={16} /></button>
+      </div>
     </div>
   );
 
@@ -69,9 +84,9 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
         </>}
       </section>
 
-      <section className="panel stack" style={{ padding: 10 }}>
-        <h3>Add to the calendar</h3>
-        <div className="row wrap" style={{ gap: 6 }}>{QUICK_TITLES.map((t) => <button key={t} className="btn sm" onClick={() => setTitle(t)}>{t}</button>)}</div>
+      <section className="panel stack" style={{ padding: 10 }} ref={form}>
+        <h3>{editing ? "Edit entry" : "Add to the calendar"}</h3>
+        {!editing && <div className="row wrap" style={{ gap: 6 }}>{QUICK_TITLES.map((t) => <button key={t} className="btn sm" onClick={() => setTitle(t)}>{t}</button>)}</div>}
         <label className="field"><span>Title</span><input className="input" maxLength={80} placeholder="Weekly check-in" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label className="field"><span>Message (optional)</span><textarea className="input" style={{ minHeight: 72, padding: 8 }} maxLength={500} value={body} onChange={(e) => setBody(e.target.value)} /></label>
         <label className="field"><span>Link (optional)</span><input className="input" inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} placeholder="https://..." value={link} onChange={(e) => setLink(e.target.value)} /></label>
@@ -80,10 +95,17 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
           <label className="field" style={{ flex: "1 1 120px" }}><span>Time on their clock</span><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
           <label className="field" style={{ flex: "1 1 120px" }}><span>How long</span>
             <select className="input" value={mins} disabled={!time} onChange={(e) => setMins(Number(e.target.value))}>{DURATIONS.map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
-          <label className="field" style={{ flex: "1 1 120px" }}><span>Weeks in a row</span><input className="input" type="number" min={1} max={52} value={count} onChange={(e) => setCount(Math.min(52, Math.max(1, Math.round(Number(e.target.value)) || 1)))} /></label>
+          <label className="field" style={{ flex: "1 1 140px" }}><span>Repeat</span>
+            <select className="input" value={repeat} onChange={(e) => setRepeat(e.target.value as "once" | RepeatUnit)}>
+              <option value="once">Does not repeat</option><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
+            </select></label>
+          {repeat !== "once" && <>
+            <label className="field" style={{ flex: "1 1 90px" }}><span>Every ({repeat}s)</span><input className="input" type="number" min={1} max={12} value={every} onChange={(e) => setEvery(cleanEvery(e.target.value))} /></label>
+            <label className="field" style={{ flex: "1 1 90px" }}><span>Times in all</span><input className="input" type="number" min={2} max={MAX_TIMES[repeat]} value={times} onChange={(e) => setTimes(Math.max(2, cleanCount(e.target.value, repeat)))} /></label>
+          </>}
         </div>
-        <p className="faint xs">Leave the time empty for an all day entry. With more than one week, it repeats on the same weekday.</p>
-        <button className="btn primary" style={{ justifySelf: "start" }} disabled={busy || !title.trim() || !date} onClick={save}>Add entry</button>
+        <p className="faint xs">Leave the time empty for an all day entry. {repeat === "once" ? "It happens once." : `It happens ${repeatText({ count: times, unit: repeat, every })} from the date above, the last one on ${dayText(lastDate({ date, count: times, unit: repeat, every }))}.`}</p>
+        <div className="row"><button className="btn primary" disabled={busy || !title.trim() || !date} onClick={save}>{editing ? "Save changes" : "Add entry"}</button>{editing && <button className="btn ghost" disabled={busy} onClick={reset}>Cancel</button>}</div>
       </section>
 
       <section className="panel stack" style={{ padding: 10 }}>

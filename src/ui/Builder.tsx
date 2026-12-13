@@ -60,9 +60,9 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
           {open && <>
           <div className="row between" style={{ gap: 8 }}>
             <input className="input" aria-label={`Session ${i + 1} name`} value={s.name} onChange={(e) => setSess(i, (x) => ({ ...x, name: e.target.value }))} style={{ fontWeight: 700 }} />
-            <button className="btn ghost icon sm" aria-label={`Duplicate ${s.name}`} title={sessions.length >= 7 ? "A program can have up to 7 sessions" : "Duplicate this session"} disabled={sessions.length >= 7}
+            <button className="btn ghost icon sm act-copy" aria-label={`Duplicate ${s.name}`} title={sessions.length >= 7 ? "A program can have up to 7 sessions" : "Duplicate this session"} disabled={sessions.length >= 7}
               onClick={() => { const copy: PlanSession = { ...JSON.parse(JSON.stringify(s)), name: copyName(s.name, sessions.map((x) => x.name)) }; onChange([...sessions.slice(0, i + 1), copy, ...sessions.slice(i + 1)]); setOpenAt(i + 1); }}><Copy size={18} /></button>
-            <button className="btn ghost icon sm" aria-label={`Remove ${s.name}`} onClick={() => { onChange(sessions.filter((_, k) => k !== i)); setOpenAt(null); }}><Trash2 size={18} /></button>
+            <button className="btn ghost icon sm act-remove-all" aria-label={`Remove ${s.name}`} onClick={() => { onChange(sessions.filter((_, k) => k !== i)); setOpenAt(null); }}><Trash2 size={18} /></button>
           </div>
           <div className="stack" style={{ gap: 12 }}>
             {s.items.map((it, j) => {
@@ -86,9 +86,9 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
                     : <label className="field" style={{ width: 54 }}><span className="xs">{effort.toUpperCase()}</span><IntBox label={effort.toUpperCase()} empty min={0} max={20} value={it.rir} onCommit={(n) => setItem(i, j, { rir: n })} /></label>}
                   <div className="row" style={{ gap: 0, flexWrap: "nowrap", marginLeft: "auto" }}>
                     <button className="btn ghost icon sm" aria-label="More options for this exercise" aria-expanded={more.has(`${i}-${j}`)} onClick={() => toggleMore(`${i}-${j}`)}><SlidersHorizontal size={16} color={linked || it.rirType || it.filler ? "var(--accent)" : undefined} /></button>
-                    <button className="btn ghost icon sm" aria-label="Move up" disabled={j === 0} onClick={() => move(i, j, -1)}><ArrowUp size={16} /></button>
-                    <button className="btn ghost icon sm" aria-label="Move down" disabled={j === s.items.length - 1} onClick={() => move(i, j, 1)}><ArrowDown size={16} /></button>
-                    <button className="btn ghost icon sm" aria-label="Remove exercise" onClick={() => setSess(i, (x) => ({ ...x, items: relabel(x.items.filter((_, k) => k !== j)) }))}><Trash2 size={16} /></button>
+                    <button className="btn ghost icon sm act-move" aria-label="Move up" disabled={j === 0} onClick={() => move(i, j, -1)}><ArrowUp size={16} /></button>
+                    <button className="btn ghost icon sm act-move" aria-label="Move down" disabled={j === s.items.length - 1} onClick={() => move(i, j, 1)}><ArrowDown size={16} /></button>
+                    <button className="btn ghost icon sm act-remove" aria-label="Remove exercise" onClick={() => setSess(i, (x) => ({ ...x, items: relabel(x.items.filter((_, k) => k !== j)) }))}><Trash2 size={16} /></button>
                   </div>
                 </div>
                 {more.has(`${i}-${j}`) && (
@@ -117,27 +117,35 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
 
 /** One row per day of the week, or per day of the cycle: pick which session falls on it, or rest. */
 export function SplitEditor({ split, sessions, onChange, cycle }: { split: SplitRow[]; sessions: string[]; onChange: (s: SplitRow[]) => void; /** days in a week when it is not the calendar week: the rows are Day 1, Day 2 ... */ cycle?: number | null }) {
-  const rows = layoutDays(cycle).map((day) => split.find((r) => r.day === day) ?? { day, session: REST, emphasis: "" });
-  const used = rows.filter((r) => r.session !== REST).map((r) => r.session);
+  const days = layoutDays(cycle);
+  // a day holds one or more sessions: a strength session and a cardio or mobility one, say
+  const groups = days.map((day) => { const g = split.filter((r) => r.day === day); return g.length ? g : [{ day, session: REST, emphasis: "" }]; });
+  const used = groups.flat().filter((r) => r.session !== REST).map((r) => r.session);
   const missing = sessions.filter((s) => !used.includes(s));
+  const out = (gs: SplitRow[][]) => onChange(gs.flat());
+  const edit = (d: number, k: number, p: Partial<SplitRow>) => out(groups.map((g, a) => (a === d ? g.map((r, b) => (b === k ? { ...r, ...p } : r)) : g)));
+  const add = (d: number) => out(groups.map((g, a) => (a === d ? [...g, { day: days[d], session: REST, emphasis: "" }] : g)));
+  const drop = (d: number, k: number) => out(groups.map((g, a) => (a === d ? g.filter((_, b) => b !== k) : g)));
   return (
     <div className="stack">
-      {rows.map((r, i) => (
-        <div key={r.day} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-          <b style={{ width: 92, flex: "none" }}>{r.day}</b>
-          <select className="input" aria-label={`${r.day} session`} value={r.session} onChange={(e) => onChange(rows.map((x, k) => (k === i ? { ...x, session: e.target.value } : x)))}>
+      {groups.map((g, d) => g.map((r, k) => (
+        <div key={`${days[d]}-${k}`} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+          <b style={{ width: 92, flex: "none" }}>{k === 0 ? days[d] : ""}</b>
+          <select className="input" aria-label={`${days[d]} session${g.length > 1 ? ` ${k + 1}` : ""}`} value={r.session} onChange={(e) => edit(d, k, { session: e.target.value })}>
             <option>{REST}</option>
             {[...new Set([...sessions, r.session])].filter((n) => n !== REST).map((n) => <option key={n}>{n}</option>)}
           </select>
-          <input className="input" placeholder="Focus" aria-label={`${r.day} focus`} value={r.emphasis} onChange={(e) => onChange(rows.map((x, k) => (k === i ? { ...x, emphasis: e.target.value } : x)))} />
+          <input className="input" placeholder="Focus" aria-label={`${days[d]} focus${g.length > 1 ? ` ${k + 1}` : ""}`} value={r.emphasis} onChange={(e) => edit(d, k, { emphasis: e.target.value })} />
+          {k > 0
+            ? <button className="btn ghost icon sm act-remove" style={{ flex: "none" }} aria-label={`Remove the extra session on ${days[d]}`} onClick={() => drop(d, k)}><Trash2 size={16} /></button>
+            : <button className="btn ghost icon sm" style={{ flex: "none" }} aria-label={`Add another session on ${days[d]}`} title="Add another session this day" disabled={g.length >= 3} onClick={() => add(d)}><Plus size={16} /></button>}
         </div>
-      ))}
+      )))}
       {missing.length > 0 && <p className="small" style={{ color: "var(--yel)", margin: 0 }}>Not scheduled this week: {missing.join(", ")}.</p>}
     </div>
   );
 }
 
-/** Swap two sessions on every day of a layout. Upper A and Upper B swapped on even weeks make the upper days alternate while the lower days stay the same. */
 function SwapPair({ names, rows, onChange }: { names: string[]; rows: SplitRow[]; onChange: (s: SplitRow[]) => void }) {
   const [a, setA] = useState(""); const [b, setB] = useState("");
   const x = a || names[0] || "", y = b || names[1] || "";
