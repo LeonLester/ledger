@@ -24,6 +24,40 @@ export function Fold({ title, hint, children }: { title: string; hint?: string; 
   );
 }
 
+/** Tabs with one underline that slides to the selected tab. */
+export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  const at = Math.max(0, options.findIndex((o) => o.v === value));
+  return (
+    <div className="tabs" role="tablist" aria-label={label} style={{ "--n": options.length, "--i": at } as React.CSSProperties}>
+      {options.map((o) => <button key={o.v} role="tab" aria-selected={o.v === value} onClick={() => onChange(o.v)}>{o.label}</button>)}
+      <span className="tabs-ink" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** A three-dot menu of actions, for the ones that do not need a button of their own. */
+export function ActionMenu({ label, items }: { label: string; items: { label: string; icon?: ReactNode; danger?: boolean; onClick: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key); };
+  }, [open]);
+  return (
+    <div className="menu-wrap" ref={ref}>
+      <button className="btn icon" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><MoreVertical size={18} /></button>
+      {open && (
+        <div className="menu menu-actions" role="menu" aria-label={label}>
+          {items.map((it) => <button key={it.label} role="menuitem" className={`menu-item ${it.danger ? "danger" : ""}`} onClick={() => { setOpen(false); it.onClick(); }}><span className="menu-check">{it.icon}</span><span>{it.label}</span></button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Seg<T extends string | number>({ value, options, onChange, full, accent, label }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; full?: boolean; accent?: boolean; label?: string }) {
   return (
     <div className={`seg ${full ? "full" : ""} ${accent ? "accent" : ""}`} role="group" aria-label={label}>

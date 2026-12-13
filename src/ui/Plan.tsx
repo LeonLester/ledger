@@ -4,7 +4,8 @@ import { ProgramPicker } from "./Programs";
 import { useStore } from "../store";
 import { mesoLabel } from "../lib/selectors";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
-import { Seg, useView } from "./common";
+import { ChevronDown, FileUp, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ActionMenu, Fold, Tabs, useView } from "./common";
 import { MesoEditor, SplitEditor, evenSplit } from "./Builder";
 import { LogSheet } from "./LogSheet";
 import { SetsPlanner } from "./SetsPlanner";
@@ -16,6 +17,16 @@ import { convertLayout, cycleOf, isRolling } from "../lib/calendar";
 
 const CalendarView = lazy(() => import("./CalendarView").then((m) => ({ default: m.CalendarView })));
 
+/** The weeks of a block as one strip, with a mark on the week you are in and a plus to add one. */
+function WeekStrip({ weeks, week, now, onPick, onAdd }: { weeks: number[]; week: number; now: number | null; onPick: (w: number) => void; onAdd: () => void }) {
+  return (
+    <div className="weeks" role="group" aria-label="Week">
+      {weeks.map((w) => <button key={w} className={`wk ${w === now ? "now" : ""}`} aria-pressed={w === week} aria-label={`Week ${w}${w === now ? ", current" : ""}`} onClick={() => onPick(w)}>W{w}</button>)}
+      <button className="wk add" aria-label="Add a week" onClick={onAdd}><Plus size={16} /></button>
+    </div>
+  );
+}
+
 export function Plan() {
   const { mesos, settings, adjustments, muscleOf, setSettings, feedback, split: globalSplit, saveSplit, saveMeso, importProgram, say, sessions } = useStore();
   const [view, setView] = useView("plan", "plan", ["plan", "calendar", "sets", "sheet"] as const);
@@ -25,6 +36,7 @@ export function Plan() {
   const [week, setWeek] = useState(settings.week);
   const [picking, setPicking] = useState(false);
   const importFile = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   useEffect(() => { setMesoId(settings.activeMeso); setWeek(settings.week); }, [settings.activeMeso]);
   const meso = mesos.find((m) => m.id === mesoId) ?? mesos[0];
   if (picking) return <div className="stack-lg"><div className="page-head"><div><h1>New program</h1><p className="sub">It becomes your active block. Earlier blocks and logs stay.</p></div><button className="btn ghost" onClick={() => setPicking(false)}>Cancel</button></div><ProgramPicker onDone={() => setPicking(false)} /></div>;
@@ -75,54 +87,69 @@ export function Plan() {
   const ledger = adjustments.filter((a) => a.meso === mesoId).sort((a, b) => a.week - b.week);
   return (
     <div className="stack-lg">
-      <div className="page-head"><div><h1>Plan</h1><p className="sub">Your mesocycles, with feedback changes layered on top.</p></div><div className="row"><button className="btn" onClick={() => setEditing(true)}>Edit sessions</button><button className="btn" onClick={() => setPicking(true)}>New program</button><button className="btn" onClick={() => importFile.current?.click()}>Import program</button><input ref={importFile} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const id = await importProgram(parseProgramFile(await f.text())); setMesoId(id); setWeek(1); say("Program imported. Assign it from Coach."); } catch (err) { say((err as Error).message); } }} /></div></div>
+      <div className="page-head plan-head"><div><h1>Plan</h1><p className="sub">{mesoLabel(meso.name)}, week {week} of {nWeeks}</p></div>
+        <div className="row"><button className="btn" onClick={() => setEditing(true)}><Pencil size={16} /> Edit sessions</button>
+          <ActionMenu label="More plan actions" items={[
+            { label: "New program", icon: <FilePlus2 size={16} />, onClick: () => setPicking(true) },
+            { label: "Import program", icon: <FileUp size={16} />, onClick: () => importFile.current?.click() },
+            ...(canDrop ? [{ label: `Remove week ${nWeeks}`, icon: <Trash2 size={16} />, danger: true, onClick: dropWeek }] : []),
+          ]} />
+          <input ref={importFile} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const id = await importProgram(parseProgramFile(await f.text())); setMesoId(id); setWeek(1); say("Program imported. Assign it from Coach."); } catch (err) { say((err as Error).message); } }} /></div></div>
       <CoachInbox />
-      <Seg full value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "calendar", label: "Calendar" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
+      <Tabs value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "calendar", label: "Calendar" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
       {view === "calendar" ? <Suspense fallback={<p className="dim small" role="status">Loading</p>}><CalendarView /></Suspense> : <>
-      <div className="row wrap">
-        <Seg value={mesoId} onChange={(v) => { setMesoId(v); setWeek(1); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Mesocycle" />
-        <Seg value={week} onChange={setWeek} options={meso.weeks.map((w) => ({ v: w.week, label: `W${w.week}` }))} label="Week" />
-        <button className="btn sm" onClick={addWeek}>Add week</button>
-        {canDrop && <button className="btn sm ghost" onClick={dropWeek}>Remove last week</button>}
+      <div className="plan-bar">
+        {mesos.length > 1 && <select className="input plan-block" aria-label="Block" value={mesoId} onChange={(e) => { setMesoId(e.target.value); setWeek(1); }}>{mesos.map((m) => <option key={m.id} value={m.id}>{mesoLabel(m.name)}</option>)}</select>}
+        <WeekStrip weeks={meso.weeks.map((w) => w.week)} week={week} now={mesoId === settings.activeMeso ? settings.week : null} onPick={setWeek} onAdd={addWeek} />
       </div>
-      {mesoId !== settings.activeMeso && <div className="row"><span className="dim small">This is an earlier block.</span><button className="btn sm" onClick={() => setSettings({ activeMeso: mesoId, week })}>Make it active</button></div>}
+      {mesoId !== settings.activeMeso && <div className="item"><span className="dim small">This is an earlier block.</span><button className="btn sm" onClick={() => setSettings({ activeMeso: mesoId, week })}>Make it active</button></div>}
 
       {view === "sheet" && <LogSheet mesoId={mesoId} />}
       {view === "sets" && <SetsPlanner meso={meso} />}
-      {view === "plan" && eff.map((s) => {
+      {view === "plan" && <div className="plan-list" key={`${mesoId}-${week}`}>{eff.map((s, n) => {
         const sets = s.items.reduce((a, i) => a + i.sets, 0);
         const baseSets = base?.sessions.find((x) => x.name === s.name)?.items.reduce((a, i) => a + i.sets, 0) ?? sets;
+        const isOpen = open[s.name] ?? n === 0;
+        const muscles = [...new Set(s.items.map((i) => muscleOf(i.exercise)))];
         return (
-          <section key={s.name} className="panel" style={{ padding: 16 }}>
-            <div className="row between"><h2>{s.name}</h2><span className="pill">{sets} sets{sets !== baseSets ? ` (${sets > baseSets ? "+" : ""}${sets - baseSets})` : ""}</span></div>
-            <table className="t"><thead><tr><th>Lift</th><th>Sets</th><th>Reps</th><th>RIR</th></tr></thead><tbody>
-              {s.items.map((i, k) => {
-                const b = base?.sessions.find((x) => x.name === s.name)?.items[k];
-                const delta = b ? i.sets - b.sets : 0;
-                return <tr key={i.letter + i.exercise}><td><div className="ex-cell" style={{ "--mc": muscleColor(muscleOf(i.exercise)) } as CSSProperties}><span><b>{i.letter}</b> {i.exercise}<div className="faint xs">{i.desc ?? muscleOf(i.exercise)}</div></span></div></td>
-                  <td className="num">{i.sets}{delta !== 0 && <span className={`pill ${delta > 0 ? "ok" : "warn"}`} style={{ marginLeft: 8 }}>{delta > 0 ? "+" : ""}{delta}</span>}</td>
-                  <td className="num">{i.repLo ?? "-"}{i.repHi && i.repHi !== i.repLo ? `-${i.repHi}` : ""}</td><td className="num">{i.rir ?? "-"}</td></tr>;
-              })}
-            </tbody></table>
+          <section key={s.name} className="panel plan-s" style={{ "--n": n } as CSSProperties}>
+            <button className="plan-s-head" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [s.name]: !isOpen })}>
+              <span className="plan-s-title"><b>{s.name}</b>
+                <span className="plan-s-meta faint xs">{muscles.slice(0, 3).map((m) => <span key={m} className="plan-m"><i className="sw" style={{ "--mc": muscleColor(m) } as CSSProperties} />{m}</span>)}{muscles.length > 3 ? <span>+{muscles.length - 3}</span> : null}</span></span>
+              <span className="pill num">{sets} sets{sets !== baseSets ? ` (${sets > baseSets ? "+" : ""}${sets - baseSets})` : ""}</span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
+            <div className="plan-s-body" data-open={isOpen}><div>
+              <ul className="plan-ex">
+                {s.items.map((i, k) => {
+                  const b = base?.sessions.find((x) => x.name === s.name)?.items[k];
+                  const delta = b ? i.sets - b.sets : 0;
+                  const reps = `${i.repLo ?? "-"}${i.repHi && i.repHi !== i.repLo ? `-${i.repHi}` : ""}`;
+                  return <li key={i.letter + i.exercise} style={{ "--k": k } as CSSProperties}>
+                    <span className="letter">{i.letter}</span>
+                    <span className="plan-ex-name"><b>{i.exercise}</b><span className="faint xs">{i.desc ?? muscleOf(i.exercise)}</span></span>
+                    <span className="plan-ex-rx num"><b>{i.sets} x {reps}</b>{delta !== 0 && <span className={`pill ${delta > 0 ? "ok" : "warn"}`}>{delta > 0 ? "+" : ""}{delta}</span>}<span className="faint xs">RIR {i.rir ?? "-"}</span></span>
+                  </li>;
+                })}
+              </ul>
+            </div></div>
           </section>
         );
-      })}
+      })}</div>}
 
-      {view === "plan" && <section className="panel stack" style={{ padding: 10 }}>
-        <h3>Feedback ledger</h3>
+      {view === "plan" && <Fold title="Feedback ledger" hint={ledger.length ? `${ledger.length} set change${ledger.length === 1 ? "" : "s"}` : "No set changes yet"}>
         {ledger.length === 0 ? <p className="dim">No set changes yet. Finish a session, rate pump and workload, then rate soreness next time you train the muscle.</p> :
           <table className="t"><thead><tr><th>Week</th><th>Muscle</th><th>Sets</th></tr></thead><tbody>{ledger.map((a) => <tr key={a.id}><td>W{a.week}</td><td>{a.muscle}</td><td className="num">{a.delta > 0 ? "+" : ""}{a.delta}</td></tr>)}</tbody></table>}
         <p className="faint xs">Pending ratings: {feedback.filter((f) => f.soreness == null).length}. Pump scale: {pumpLabels.join(", ")}.</p>
-      </section>}
+      </Fold>}
 
-      {view === "plan" && meso.flexible && <section className="panel stack" style={{ padding: 10 }}>
-        <h3>Schedule</h3>
+      {view === "plan" && meso.flexible && <Fold title="Schedule" hint="No fixed weekdays">
         <p className="dim small">No fixed weekdays. Train the sessions in order, on any day, and the next one is marked in Train. Nothing is placed on the calendar for you.</p>
         <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => { if (!globalSplit.some((r) => r.session !== "Rest")) saveSplit(evenSplit(eff.map((x) => x.name))); saveMeso({ ...meso, flexible: false }); say("Weekdays are on"); }}>Use fixed weekdays</button>
-      </section>}
+      </Fold>}
 
-      {view === "plan" && !meso.flexible && <section className="panel stack" style={{ padding: 10 }}>
-        <div className="row between"><h3>Weekly split{own ? `, week ${week}` : ""}</h3>
+      {view === "plan" && !meso.flexible && <Fold title={`Weekly split${own ? `, week ${week}` : ""}`} hint={rolling ? `Every ${cycleOf(meso)} days` : "Sessions on set weekdays"}>
+        <div className="row" style={{ justifyContent: "flex-end" }}>
           {draft ? <div className="row"><button className="btn sm ghost" onClick={() => setDraft(null)}>Cancel</button><button className="btn sm primary" onClick={() => { if (own) saveMeso({ ...meso, weeks: meso.weeks.map((w) => (w.week === week ? { ...w, split: draft } : w)) }); else saveSplit(draft); setDraft(null); say("Weekly split saved"); }}>Save</button></div>
             : <div className="row"><button className="btn ghost sm" onClick={() => { saveMeso({ ...meso, flexible: true }); say("Weekdays are off"); }}>No fixed weekdays</button><button className="btn sm" onClick={() => setDraft(split.length ? split : [])}>Edit week</button></div>}</div>
         {!draft && <label className="field"><span>Length of a week</span>
@@ -134,7 +161,7 @@ export function Plan() {
         </label>}
         {draft ? <SplitEditor split={draft} cycle={rolling ? cycleOf(meso) : null} sessions={eff.map((s) => s.name)} onChange={setDraft} />
           : <table className="t"><tbody>{split.map((d) => <tr key={d.day}><td>{d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
-      </section>}
+      </Fold>}
       </>}
     </div>
   );
