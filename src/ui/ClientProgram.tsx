@@ -111,7 +111,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
       <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Edit {client.name}'s program</h3><p className="dim small">Change exercises, sets, reps and effort. Their app updates as soon as you save, and they get a note in their messages. Their logged sessions are not touched.</p></div>
         {mesos.length > 1 && <Seg value={meso.id} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
-        <div className="row between wrap"><span className="dim small">{meso.name}</span><button className="btn sm ghost" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
+        <div className="item"><span className="dim small">{meso.name}</span><button className="btn sm ghost" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
         <div className="row wrap">
           <Seg value={w.week} onChange={(v) => { setWeek(v); setSess(""); }} options={meso.weeks.map((x) => ({ v: x.week, label: `W${x.week}` }))} label="Week" />
           <Seg value={cur.name} onChange={setSess} options={w.sessions.map((s) => ({ v: s.name, label: s.name }))} label="Session" />

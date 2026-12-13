@@ -89,7 +89,7 @@ function CoachNotices({ tab, go }: { tab: string; go: (t: TabId) => void }) {
   return (
     <div className="stack" style={{ gap: 8, marginBottom: 16 }} role="region" aria-label="From your coach">
       {list.slice(0, 2).map((n) => (
-        <div key={n.id} className="panel row between wrap" style={{ padding: 12, gap: 8, borderColor: "var(--accent)" }} role="status">
+        <div key={n.id} className="panel item" style={{ padding: 12, gap: 8, borderColor: "var(--accent)" }} role="status">
           <div className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0, flex: "1 1 220px" }}><Bell size={18} color="var(--accent)" style={{ flex: "none" }} /><div style={{ minWidth: 0 }}><b>{n.title}</b><div className="dim small" style={{ overflowWrap: "anywhere" }}>{n.text}</div></div></div>
           <div className="row" style={{ gap: 4 }}>
             <button className="btn sm primary" onClick={() => { go(n.go); if (n.kind === "program") dismissNotice(n.id); setTimeout(() => document.getElementById("coach-inbox")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }}>{n.kind === "assign" ? "Review and start" : "See changes"}</button>
@@ -112,7 +112,7 @@ const PROMPT: Record<"title" | "text" | "open", L> = {
 function LearnPrompt({ go }: { go: () => void }) {
   const setSettings = useStore((s) => s.setSettings);
   return (
-    <div className="panel row between wrap" style={{ padding: 12, gap: 8, marginBottom: 16, borderColor: "var(--accent)" }} role="region" aria-label={tl(PROMPT.title)}>
+    <div className="panel item" style={{ padding: 12, gap: 8, marginBottom: 16, borderColor: "var(--accent)" }} role="region" aria-label={tl(PROMPT.title)}>
       <div className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0, flex: "1 1 220px" }}><BookOpen size={18} color="var(--accent)" style={{ flex: "none" }} /><div style={{ minWidth: 0 }}><b>{tl(PROMPT.title)}</b><div className="dim small">{tl(PROMPT.text)}</div></div></div>
       <div className="row" style={{ gap: 4 }}>
         <button className="btn sm primary" onClick={go}>{tl(PROMPT.open)}</button>

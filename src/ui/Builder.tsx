@@ -250,7 +250,7 @@ function BuilderForm({ onSave, saveLabel = "Save program", onCancel, initial, dr
   };
   return (
     <div className="stack-lg">
-      {restored && <div className="row between wrap" role="status"><span className="small">Your unsaved program is back where you left it.</span><button className="btn sm ghost" onClick={startOver}>Start over</button></div>}
+      {restored && <div className="item" role="status"><span className="small">Your unsaved program is back where you left it.</span><button className="btn sm ghost" onClick={startOver}>Start over</button></div>}
       <div className="row" style={{ gap: 12, alignItems: "end", flexWrap: "wrap" }}>
         <label className="field" style={{ flex: "1 1 200px" }}><span>Program name</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="field" style={{ flex: "1 1 200px" }}><span>Template (replaces the sessions)</span>

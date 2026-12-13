@@ -66,7 +66,7 @@ export function Library() {
         </table>
         {count === 0 && <p className="dim small" style={{ padding: 16 }}>No exercises match.</p>}
       </div>
-      <div className="row between wrap">
+      <div className="item">
         <span className="faint xs">{count} exercises. A ? marks a guessed muscle.</span>
         <button className="btn sm" onClick={() => say(`Added contributors to ${suggestAllContrib()} exercises`)}><Wand2 size={16} /> Suggest contributors</button>
       </div>

@@ -126,6 +126,10 @@ p { margin: 0; max-width: 62ch; }
 .pill.warn { color: var(--yel); border-color: color-mix(in srgb, var(--yel) 45%, var(--line)); }
 .pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
 .pill.acc { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); }
+/* text on the left, actions on the right, always one line: the text gives way, the buttons keep their size */
+.item { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.item > :first-child { flex: 1 1 0; min-width: 0; }
+.item > :not(:first-child) { flex: none; }
 .list > * + * { border-top: 1px solid var(--line); }
 .panel.list { overflow: hidden; }
 .page-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 12px; margin-bottom: 12px; }

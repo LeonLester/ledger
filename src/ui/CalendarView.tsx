@@ -242,12 +242,12 @@ export function CalendarView() {
 function StartLine({ meso, start, set, rolling, onEdit, onConfirm }: { meso: { name: string; flexible?: boolean }; start: string; set: boolean; rolling: boolean; onEdit: () => void; onConfirm: () => void }) {
   if (meso.flexible) return <p className="dim small">{meso.name} has no fixed weekdays, so nothing is placed for you. Add each workout to the day you will train it.</p>;
   if (!set) return (
-    <section className="panel row between wrap" style={{ padding: 12, gap: 8, borderColor: "var(--accent)" }} role="status">
+    <section className="panel item" style={{ padding: 12, gap: 8, borderColor: "var(--accent)" }} role="status">
       <div style={{ flex: "1 1 220px" }}><b>Does week 1 start on {dayLong(start)}?</b><div className="dim small">That puts this week of {meso.name} on the calendar. {rolling ? "" : "Sessions go on their weekdays."}</div></div>
       <div className="row"><button className="btn sm" onClick={onEdit}>Pick another day</button><button className="btn sm primary" onClick={onConfirm}>Yes</button></div>
     </section>
   );
-  return <div className="row between wrap" style={{ gap: 8 }}><span className="dim small">{meso.name}, week 1 starts {dayShort(start)}.</span><button className="btn ghost sm" onClick={onEdit}>Change</button></div>;
+  return <div className="item" style={{ gap: 8 }}><span className="dim small">{meso.name}, week 1 starts {dayShort(start)}.</span><button className="btn ghost sm" onClick={onEdit}>Change</button></div>;
 }
 
 function StartSheet({ start, onClose, onSave }: { start: string; onClose: () => void; onSave: (d: string) => void }) {

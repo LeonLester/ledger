@@ -178,7 +178,7 @@ function Pains() {
   );
   return (
     <section className="panel stack" style={{ padding: 10 }} aria-label="Pains and issues">
-      <div className="row between wrap"><h2>Pains and issues{active.length ? ` (${active.length})` : ""}</h2>{!readOnly && <button className="btn sm primary" onClick={() => setEdit("new")}><Plus size={16} /> Report</button>}</div>
+      <div className="item"><h2>Pains and issues{active.length ? ` (${active.length})` : ""}</h2>{!readOnly && <button className="btn sm primary" onClick={() => setEdit("new")}><Plus size={16} /> Report</button>}</div>
       {!list.length && <p className="dim small">{readOnly ? "Nothing reported." : "Nothing noted. Tell your coach when something hurts, feels tight or limits a lift."}</p>}
       {active.map(card)}
       {done.length > 0 && (old ? <>{done.map(card)}<button className="btn ghost sm" onClick={() => setOld(false)}>Hide resolved</button></> : <button className="btn ghost sm" style={{ justifySelf: "start" }} onClick={() => setOld(true)}>Show {done.length} resolved</button>)}

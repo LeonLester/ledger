@@ -51,7 +51,7 @@ export function CoachInbox() {
     <section id="coach-inbox" className="panel stack" style={{ padding: 16, scrollMarginTop: 12 }} aria-label="From your coach">
       <h3>From {user.coachName ?? "your coach"}</h3>
       {pending.map((a) => (
-        <div key={a.id} className="row between wrap" style={{ gap: 8 }}>
+        <div key={a.id} className="item" style={{ gap: 8 }}>
           <div><b>{a.name}</b> <span className="pill acc">New program</span>{a.note && <div className="dim small">{a.note}</div>}</div>
           <button className="btn sm primary" disabled={busy === a.id} onClick={() => void start(a.id)}>Start this program</button>
         </div>

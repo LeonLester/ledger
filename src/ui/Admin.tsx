@@ -44,7 +44,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <h3>Coach requests</h3>
         {d.requests.length === 0 && <p className="dim small">No pending requests.</p>}
         {d.requests.map((r) => (
-          <div key={r.id} className="row between wrap" style={{ gap: 8 }}>
+          <div key={r.id} className="item" style={{ gap: 8 }}>
             <div style={{ minWidth: 0 }}><b>{r.name}</b> <span className="dim small">{r.email}</span>{r.note && <div className="dim small">{r.note}</div>}</div>
             <div className="row"><button className="btn sm primary" onClick={() => void act("/api/admin/request", { userId: r.id, approve: true }, `${r.name} is now a coach`)}>Approve</button>
               <button className="btn sm" onClick={() => void act("/api/admin/request", { userId: r.id, approve: false }, "Request declined")}>Decline</button></div>
