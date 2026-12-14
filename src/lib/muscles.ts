@@ -15,13 +15,18 @@ export function guessMuscle(name: string): string {
 }
 /** fine muscle -> coarse landmark group used by the Volume Periodization sheet */
 export function coarse(m: string): string {
-  if (/Back|Lats/.test(m)) return "Back";
-  if (/Shoulders/.test(m)) return "Shoulders";
+  if (/Chest/.test(m)) return "Chest";
+  if (/Back|Lats|Traps|Rhomboids|Teres|Quadratus/.test(m)) return "Back";
+  if (/Shoulders|Rotator/.test(m)) return "Shoulders";
   if (/Triceps/.test(m)) return "Triceps";
-  if (m === "Biceps" || m === "Brachioradialis") return "Biceps";
-  if (m === "Abs") return "Core";
+  if (m === "Biceps" || m === "Brachioradialis" || m === "Brachialis") return "Biceps";
+  if (/^(Abs|Upper Abs|Lower Abs|Obliques|Transverse|Serratus|Hip Flexors)/.test(m)) return "Core";
   if (m === "Tibialis Anterior") return "Tibialis";
   if (/Neck/.test(m)) return "Neck";
+  if (/^(Rectus Femoris|Vastus)/.test(m)) return "Quads";
+  if (/^(Biceps Femoris|Semitendinosus)/.test(m)) return "Hamstrings";
+  if (/^Glute/.test(m)) return "Glutes";
+  if (/^(Gastrocnemius|Soleus)/.test(m)) return "Calves";
   return m;
 }
 

@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ProgKind } from "../types";
 import { PROG_INFO } from "../lib/progression";
-import { Copy, Layers, Palette, Plus, Trash2, Wand2, X } from "lucide-react";
+import { CheckSquare, Copy, Layers, Palette, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useStore } from "../store";
 import { muscleColor } from "../lib/groups";
 import { suggestContrib } from "../lib/muscles";
 import { defaultIncrement } from "../lib/math";
 import { DEFAULT_RIR_TYPES } from "../lib/rir";
 import type { ExerciseDef, MechSpec, Unit } from "../types";
-import { DecBox, Seg, Sheet } from "./common";
+import { Combo, DecBox, Seg, Sheet } from "./common";
 import { LeverCurves, LeverVideoTool } from "./LeverVideo";
 import { VariantList } from "./Machines";
 import { MergeVariations } from "./MergeVariations";
+import { BatchEdit, useMuscleNames } from "./BatchEdit";
+import { MUSCLE_REGIONS, REGION_NAMES, regionOf } from "../data/muscleCatalog";
 import { distFit, extraLoad, r1, trueRes } from "../lib/mech";
 
 const SHARES = [0.25, 0.33, 0.5, 0.75, 1];
@@ -58,49 +60,95 @@ function EditCell({ value, label, list, numeric, onCommit }: { value: string; la
 
 /** The exercise library: one row per exercise, grouped by the muscle that limits it. Tap a row to edit everything about it. */
 export function Library() {
-  const { library, suggestAllContrib, say, setExercise } = useStore();
+  const { library, suggestAllContrib, say, setExercise, removeExercises } = useStore();
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState("all");
+  const [regions, setRegions] = useState<string[]>([]);
+  const [second, setSecond] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [batch, setBatch] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; undo: () => void } | null>(null);
   const [edit, setEdit] = useState<string | "new" | null>(null);
   const [colouring, setColouring] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
   const desk = useDesktop();
-  const muscles = useMemo(() => [...new Set(Object.values(library).flatMap((d) => [d.muscle, ...Object.keys(d.contrib ?? {})]))].sort(), [library]);
-  const primaries = useMemo(() => [...new Set(Object.values(library).map((d) => d.muscle))].sort(), [library]);
+  const muscles = useMuscleNames();
+  /** the muscles of the chosen regions that exist in the library, for the muscle menu */
+  const inRegions = useMemo(() => {
+    const used = new Map<string, number>();
+    for (const d of Object.values(library)) used.set(d.muscle, (used.get(d.muscle) ?? 0) + 1);
+    return [...used.entries()].filter(([m]) => !regions.length || regions.includes(regionOf(m))).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [library, regions]);
+  const regionCount = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const d of Object.values(library)) out[regionOf(d.muscle)] = (out[regionOf(d.muscle)] ?? 0) + 1;
+    return out;
+  }, [library]);
+  const allow = useMemo(() => {
+    if (muscle !== "all") return new Set([muscle]);
+    if (!regions.length) return null;
+    const ms = new Set<string>();
+    for (const d of Object.values(library)) for (const m of [d.muscle, ...Object.keys(d.contrib ?? {})]) if (regions.includes(regionOf(m))) ms.add(m);
+    return ms;
+  }, [muscle, regions, library]);
   const groups = useMemo(() => {
     const out = new Map<string, ExerciseDef[]>();
     for (const d of Object.values(library).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (muscle !== "all" && d.muscle !== muscle) continue;
+      if (allow) {
+        const primary = muscle !== "all" ? d.muscle === muscle : regions.includes(regionOf(d.muscle));
+        const also = second && Object.keys(d.contrib ?? {}).some((m) => (muscle !== "all" ? m === muscle : regions.includes(regionOf(m))));
+        if (!primary && !also) continue;
+      }
       if (q && !d.name.toLowerCase().includes(q.toLowerCase())) continue;
       out.set(d.muscle, [...(out.get(d.muscle) ?? []), d]);
     }
-    return [...out.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [library, q, muscle]);
+    const rank = (m: string) => { const i = REGION_NAMES.indexOf(regionOf(m)); return i < 0 ? 99 : i; };
+    return [...out.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+  }, [library, q, muscle, regions, second, allow]);
+  const shown = groups.flatMap(([, l]) => l.map((d) => d.name));
+  const toggleRegion = (r: string) => { setRegions(regions.includes(r) ? regions.filter((x) => x !== r) : [...regions, r]); setMuscle("all"); };
+  const toggle = (n: string) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
+  const toggleMany = (ns: string[]) => setPicked((p) => (ns.every((n) => p.includes(n)) ? p.filter((x) => !ns.includes(x)) : [...new Set([...p, ...ns])]));
+  const stopSelecting = () => { setSelecting(false); setPicked([]); };
   const count = groups.reduce((a, [, l]) => a + l.length, 0);
   const hits = (d: ExerciseDef) => Object.entries(d.contrib ?? {}).map(([m, f]) => `${m} ${pct(f)}`).join(", ");
   const extras = (d: ExerciseDef) => [d.uni ? "one side" : "", d.bwf ? `+${pct(d.bwf)} BW` : "", d.base ? `base ${d.base} kg` : ""].filter(Boolean).join(", ");
   return (
     <section className="panel stack" style={{ padding: 10 }}>
-      <div className="row between"><h3>Exercise library</h3><button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button></div>
+      <div className="row between"><h3>Exercise library</h3>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="btn sm" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}><CheckSquare size={16} /> {selecting ? "Done" : "Select"}</button>
+          <button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button>
+        </span></div>
       <p className="dim small">Each exercise has a primary muscle, the one that fails first, and secondary muscles that earn a share of each set toward their weekly volume. {desk ? "Change the muscle, sides, unit, step, bodyweight share and base weight right in the table. Click a name or the muscles it also hits for everything else." : "Tap an exercise to edit it."}</p>
-      <div className="row" style={{ flexWrap: "nowrap" }}>
-        <input className="input" placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="input" style={{ width: 150, flex: "none" }} aria-label="Primary muscle filter" value={muscle} onChange={(e) => setMuscle(e.target.value)}>
-          <option value="all">All muscles</option>{primaries.map((m) => <option key={m}>{m}</option>)}
-        </select>
+      <input className="input" placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Muscle regions">
+        <button className="btn sm" aria-pressed={!regions.length && muscle === "all"} onClick={() => { setRegions([]); setMuscle("all"); }}>All</button>
+        {REGION_NAMES.map((r) => <button key={r} className="btn sm" aria-pressed={regions.includes(r)} onClick={() => toggleRegion(r)}>{r} <span className="faint xs num">{regionCount[r] ?? 0}</span></button>)}
       </div>
-      <datalist id="lib-muscles">{primaries.map((m) => <option key={m} value={m} />)}</datalist>
+      {(regions.length > 0 || muscle !== "all") && (
+        <div className="row wrap" style={{ gap: 10 }}>
+          <select className="input" style={{ width: 200, flex: "none" }} aria-label="Muscle filter" value={muscle} onChange={(e) => setMuscle(e.target.value)}>
+            <option value="all">{regions.length ? `Every ${regions.join(", ").toLowerCase()} muscle` : "All muscles"}</option>
+            {inRegions.map(([m, n]) => <option key={m} value={m}>{m} ({n})</option>)}
+          </select>
+          <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} />Also show exercises that hit it as a secondary muscle</label>
+        </div>
+      )}
+      <datalist id="lib-muscles">{muscles.map((m) => <option key={m} value={m} />)}</datalist>
       <div className="lib-scroll" tabIndex={0} aria-label="Exercise library table">
         <table className={`lib ${desk ? "lib-wide" : ""}`}>
           {desk
-            ? <thead><tr><th className="lib-n">Exercise</th><th>Primary muscle</th><th>Sides</th><th>Unit</th><th>Step</th><th>Bodyweight</th><th>Base kg</th><th>Also hits</th></tr></thead>
-            : <thead><tr><th className="lib-n">Exercise</th><th>Also hits</th><th>Load</th></tr></thead>}
+            ? <thead><tr>{selecting && <th className="lib-sel"><input type="checkbox" aria-label="Select every exercise shown" checked={shown.length > 0 && shown.every((n) => picked.includes(n))} onChange={() => toggleMany(shown)} /></th>}<th className="lib-n">Exercise</th><th>Primary muscle</th><th>Sides</th><th>Unit</th><th>Step</th><th>Bodyweight</th><th>Base kg</th><th>Also hits</th></tr></thead>
+            : <thead><tr>{selecting && <th className="lib-sel"><input type="checkbox" aria-label="Select every exercise shown" checked={shown.length > 0 && shown.every((n) => picked.includes(n))} onChange={() => toggleMany(shown)} /></th>}<th className="lib-n">Exercise</th><th>Also hits</th><th>Load</th></tr></thead>}
           <tbody>
             {groups.map(([m, list]) => [
-              <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={desk ? 8 : 3}><span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span> <button className="btn ghost icon sm" style={{ verticalAlign: "middle" }} aria-label={`Change the colour of ${m}`} title="Change colour" onClick={() => setColouring(m)}><Palette size={15} /></button></td></tr>,
+              <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={(desk ? 8 : 3) + (selecting ? 1 : 0)}>{selecting && <input type="checkbox" style={{ marginRight: 8 }} aria-label={`Select every ${m} exercise shown`} checked={list.every((d) => picked.includes(d.name))} onChange={() => toggleMany(list.map((d) => d.name))} />}<span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span> <button className="btn ghost icon sm" style={{ verticalAlign: "middle" }} aria-label={`Change the colour of ${m}`} title="Change colour" onClick={() => setColouring(m)}><Palette size={15} /></button></td></tr>,
               ...list.map((d) => (
                 desk ? (
                 <tr key={d.name} className="lib-row lib-edit" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties}>
+                  {selecting && <td className="lib-sel"><input type="checkbox" aria-label={`Select ${d.name}`} checked={picked.includes(d.name)} onChange={() => toggle(d.name)} /></td>}
                   <td className="lib-n"><button className="lib-open" aria-label={`Edit all of ${d.name}`} title="Open every setting" onClick={() => setEdit(d.name)}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 8 }}>?</span>}</button></td>
                   <td><EditCell value={d.muscle} label={`${d.name}, primary muscle`} list="lib-muscles" onCommit={(v) => { if (!v) { say("An exercise needs a primary muscle"); return; } setExercise(d.name, { muscle: v }); }} /></td>
                   <td><select className="lib-cell" aria-label={`${d.name}, sides`} value={d.uni ? "uni" : "both"} onChange={(e) => setExercise(d.name, { uni: e.target.value === "uni" || undefined })}><option value="both">Both</option><option value="uni">One side</option></select></td>
@@ -111,7 +159,8 @@ export function Library() {
                   <td className="lib-txt"><button className="lib-hits" onClick={() => setEdit(d.name)} aria-label={`Edit the muscles ${d.name} also hits`}>{hits(d) || <span className="faint">only {d.muscle}</span>}</button></td>
                 </tr>
                 ) : (
-                <tr key={d.name} className="lib-row" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties} onClick={() => setEdit(d.name)}>
+                <tr key={d.name} className="lib-row" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties} onClick={() => (selecting ? toggle(d.name) : setEdit(d.name))}>
+                  {selecting && <td className="lib-sel"><input type="checkbox" aria-label={`Select ${d.name}`} checked={picked.includes(d.name)} onChange={() => toggle(d.name)} onClick={(e) => e.stopPropagation()} /></td>}
                   <td className="lib-n"><button className="lib-open" aria-label={`Edit ${d.name}`}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 8 }}>?</span>}</button></td>
                   <td className="lib-txt">{hits(d) || <span className="faint">only {d.muscle}</span>}</td>
                   <td className="lib-txt">{d.unit}{d.increment ? `, step ${d.increment}` : ""}{extras(d) ? `, ${extras(d)}` : ""}</td>
@@ -123,11 +172,22 @@ export function Library() {
         </table>
         {count === 0 && <p className="dim small" style={{ padding: 16 }}>No exercises match.</p>}
       </div>
+      {notice && <div className="item"><span className="small">{notice.text}</span><button className="btn sm" onClick={() => { notice.undo(); setNotice(null); }}>Undo</button><button className="btn ghost icon sm" aria-label="Dismiss" onClick={() => setNotice(null)}><X size={16} /></button></div>}
+      {selecting && (
+        <div className="item lib-bar" role="region" aria-label="Batch actions">
+          <span className="small"><b>{picked.length}</b> selected</span>
+          <button className="btn sm" onClick={() => setPicked(shown)} disabled={!shown.length}>Select all shown</button>
+          <button className="btn sm" onClick={() => setPicked([])} disabled={!picked.length}>Clear</button>
+          <button className="btn sm primary" disabled={!picked.length} onClick={() => setBatch(true)}>Edit {picked.length || ""}</button>
+          <button className="btn sm" disabled={!picked.length} onClick={() => { const r = removeExercises(picked); setNotice({ text: `Deleted ${r.count} exercise${r.count === 1 ? "" : "s"}. Logged sets keep their names.`, undo: r.undo }); setPicked([]); }}><Trash2 size={16} /> Delete</button>
+        </div>
+      )}
       <div className="item">
         <span className="faint xs">{count} exercises. A ? marks a guessed muscle.</span>
         <button className="btn sm" onClick={() => say(`Added contributors to ${suggestAllContrib()} exercises`)}><Wand2 size={16} /> Suggest contributors</button>
         <button className="btn sm" onClick={() => setMerging(true)}><Layers size={16} /> Merge into variations</button>
       </div>
+      {batch && <BatchEdit names={picked} onClose={() => setBatch(false)} onDone={(text, undo) => setNotice({ text, undo })} />}
       {merging && <MergeVariations onClose={() => setMerging(false)} />}
       {colouring && <MuscleColour muscle={colouring} onClose={() => setColouring(null)} />}
       {edit && <ExerciseEditor key={edit} name={edit === "new" ? null : edit} muscles={muscles} onClose={() => setEdit(null)} onDuplicate={(n) => setEdit(n)} />}
@@ -137,7 +197,9 @@ export function Library() {
 
 export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, onDuplicate }: { name: string | null; muscles: string[]; onClose: () => void; initialName?: string; onSaved?: (name: string) => void; onDuplicate?: (name: string) => void }) {
   const { library, setExercise, removeExercise, renameExercise, say } = useStore();
+  const everyMuscle = useMuscleNames();
   const def = name ? library[name] : undefined;
+  const allMuscles = useMemo(() => [...new Set([...muscles, ...everyMuscle])], [muscles, everyMuscle]);
   const [f, setF] = useState({
     name: def?.name ?? initialName ?? "", muscle: def?.muscle ?? "", unit: (def?.unit ?? "kg") as Unit, step: String(def?.increment ?? 2.5),
     bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "", uni: !!def?.uni,
@@ -176,8 +238,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
     <Sheet title={name ? "Edit exercise" : "New exercise"} onClose={onClose}>
       <div className="stack">
         <label className="field"><span>Name</span><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-        <datalist id="ed-muscles">{muscles.map((m) => <option key={m} value={m} />)}</datalist>
-        <label className="field"><span>Primary muscle (the one that fails first)</span><input className="input" list="ed-muscles" value={f.muscle} onChange={(e) => setF({ ...f, muscle: e.target.value })} /></label>
+        <label className="field"><span>Primary muscle (the one that fails first)</span><Combo names={allMuscles} label="Primary muscle" placeholder="Chest, Lats, Glute Med" value={f.muscle} onPick={(v) => setF({ ...f, muscle: v })} max={12} /></label>
 
         <div className="stack" style={{ gap: 8 }}>
           <div className="row between"><b>Also hits</b>
@@ -185,7 +246,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
           <p className="faint xs">Muscles that come close to failure when the primary one fails. The share is how much of a set counts toward that muscle's weekly volume.</p>
           {rows.map((r, i) => (
             <div key={i} className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
-              <input className="input" list="ed-muscles" aria-label="Contributing muscle" placeholder="Muscle" value={r.m} onChange={(e) => setRow(i, { m: e.target.value })} />
+              <Combo names={allMuscles} label="Contributing muscle" placeholder="Muscle" value={r.m} onPick={(v) => setRow(i, { m: v })} max={12} />
               <select className="input" style={{ width: 84, flex: "none" }} aria-label="Share of a set" value={SHARES.includes(r.f) ? r.f : 0.5} onChange={(e) => setRow(i, { f: Number(e.target.value) })}>{SHARES.map((v) => <option key={v} value={v}>{pct(v)}</option>)}</select>
               <button className="btn ghost icon sm" aria-label="Remove muscle" onClick={() => setRows(rows.filter((_, k) => k !== i))}><X size={16} /></button>
             </div>

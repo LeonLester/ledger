@@ -109,6 +109,10 @@ interface State {
   deletePain(id: string): void;
   applyMealcost(list: { date: string; kg: number }[]): number;
   setExercise(name: string, patch: Partial<ExerciseDef>): void;
+  /** change many library exercises at once; returns an undo */
+  editExercises(names: string[], fn: (d: ExerciseDef) => ExerciseDef): { count: number; undo: () => void };
+  /** remove many library exercises at once; returns an undo */
+  removeExercises(names: string[]): { count: number; undo: () => void };
   startRest(sec?: number): void; stopRest(): void; say(msg: string): void;
   exportAll(): Promise<string>; importAll(json: string): Promise<void>; resetAll(): Promise<void>;
 }
@@ -592,6 +596,20 @@ export const useStore = create<State>((set, get) => ({
     set({ bodyweight: next });
     void db.bodyweight.bulkPut(puts); void db.bodyweight.bulkDelete(drops);
     return puts.length + drops.length;
+  },
+  editExercises(names, fn) {
+    const before = get().library, library = { ...before };
+    let count = 0;
+    for (const n of names) if (library[n]) { library[n] = { ...fn(library[n]), name: n }; count++; }
+    set({ library }); void db.kv.put({ key: "library", value: library });
+    return { count, undo: () => { set({ library: before }); void db.kv.put({ key: "library", value: before }); } };
+  },
+  removeExercises(names) {
+    const before = get().library, library = { ...before };
+    let count = 0;
+    for (const n of names) if (library[n]) { delete library[n]; count++; }
+    set({ library }); void db.kv.put({ key: "library", value: library });
+    return { count, undo: () => { set({ library: before }); void db.kv.put({ key: "library", value: before }); } };
   },
   setExercise(name, patch) {
     const library = { ...get().library, [name]: { ...get().library[name], name, ...patch, guessed: false } as ExerciseDef };

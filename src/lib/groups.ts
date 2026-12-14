@@ -127,15 +127,19 @@ let custom: Record<string, string> = {};
 export const setMuscleColors = (c?: Record<string, string>) => { custom = c ?? {}; };
 export function muscleColor(m: string): string {
   if (custom[m]) return custom[m];
-  if (/^Chest/.test(m)) return "#f4b183";
-  if (/^(Mid Back|Back|Lats|Lumbar)/.test(m)) return "#9dc3e6";
-  if (/^Shoulders/.test(m)) return "#ffd966";
-  if (/^Biceps/.test(m)) return "#a9d18e";
+  if (/^Chest|^(Upper|Lower) Chest/.test(m)) return "#f4b183";
+  if (/^(Mid Back|Back|Lats|Lumbar|Upper Back|Traps|Rhomboids|Teres|Quadratus)/.test(m)) return "#9dc3e6";
+  if (/^(Shoulders|Rotator)/.test(m)) return "#ffd966";
+  if (/^Biceps Femoris/.test(m)) return "#f7a8c4";
+  if (/^(Biceps|Brachialis)/.test(m)) return "#a9d18e";
   if (/^Triceps/.test(m)) return "#c9a0dc";
   if (/^(Wrist|Forearm|Brachioradialis)/.test(m)) return "#f8cbad";
-  if (m === "Quads") return "#8fd3c8";
-  if (/^(Hamstrings|Glutes|Erectors)/.test(m)) return "#f7a8c4";
+  if (/^(Quads|Rectus Femoris|Vastus)/.test(m)) return "#8fd3c8";
+  if (/^(Hamstrings|Semitendinosus|Glute|Erectors|Abductors)/.test(m)) return "#f7a8c4";
   if (/^Adductors/.test(m)) return "#bfbfbf";
+  if (/^(Abs|Upper Abs|Lower Abs|Obliques|Transverse|Serratus|Hip Flexors)/.test(m)) return "#cbd5a1";
+  if (/^(Calves|Gastrocnemius|Soleus|Tibialis)/.test(m)) return "#c4b08f";
+  if (/^Neck/.test(m)) return "#b8c4d0";
   return "#d5a6bd";
 }
 

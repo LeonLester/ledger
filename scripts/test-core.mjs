@@ -152,7 +152,7 @@ ok(parseWarm("40%x8, 60 x 5")?.length === 2 && parseWarm("junk") === null, "warm
   const ord = roundOrder([2, 1, 3, 4]);
   ok(ord.map((o) => `${o.m}${o.end ? "|" : ""}`).join(" ") === "0 1 2 3| 0 2 3| 2 3| 3|", "round order drops members that ran out of sets");
   ok(ord.length === 10 && ord.filter((o) => o.end).length === 4, "every set once, rest after each round");
-  ok(muscleColor("Chest") === "#f4b183" && muscleColor("Quads") === "#8fd3c8" && muscleColor("Adductors") === "#bfbfbf" && muscleColor("Calves") === "#d5a6bd", "muscle colours follow the Log 4 legend");
+  ok(muscleColor("Chest") === "#f4b183" && muscleColor("Quads") === "#8fd3c8" && muscleColor("Adductors") === "#bfbfbf" && muscleColor("Peroneals") === "#d5a6bd" && muscleColor("Calves") === muscleColor("Soleus"), "muscle colours follow the Log 4 legend");
 }
 for (const t of TEMPLATES) {
   const y = sampleYear(t, new Date("2026-11-15T12:00:00"));

@@ -736,3 +736,7 @@ tr.lib-edit { cursor: default; }
 .vchip:hover { border-color: var(--accent); }
 .vtag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); color: var(--accent); font-size: .72rem; font-weight: 600; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .vnote { margin: 2px 0 6px; }
+
+/* library: batch select */
+.lib th.lib-sel, .lib td.lib-sel { width: 36px; padding-left: 8px; padding-right: 0; }
+.lib-bar { flex-wrap: wrap; position: sticky; bottom: 0; background: var(--s1); }
