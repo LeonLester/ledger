@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ProgKind } from "../types";
 import { PROG_INFO } from "../lib/progression";
 import { Copy, Palette, Plus, Trash2, Wand2, X } from "lucide-react";
@@ -37,13 +37,32 @@ function MuscleColour({ muscle, onClose }: { muscle: string; onClose: () => void
   );
 }
 
+/** true from this width up, where the library table can be edited in place */
+const useDesktop = () => {
+  const q = typeof matchMedia === "undefined" ? null : matchMedia("(min-width: 960px)");
+  const [w, setW] = useState(!!q?.matches);
+  useEffect(() => { if (!q) return; const on = () => setW(q.matches); q.addEventListener("change", on); return () => q.removeEventListener("change", on); }, [q]);
+  return w;
+};
+
+/** A table cell you type in: it saves when you leave it or press Enter, and Escape puts the old value back. */
+function EditCell({ value, label, list, numeric, onCommit }: { value: string; label: string; list?: string; numeric?: boolean; onCommit: (v: string) => void }) {
+  const [t, setT] = useState(value);
+  const undo = useRef(false);
+  useEffect(() => { setT(value); }, [value]);
+  return <input className="lib-cell" aria-label={label} list={list} inputMode={numeric ? "decimal" : undefined} value={t} onChange={(e) => setT(e.target.value)}
+    onBlur={() => { if (undo.current) { undo.current = false; setT(value); return; } const v = t.trim(); if (v !== value) onCommit(v); else setT(value); }}
+    onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); else if (e.key === "Escape") { undo.current = true; e.currentTarget.blur(); } }} />;
+}
+
 /** The exercise library: one row per exercise, grouped by the muscle that limits it. Tap a row to edit everything about it. */
 export function Library() {
-  const { library, suggestAllContrib, say } = useStore();
+  const { library, suggestAllContrib, say, setExercise } = useStore();
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState("all");
   const [edit, setEdit] = useState<string | "new" | null>(null);
   const [colouring, setColouring] = useState<string | null>(null);
+  const desk = useDesktop();
   const muscles = useMemo(() => [...new Set(Object.values(library).flatMap((d) => [d.muscle, ...Object.keys(d.contrib ?? {})]))].sort(), [library]);
   const primaries = useMemo(() => [...new Set(Object.values(library).map((d) => d.muscle))].sort(), [library]);
   const groups = useMemo(() => {
@@ -61,25 +80,41 @@ export function Library() {
   return (
     <section className="panel stack" style={{ padding: 10 }}>
       <div className="row between"><h3>Exercise library</h3><button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button></div>
-      <p className="dim small">Each exercise has a primary muscle, the one that fails first, and secondary muscles that earn a share of each set toward their weekly volume. Tap an exercise to edit it.</p>
+      <p className="dim small">Each exercise has a primary muscle, the one that fails first, and secondary muscles that earn a share of each set toward their weekly volume. {desk ? "Change the muscle, sides, unit, step, bodyweight share and base weight right in the table. Click a name or the muscles it also hits for everything else." : "Tap an exercise to edit it."}</p>
       <div className="row" style={{ flexWrap: "nowrap" }}>
         <input className="input" placeholder="Find an exercise" aria-label="Find an exercise" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input" style={{ width: 150, flex: "none" }} aria-label="Primary muscle filter" value={muscle} onChange={(e) => setMuscle(e.target.value)}>
           <option value="all">All muscles</option>{primaries.map((m) => <option key={m}>{m}</option>)}
         </select>
       </div>
+      <datalist id="lib-muscles">{primaries.map((m) => <option key={m} value={m} />)}</datalist>
       <div className="lib-scroll" tabIndex={0} aria-label="Exercise library table">
-        <table className="lib">
-          <thead><tr><th className="lib-n">Exercise</th><th>Also hits</th><th>Load</th></tr></thead>
+        <table className={`lib ${desk ? "lib-wide" : ""}`}>
+          {desk
+            ? <thead><tr><th className="lib-n">Exercise</th><th>Primary muscle</th><th>Sides</th><th>Unit</th><th>Step</th><th>Bodyweight</th><th>Base kg</th><th>Also hits</th></tr></thead>
+            : <thead><tr><th className="lib-n">Exercise</th><th>Also hits</th><th>Load</th></tr></thead>}
           <tbody>
             {groups.map(([m, list]) => [
-              <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={3}><span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span> <button className="btn ghost icon sm" style={{ verticalAlign: "middle" }} aria-label={`Change the colour of ${m}`} title="Change colour" onClick={() => setColouring(m)}><Palette size={15} /></button></td></tr>,
+              <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={desk ? 8 : 3}><span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span> <button className="btn ghost icon sm" style={{ verticalAlign: "middle" }} aria-label={`Change the colour of ${m}`} title="Change colour" onClick={() => setColouring(m)}><Palette size={15} /></button></td></tr>,
               ...list.map((d) => (
+                desk ? (
+                <tr key={d.name} className="lib-row lib-edit" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties}>
+                  <td className="lib-n"><button className="lib-open" aria-label={`Edit all of ${d.name}`} title="Open every setting" onClick={() => setEdit(d.name)}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 8 }}>?</span>}</button></td>
+                  <td><EditCell value={d.muscle} label={`${d.name}, primary muscle`} list="lib-muscles" onCommit={(v) => { if (!v) { say("An exercise needs a primary muscle"); return; } setExercise(d.name, { muscle: v }); }} /></td>
+                  <td><select className="lib-cell" aria-label={`${d.name}, sides`} value={d.uni ? "uni" : "both"} onChange={(e) => setExercise(d.name, { uni: e.target.value === "uni" || undefined })}><option value="both">Both</option><option value="uni">One side</option></select></td>
+                  <td><select className="lib-cell" aria-label={`${d.name}, unit`} value={d.unit} onChange={(e) => { const unit = e.target.value as Unit; setExercise(d.name, { unit, ...(d.increment === defaultIncrement(d.unit) ? { increment: defaultIncrement(unit) } : {}) }); }}><option>kg</option><option>lb</option><option>pin</option></select></td>
+                  <td><EditCell numeric value={String(d.increment ?? "")} label={`${d.name}, load step`} onCommit={(v) => setExercise(d.name, { increment: num(v) > 0 ? num(v) : defaultIncrement(d.unit) })} /></td>
+                  <td><select className="lib-cell" aria-label={`${d.name}, share of bodyweight`} value={BW_SHARES.includes(d.bwf ?? 0) ? d.bwf ?? 0 : 0} onChange={(e) => setExercise(d.name, { bwf: Number(e.target.value) || undefined })}>{BW_SHARES.map((v) => <option key={v} value={v}>{v === 0 ? "None" : pct(v)}</option>)}</select></td>
+                  <td><EditCell numeric value={d.base ? String(d.base) : ""} label={`${d.name}, base weight in kg`} onCommit={(v) => setExercise(d.name, { base: num(v) > 0 ? num(v) : undefined })} /></td>
+                  <td className="lib-txt"><button className="lib-hits" onClick={() => setEdit(d.name)} aria-label={`Edit the muscles ${d.name} also hits`}>{hits(d) || <span className="faint">only {d.muscle}</span>}</button></td>
+                </tr>
+                ) : (
                 <tr key={d.name} className="lib-row" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties} onClick={() => setEdit(d.name)}>
                   <td className="lib-n"><button className="lib-open" aria-label={`Edit ${d.name}`}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 8 }}>?</span>}</button></td>
                   <td className="lib-txt">{hits(d) || <span className="faint">only {d.muscle}</span>}</td>
                   <td className="lib-txt">{d.unit}{d.increment ? `, step ${d.increment}` : ""}{extras(d) ? `, ${extras(d)}` : ""}</td>
                 </tr>
+                )
               )),
             ])}
           </tbody>
