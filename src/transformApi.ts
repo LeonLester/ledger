@@ -117,6 +117,18 @@ export class TransformClient {
       URL.revokeObjectURL(logUrl);
     }
   }
+
+  /**
+   * Import program, sessions, and/or body log entries directly into an athlete's account.
+   * Coach-only. All parameters optional — provide at least one.
+   */
+  static async importData(
+    program?: Record<string, unknown>,
+    sessions?: Array<{ id: string; [key: string]: unknown }>,
+    bodyLog?: Array<{ id: string; [key: string]: unknown }>
+  ): Promise<{ ok: boolean; imported: number; summary: { program: number; sessions: number; bodyEntries: number } }> {
+    return api<any>("/import", { program, sessions, bodyLog: bodyLog });
+  }
 }
 
 export default TransformClient;

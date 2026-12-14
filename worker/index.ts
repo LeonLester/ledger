@@ -753,6 +753,95 @@ async function handle(req: Request, env: Env): Promise<Response> {
     });
   }
 
+  /* ---- Import program and log files directly ---- */
+  if (path === "/api/import" && req.method === "POST") {
+    if (me.role !== "coach") return fail(403, "Coach accounts only.");
+    if (await limited(db, `import:${me.id}`, 50, 3600)) return tooMany(3600);
+
+    const b = await body<{
+      clientId?: string;
+      program?: Record<string, unknown>;
+      sessions?: Array<{ id: string; [key: string]: unknown }>;
+      bodyLog?: Array<{ id: string; [key: string]: unknown }>;
+    }>();
+
+    if (!b.program && !b.sessions && !b.bodyLog) {
+      return fail(400, "Provide at least one of: program, sessions, or bodyLog");
+    }
+
+    const push: Array<{ kind: string; id: string; data: unknown; ts: number }> = [];
+    const now = Date.now();
+    let importedCount = 0;
+
+    // Import program (meso) if provided
+    if (b.program && typeof b.program === "object") {
+      const progId = Object.keys(b.program)[0] || "program-import";
+      push.push({
+        kind: "mesos",
+        id: progId,
+        data: b.program,
+        ts: now,
+      });
+      importedCount++;
+    }
+
+    // Import sessions if provided
+    if (Array.isArray(b.sessions)) {
+      for (const session of b.sessions.slice(0, 400)) {
+        if (!session.id) continue;
+        push.push({
+          kind: "sessions",
+          id: session.id,
+          data: session,
+          ts: now,
+        });
+        importedCount++;
+      }
+    }
+
+    // Import body log entries if provided
+    if (Array.isArray(b.bodyLog)) {
+      for (const entry of b.bodyLog.slice(0, 400)) {
+        if (!entry.id) continue;
+        push.push({
+          kind: "body",
+          id: entry.id,
+          data: entry,
+          ts: now,
+        });
+        importedCount++;
+      }
+    }
+
+    // Push all data to sync endpoint
+    if (push.length > 0) {
+      const writes: ReturnType<D1Database["prepare"]>[] = [];
+      for (const d of push) {
+        const data = JSON.stringify(d.data);
+        if (data.length > MAX_DOC) continue;
+        writes.push(
+          db
+            .prepare("INSERT INTO docs (user_id,kind,doc_id,data,ts,updated,deleted) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,kind,doc_id) DO UPDATE SET data=excluded.data, ts=excluded.ts, updated=excluded.updated, deleted=excluded.deleted WHERE excluded.ts >= docs.ts")
+            .bind(me.id, d.kind, d.id, data, d.ts, now, 0)
+        );
+      }
+      if (writes.length > 0) {
+        await db.batch(writes);
+        await poke(env, me.id);
+      }
+    }
+
+    return json({
+      ok: true,
+      imported: importedCount,
+      summary: {
+        program: b.program ? 1 : 0,
+        sessions: Array.isArray(b.sessions) ? b.sessions.length : 0,
+        bodyEntries: Array.isArray(b.bodyLog) ? b.bodyLog.length : 0,
+      },
+    });
+  }
+
   // coach endpoints
   if (path.startsWith("/api/coach/")) {
     if (me.role !== "coach") return fail(403, "Coach accounts only.");
