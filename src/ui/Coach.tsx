@@ -241,7 +241,8 @@ function LogEditor({ client, session, onClose, reload }: { client: ClientView; s
   );
 }
 
-function ClientLog({ client, reload }: { client: ClientView; reload: () => Promise<void> }) {
+/** `readOnly` is the shared view: no feedback boxes, no import, no editing. */
+export function ClientLog({ client, reload, readOnly = false }: { client: ClientView; reload: () => Promise<void>; readOnly?: boolean }) {
   const say = useStore((s) => s.say);
   const sessions = sortSessions(((client.data.sessions ?? []) as Session[]).filter((s) => s.status === "done")).reverse().slice(0, 30);
   const [now, setNow] = useState(Date.now());
@@ -274,7 +275,7 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
     try { await api("/api/coach/comment", { clientId: client.id, sessionId, body: text[key] }); setText({ ...text, [key]: "" }); say("Feedback sent"); await reload(); } catch (e) { say((e as Error).message); }
   };
   const del = async (cid: string) => { try { await api("/api/coach/comment", { id: cid }, "DELETE"); await reload(); } catch (e) { say((e as Error).message); } };
-  const box = (sid: string | null) => (
+  const box = (sid: string | null) => readOnly ? null : (
     <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
       <input className="input" placeholder={sid ? "Feedback on this session" : "Message to the client"} aria-label="Feedback" value={text[sid ?? ""] ?? ""} onChange={(e) => setText({ ...text, [sid ?? ""]: e.target.value })} />
       <button className="btn sm primary" disabled={!(text[sid ?? ""] ?? "").trim()} onClick={() => void send(sid)}>Send</button>
@@ -307,21 +308,21 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
           </section>
         );
       })}
-      <section className="panel stack" style={{ padding: 10 }}>
+      {!readOnly && <section className="panel stack" style={{ padding: 10 }}>
         <h3>General feedback</h3>
         {box(null)}
         {general.slice(0, 8).map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="row between" style={{ gap: 8 }}><div className="faint xs">{c.fromClient ? client.name : "You"}, {new Date(c.created).toLocaleDateString("en-GB")}</div>{!c.fromClient && <button className="linkbtn" onClick={() => void del(c.id)}>Delete</button>}</div>{c.body}</div>)}
-      </section>
-      <div className="row" style={{ gap: 8 }}>
+      </section>}
+      {!readOnly && <div className="row" style={{ gap: 8 }}>
         <button className="btn sm" onClick={() => importFile.current?.click()}>Import logged sessions</button>
         <input ref={importFile} type="file" accept="application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importLog(f); }} />
-      </div>
-      {editing && <LogEditor client={client} session={editing} onClose={() => setEditing(null)} reload={reload} />}
-      {sessions.length === 0 && <p className="dim">This client has not logged a session yet.</p>}
+      </div>}
+      {!readOnly && editing && <LogEditor client={client} session={editing} onClose={() => setEditing(null)} reload={reload} />}
+      {sessions.length === 0 && <p className="dim">{readOnly ? "Nothing logged yet." : "This client has not logged a session yet."}</p>}
       {sessions.map((s) => (
         <section key={s.id} className="panel stack" style={{ padding: 16 }}>
           <div className="row between wrap"><h3>{s.name}</h3><span className="pill">M{s.meso.slice(1)} W{s.week}{s.date ? `, ${s.date}` : ""}</span></div>
-          {s.kind !== "timed" && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setEditing(s)}>Edit sets</button>}
+          {!readOnly && s.kind !== "timed" && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setEditing(s)}>Edit sets</button>}
           {s.kind === "timed" && s.blocks && <table className="t"><tbody>{s.blocks.map((b) => <tr key={b.id}><td>{b.name}</td><td className="num">{b.result ? resultLine(b.result): "not done"}</td></tr>)}</tbody></table>}
           <table className="t"><tbody>{s.exercises.filter((e) => workedSets(e).length).map((e) => <tr key={e.letter + e.exercise}><td>{e.exercise}{vtag(e)}{e.note && <div className="faint xs">{e.note}</div>}</td><td className="num">{setsText(e)}</td></tr>)}</tbody></table>
           {fb.filter((f) => f.sessionId === s.id).length > 0 && <div className="row wrap" style={{ gap: 8 }}>{fb.filter((f) => f.sessionId === s.id).map((f) => <span key={f.muscle} className="pill">{f.muscle}: pump {pumpLabels[f.pump]?.toLowerCase()}{f.soreness != null ? `, soreness ${f.soreness}` : ""}</span>)}</div>}

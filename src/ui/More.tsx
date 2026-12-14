@@ -13,6 +13,7 @@ import { api } from "../api";
 import { LINK_PAGE, connectMealcost, disconnectMealcost, syncMealcost, useMealcost } from "../mealcost";
 import { joinCoach, logout, syncNow, useSync } from "../sync";
 import { Devices, IntakeForm, NotifyToggle } from "./Account";
+import { ShareMine, SharedWithMe } from "./Shared";
 import { useAdvanced, useShowAdvanced } from "../lib/mode";
 import { APK_URL, BUILD, canUpdate, checkUpdate, checkWebUpdate, installUpdate, isNative, openApkInBrowser, primeAlarm, REST_TONES, ringNow, type RestTone } from "../native";
 
@@ -222,6 +223,8 @@ export function More() {
       </section>
 
       {acct.user?.role === "athlete" && <IntakeForm />}
+      <ShareMine />
+      <SharedWithMe />
       </>}
 
       {view === "training" && <>

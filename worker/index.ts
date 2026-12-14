@@ -193,6 +193,7 @@ function planChanges(before: WeekLite[], after: WeekLite[]): string[] {
 }
 const clean = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
 
+const MAX_SHARES = 5;
 const KINDS = new Set(["settings", "mesos", "sessions", "feedback", "adjustments", "bodyweight", "body", "pains", "kv"]);
 const MAX_DOC = 900_000;
 
@@ -239,6 +240,14 @@ async function remindersOf(db: D1Database, clientId: string, activeOnly: boolean
   return rows.map((r) => ({ id: r.id, kind: r.kind as ReminderKind, title: r.title, body: r.body, link: r.link, days: parseDays(r.days), time: r.time, active: !!r.active, created: r.created }));
 }
 
+/** An account's docs grouped by kind, each with its __id. `shared` keeps only what a read-only share may show: no settings, no intake, no other kv. */
+async function docsOf(db: D1Database, userId: string, days: number, shared = false) {
+  const only = shared ? " AND kind IN ('sessions','mesos','body','bodyweight','feedback','pains','kv') AND (kind != 'kv' OR doc_id IN ('library','split'))" : "";
+  const rows = (await db.prepare(`SELECT kind, doc_id, data FROM docs WHERE user_id = ? AND deleted = 0 AND (kind != 'sessions' OR ts > ?)${only}`).bind(userId, Date.now() - days * 864e5).all<{ kind: string; doc_id: string; data: string }>()).results;
+  const out: Record<string, unknown[]> = {};
+  for (const r of rows) (out[r.kind] ??= []).push({ __id: r.doc_id, ...(JSON.parse(r.data) as object) });
+  return out;
+}
 async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname;
@@ -600,9 +609,47 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return fail(404, "Not found.");
   }
 
+  /* ---- Read-only share: the owner picks one registered person who may see her training data. Nothing here writes to the owner's data. ---- */
+  if (path === "/api/share" && req.method === "POST") {
+    if (await limited(db, `share:${me.id}`, 10, 3600)) return tooMany(3600);
+    const b = await body<{ email?: string }>();
+    const key = emailKey(clean(b.email, 200));
+    if (!key.includes("@")) return fail(400, "Enter an email address.");
+    if ((await db.prepare("SELECT COUNT(*) AS n FROM shares WHERE owner_id = ?").bind(me.id).first<{ n: number }>())!.n >= MAX_SHARES) return fail(400, `You can share with up to ${MAX_SHARES} people. Stop sharing with one first.`);
+    const v = await db.prepare("SELECT id FROM users WHERE email_key = ?").bind(key).first<{ id: string }>();
+    if (v && v.id === me.id) return fail(400, "That is your own address.");
+    if (v) {
+      const r = await db.prepare("INSERT OR IGNORE INTO shares (owner_id, viewer_id, created) VALUES (?, ?, ?)").bind(me.id, v.id, Date.now()).run();
+      if (r.meta.changes) try { await notify(env, db, v.id, `${me.name} shared their training with you`, `${me.name} gave you read-only access to their training in Ledger. Open More, Shared with me to see it. They can stop sharing at any time.`); } catch { /* the share stands without the notice */ }
+    }
+    return json({ ok: true, message: "If that person has a Ledger account, they can now see your data." });
+  }
+  if (path === "/api/share" && req.method === "DELETE") {
+    const b = await body<{ viewerId?: string }>();
+    await db.prepare("DELETE FROM shares WHERE owner_id = ? AND viewer_id = ?").bind(me.id, String(b.viewerId ?? "")).run();
+    return json({ ok: true });
+  }
+  if (path === "/api/shares" && req.method === "GET") {
+    const given = (await db.prepare("SELECT s.viewer_id AS viewerId, u.name, u.email, s.created, s.last_viewed AS lastViewed FROM shares s JOIN users u ON u.id = s.viewer_id WHERE s.owner_id = ? ORDER BY s.created").bind(me.id).all()).results;
+    const received = (await db.prepare("SELECT s.owner_id AS ownerId, u.name, s.created FROM shares s JOIN users u ON u.id = s.owner_id WHERE s.viewer_id = ? ORDER BY u.name").bind(me.id).all()).results;
+    return json({ given, received });
+  }
+  const sharedMatch = /^\/api\/shared\/([^/]+)$/.exec(path);
+  if (sharedMatch && req.method === "GET") {
+    if (await limited(db, `shared:${me.id}`, 60, 600)) return tooMany(600);
+    const owner = await db.prepare("SELECT u.id, u.name FROM shares s JOIN users u ON u.id = s.owner_id WHERE s.owner_id = ? AND s.viewer_id = ?").bind(sharedMatch[1], me.id).first<{ id: string; name: string }>();
+    if (!owner) return fail(404, "Not found.");
+    const now = Date.now();
+    await db.prepare("UPDATE shares SET last_viewed = ? WHERE owner_id = ? AND viewer_id = ? AND (last_viewed IS NULL OR last_viewed < ?)").bind(now, owner.id, me.id, now - 36e5).run();
+    const days = Math.min(3650, Math.max(30, Number(url.searchParams.get("days")) || 430));
+    const st = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'settings' AND doc_id = 'main' AND deleted = 0").bind(owner.id).first<{ data: string }>();
+    const activeMeso = st ? (JSON.parse(st.data) as { activeMeso?: string }).activeMeso ?? null : null;
+    return json({ owner, data: await docsOf(db, owner.id, days, true), activeMeso, days });
+  }
+
   if (path === "/api/account" && req.method === "DELETE") {
     await db.batch([db.prepare("DELETE FROM docs WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM mail_tokens WHERE user_id = ?").bind(me.id), db.prepare("DELETE FROM coach_requests WHERE user_id = ?").bind(me.id),
-      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM reminders WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM coach_events WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id),
+      db.prepare("DELETE FROM assignments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM comments WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM form_links WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM client_notes WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM reminders WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM coach_events WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM vault_files WHERE client_id = ? OR coach_id = ?").bind(me.id, me.id), db.prepare("DELETE FROM shares WHERE owner_id = ? OR viewer_id = ?").bind(me.id, me.id),
       db.prepare("UPDATE users SET coach_id = NULL, coach_cal_token = NULL WHERE coach_id = ?").bind(me.id), db.prepare("DELETE FROM users WHERE id = ?").bind(me.id)]);
     return json({ ok: true });
   }
@@ -942,9 +989,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       if (m[2] === "data") {
         // Sessions older than about 14 months stay out of the first load so big accounts stay fast; ?days= widens it.
         const days = Math.min(3650, Math.max(30, Number(url.searchParams.get("days")) || 430));
-        const rows = (await db.prepare("SELECT kind, doc_id, data FROM docs WHERE user_id = ? AND deleted = 0 AND (kind != 'sessions' OR ts > ?)").bind(client.id, Date.now() - days * 864e5).all<{ kind: string; doc_id: string; data: string }>()).results;
-        const out: Record<string, unknown[]> = {};
-        for (const r of rows) (out[r.kind] ??= []).push({ __id: r.doc_id, ...(JSON.parse(r.data) as object) });
+        const out = await docsOf(db, client.id, days);
         const comments = (await db.prepare("SELECT id, session_id AS sessionId, body, created, from_client AS fromClient FROM comments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 300").bind(client.id, me.id).all()).results;
         await db.prepare("UPDATE comments SET unseen = 0 WHERE client_id = ? AND coach_id = ? AND from_client = 1 AND unseen = 1").bind(client.id, me.id).run();
         const assignments = (await db.prepare("SELECT id, name, note, state, created, auto FROM assignments WHERE client_id = ? AND coach_id = ? ORDER BY created DESC LIMIT 30").bind(client.id, me.id).all()).results;
