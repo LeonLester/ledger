@@ -158,7 +158,7 @@ export function Plan() {
                   return <li key={i.letter + i.exercise} style={{ "--k": k } as CSSProperties}>
                     <span className="letter">{i.letter}</span>
                     <span className="plan-ex-name"><b>{i.exercise}</b><span className="faint xs">{i.desc ?? muscleOf(i.exercise)}</span></span>
-                    <span className="plan-ex-rx num"><b>{i.sets} x {reps}</b>{delta !== 0 && <span className={`pill ${delta > 0 ? "ok" : "warn"}`}>{delta > 0 ? "+" : ""}{delta}</span>}<span className="faint xs">RIR {i.rir ?? "-"}</span></span>
+                    <span className="plan-ex-rx num"><b>{i.sets} x {reps}</b>{delta !== 0 && <span className={`pill ${delta > 0 ? "ok" : "warn"}`}>{delta > 0 ? "+" : ""}{delta}</span>}<span className="faint xs">RIR {i.rir ?? "-"}{i.pause ? `, ${i.pause} s pause` : ""}</span></span>
                   </li>;
                 })}
               </ul>

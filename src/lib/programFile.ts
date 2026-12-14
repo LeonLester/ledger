@@ -29,6 +29,10 @@ function item(x: unknown, where: string): PlanItem {
     rir: optNum(x.rir, where, "RIR"),
   };
   if (typeof x.desc === "string" && x.desc.trim()) out.desc = x.desc.trim();
+  if (x.pause !== undefined) {
+    if (typeof x.pause !== "number" || !Number.isInteger(x.pause) || x.pause < 1 || x.pause > 30) fail(where, "pause must be a whole number of seconds from 1 to 30");
+    out.pause = x.pause;
+  }
   if (x.link !== undefined && x.link !== null && x.link !== "") { const l = cleanUrl(x.link); if (!l) fail(where, "link is not a web address"); out.link = l; }
   if (x.setsEnd !== undefined) out.setsEnd = optNum(x.setsEnd, where, "sets in the last week") ?? undefined;
   return out;
@@ -75,8 +79,10 @@ export function parseProgramFile(text: string): ProgramFile {
   return { meso, muscles };
 }
 
-/** A file of finished sessions to put in a client's log: each set has a weight and reps, either may be blank. */
-export interface LogFile { meso: string; sessions: { id: string; week: number; name: string; exercises: { letter: string; exercise: string; sets: { weight: number | null; reps: number | null }[] }[] }[] }
+/** A file of finished sessions to put in a client's log: each set has a weight and reps (either may be blank), and may have `rir` and `warm`. */
+export interface LogFile { meso: string; sessions: { id: string; week: number; name: string; /** the day it was done, YYYY-MM-DD; left out when the file has none */ date?: string; exercises: { letter: string; exercise: string; sets: { weight: number | null; reps: number | null; /** reps in reserve, a whole number 0 to 10 */ rir?: number; /** a warm-up set: kept in the log, not counted as training */ warm?: true }[] }[] }[] }
+
+export const MAX_LOG_SESSIONS = 1000;
 
 /** Reads a log file. Throws an Error that names the session or exercise that is wrong. */
 export function parseLogFile(text: string): LogFile {
@@ -85,7 +91,8 @@ export function parseLogFile(text: string): LogFile {
   if (!isObj(raw)) throw new Error("This file has no sessions in it.");
   const meso = str(raw.meso, "Log file", "program name");
   if (!Array.isArray(raw.sessions) || raw.sessions.length === 0) throw new Error("Log file: it has no sessions.");
-  if (raw.sessions.length > 60) throw new Error("Log file: at most 60 sessions at a time.");
+  // the coach screen sends them to the server 60 at a time, so a whole block of a lifter's history fits in one file
+  if (raw.sessions.length > MAX_LOG_SESSIONS) throw new Error(`Log file: at most ${MAX_LOG_SESSIONS} sessions in one file.`);
   const sessions = raw.sessions.map((s, i) => {
     const where = `Session ${i + 1}`;
     if (!isObj(s)) fail(where, "is not a session");
@@ -102,11 +109,23 @@ export function parseLogFile(text: string): LogFile {
         const r = optNum(x.reps, `${at}, set ${k + 1}`, "reps");
         if (w !== null && (w < 0 || w > 2000)) fail(`${at}, set ${k + 1}`, "weight is out of range");
         if (r !== null && (r < 0 || r > 200)) fail(`${at}, set ${k + 1}`, "reps are out of range");
-        return { weight: w, reps: r };
+        const set: LogFile["sessions"][number]["exercises"][number]["sets"][number] = { weight: w, reps: r };
+        if (x.rir !== undefined && x.rir !== null) {
+          if (typeof x.rir !== "number" || !Number.isInteger(x.rir) || x.rir < 0 || x.rir > 10) fail(`${at}, set ${k + 1}`, "rir must be a whole number from 0 to 10");
+          set.rir = x.rir;
+        }
+        if (x.warm !== undefined && x.warm !== null && typeof x.warm !== "boolean") fail(`${at}, set ${k + 1}`, "warm must be true or false");
+        if (x.warm === true) set.warm = true;
+        return set;
       });
       return { letter: str(e.letter, at, "letter"), exercise: str(e.exercise, at, "exercise name"), sets };
     });
-    return { id: str(s.id, where, "id"), week: s.week as number, name, exercises };
+    const out: LogFile["sessions"][number] = { id: str(s.id, where, "id"), week: s.week as number, name, exercises };
+    if (s.date !== undefined && s.date !== null && s.date !== "") {
+      if (typeof s.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s.date) || Number.isNaN(Date.parse(s.date))) fail(where, "date must be written YYYY-MM-DD");
+      out.date = s.date;
+    }
+    return out;
   });
   return { meso, sessions };
 }

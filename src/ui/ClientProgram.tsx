@@ -31,10 +31,11 @@ function applyEdit(weeks: PlanWeek[], week: number, scope: Scope, name: string, 
         if (changed("repLo")) next.repLo = a.repLo;
         if (changed("repHi")) next.repHi = a.repHi;
         if (changed("rir")) next.rir = a.rir;
+        if (changed("pause")) { if (a.pause) next.pause = a.pause; else delete next.pause; }
         if (changed("link")) { if (a.link) next.link = a.link; else delete next.link; }
         return next;
       });
-      for (const a of after.filter((x) => !x.was)) items.push({ letter: "", exercise: a.exercise, sets: a.sets, repLo: a.repLo, repHi: a.repHi, rir: a.rir, ...(a.link ? { link: a.link } : {}) });
+      for (const a of after.filter((x) => !x.was)) items.push({ letter: "", exercise: a.exercise, sets: a.sets, repLo: a.repLo, repHi: a.repHi, rir: a.rir, ...(a.pause ? { pause: a.pause } : {}), ...(a.link ? { link: a.link } : {}) });
       return { ...s, items: relabel(items) };
     }) };
   });
@@ -134,9 +135,12 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
               </div>
               <IntBox label={`RIR of ${r.exercise}`} min={0} max={20} empty value={r.rir} onCommit={(n) => upd(i, { rir: n })} />
               <button className="btn ghost icon sm act-remove" aria-label={`Remove ${r.exercise}`} onClick={() => put(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
-              <div style={{ gridColumn: "1 / -1" }}>
+              <div className="row" style={{ gridColumn: "1 / -1", gap: 8, flexWrap: "nowrap" }}>
+                <label className="field" style={{ width: 64, flex: "none" }}><span className="xs">Pause (s)</span><IntBox label={`Pause in seconds of ${r.exercise}`} min={1} max={30} empty value={r.pause ?? null} onCommit={(n) => upd(i, { pause: n ?? undefined })} /></label>
+                <div style={{ flex: 1, alignSelf: "end" }}>
                 {linkOpen === i || r.link ? <input className="input" style={{ textAlign: "left" }} inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} aria-label={`Form video link for ${r.exercise || `exercise ${i + 1}`}`} placeholder="Form video link, for example https://youtu.be/..." value={r.link ?? ""} onChange={(e) => upd(i, { link: e.target.value })} />
                   : <button className="linkbtn" style={{ marginLeft: 0 }} onClick={() => setLinkOpen(i)}>Add form video link</button>}
+                </div>
               </div>
             </div>
           ))}

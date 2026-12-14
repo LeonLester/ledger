@@ -156,7 +156,7 @@ const coachName = async (db: D1Database, cid: string | null) => (cid ? (await db
 const code = () => { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return Array.from(rand(6), (b) => a[b % a.length]).join(""); };
 
 /** A few plain lines saying what a coach changed between two versions of a block, for the client's notice. Weeks with the same change are joined: "Upper A: added Hack Squat (weeks 3-6)". */
-type PlanItemLite = { exercise: string; sets: number; repLo: number | null; repHi: number | null; rir: number | null };
+type PlanItemLite = { exercise: string; sets: number; repLo: number | null; repHi: number | null; rir: number | null; pause?: number };
 type WeekLite = { week: number; sessions: { name: string; items: PlanItemLite[] }[] };
 function planChanges(before: WeekLite[], after: WeekLite[]): string[] {
   const found = new Map<string, number[]>();
@@ -174,6 +174,7 @@ function planChanges(before: WeekLite[], after: WeekLite[]): string[] {
         if (old.sets !== it.sets) d.push(`${old.sets} to ${it.sets} sets`);
         if (reps(old) !== reps(it)) d.push(`reps ${reps(old) || "none"} to ${reps(it) || "none"}`);
         if (old.rir !== it.rir) d.push(`RIR ${old.rir ?? "none"} to ${it.rir ?? "none"}`);
+        if (old.pause !== it.pause) d.push(`pause ${old.pause ? `${old.pause} s` : "none"} to ${it.pause ? `${it.pause} s` : "none"}`);
         if (d.length) add(`${as.name}: ${it.exercise} ${d.join(", ")}`, aw.week);
       }
       for (const old of bs.items) if (!as.items.some((x) => x.exercise === old.exercise)) add(`${as.name}: removed ${old.exercise}`, aw.week);
@@ -959,7 +960,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const weeks = b.weeks as { week: unknown; sessions: unknown }[] | undefined;
         const num = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1000);
         const okLink = (v: unknown) => v === undefined || v === null || v === "" || (typeof v === "string" && cleanUrl(v) === v);
-        const okItem = (i: any) => i && okLink(i.link) && typeof i.exercise === "string" && i.exercise.length > 0 && i.exercise.length <= 80 && typeof i.letter === "string" && i.letter.length <= 6 && typeof i.sets === "number" && i.sets >= 0 && i.sets <= 30 && num(i.repLo) && num(i.repHi) && num(i.rir);
+        const okItem = (i: any) => i && okLink(i.link) && typeof i.exercise === "string" && i.exercise.length > 0 && i.exercise.length <= 80 && typeof i.letter === "string" && i.letter.length <= 6 && typeof i.sets === "number" && i.sets >= 0 && i.sets <= 30 && num(i.repLo) && num(i.repHi) && num(i.rir) && (i.pause === undefined || (Number.isInteger(i.pause) && i.pause >= 1 && i.pause <= 30));
         const okWeeks = Array.isArray(weeks) && weeks.length > 0 && weeks.length <= 30 && weeks.every((w: any) => typeof w.week === "number" && Array.isArray(w.sessions) && w.sessions.length <= 14 && w.sessions.every((s: any) => okLink(s.video) && typeof s.name === "string" && s.name.length > 0 && s.name.length <= 60 && Array.isArray(s.items) && s.items.length <= 40 && s.items.every(okItem)));
         if (typeof b.mesoId !== "string" || !okWeeks) return fail(400, "That program is not valid.");
         const row = await db.prepare("SELECT data FROM docs WHERE user_id = ? AND kind = 'mesos' AND doc_id = ? AND deleted = 0").bind(client.id, b.mesoId).first<{ data: string }>();
@@ -983,7 +984,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         const b = await body<{ note?: string; quiet?: boolean; sessions?: unknown }>();
         const list = b.sessions as any[] | undefined;
         const logNum = (v: unknown, max: number) => v === null || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max);
-        const okSet = (x: any) => !!x && typeof x === "object" && logNum(x.weight, 2000) && logNum(x.reps, 200);
+        const okSet = (x: any) => !!x && typeof x === "object" && logNum(x.weight, 2000) && logNum(x.reps, 200) && (x.warm === undefined || typeof x.warm === "boolean") && (x.rir === undefined || x.rir === null || (Number.isInteger(x.rir) && x.rir >= 0 && x.rir <= 10));
         const okEx = (e: any) => !!e && typeof e === "object" && typeof e.exercise === "string" && e.exercise.length > 0 && e.exercise.length <= 80 && typeof e.letter === "string" && e.letter.length <= 6 && Array.isArray(e.sets) && e.sets.length <= 30 && e.sets.every(okSet);
         const okSession = (s: any) => !!s && typeof s.id === "string" && s.id.length > 0 && s.id.length <= 200 && typeof s.meso === "string" && s.meso.length > 0 && s.meso.length <= 40
           && Number.isInteger(s.week) && s.week >= 1 && s.week <= 30 && typeof s.name === "string" && s.name.trim().length > 0 && s.name.length <= 60
@@ -1005,8 +1006,9 @@ async function handle(req: Request, env: Env): Promise<Response> {
           const old: any[] = Array.isArray(prev?.exercises) ? prev.exercises : [];
           const edited = (s.exercises as any[]).map((e) => {
             const was = old.find((x) => x.letter === e.letter && x.exercise === e.exercise);
-            const sets = (e.sets as any[]).map((x, i) => ({ ...(was?.sets?.[i] ?? {}), weight: x.weight ?? null, reps: x.reps ?? null, myo: Array.isArray(was?.sets?.[i]?.myo) ? was.sets[i].myo : [], done: true }))
+            const sets = (e.sets as any[]).map((x, i) => ({ ...(was?.sets?.[i] ?? {}), weight: x.weight ?? null, reps: x.reps ?? null, warm: x.warm === true ? true : undefined, ...(typeof x.rir === "number" ? { rir: x.rir } : {}), myo: Array.isArray(was?.sets?.[i]?.myo) ? was.sets[i].myo : [], done: true }))
               .filter((x) => x.weight !== null || x.reps !== null);
+            sets.sort((a, b) => Number(!!b.warm) - Number(!!a.warm)); // warm-ups first (stable)
             return was ? { ...was, sets } : { letter: e.letter, exercise: e.exercise, unit: "kg", rir: null, note: null, sets };
           });
           const merged = [...old.map((x) => edited.find((e) => e.letter === x.letter && e.exercise === x.exercise) ?? x), ...edited.filter((e) => !old.some((x) => x.letter === e.letter && x.exercise === e.exercise))];

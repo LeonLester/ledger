@@ -14,7 +14,7 @@ import { suggestContrib } from "../src/lib/muscles.ts";
 import { isMyo, setCredit } from "../src/lib/math.ts";
 import { repsLabel, repsText, setsLine, setsSummary } from "../src/lib/selectors.ts";
 import { setMuscleColors } from "../src/lib/groups.ts";
-import { sidesReps } from "../src/lib/math.ts";
+import { sidesReps, working, warmFirst, worked, workedSets, topSet } from "../src/lib/math.ts";
 import { volumeOf, setsForWeek, rampTargets, suggestSets, diffSets } from "../src/lib/volplan.ts";
 import { expand, expandLayouts } from "../src/lib/expand.ts";
 import { setFormulas, est1rm, weightForReps, checkFormula, compile, score, parseWarm } from "../src/lib/formulas.ts";
@@ -239,6 +239,27 @@ for (const t of TEMPLATES) {
   const W = (e) => [[e, 1]];
   const sess = [{ id: "s", meso: "m1", week: 1, exercises: [{ exercise: "Curl", sets: [plain, plain, myo] }] }];
   ok(setsPerMuscle(sess, "m1", 1, W).Curl === 3 && setsPerMuscle(sess, "m1", 1, W, { set: 0.5, mini: 0 }).Curl === 2.5, "weekly volume follows the myo setting");
+}
+{
+  // warm-up sets: kept in the log, never counted
+  const W = (e) => [[e, 1]];
+  const set = (weight, reps, extra = {}) => ({ weight, reps, myo: [], ...extra });
+  const mixed = [set(40, 8, { warm: true }), set(60, 5, { warm: true }), set(100, 5), set(100, 4)];
+  ok(working(mixed).length === 2 && working(mixed).every((x) => !x.warm), "working() drops warm-up sets");
+  ok(warmFirst([set(100, 5), set(40, 8, { warm: true }), set(110, 3), set(60, 5, { warm: true })]).map((x) => x.weight).join() === "40,60,100,110", "warm-ups sort before working sets, each group in order");
+  ok(!worked(set(40, 8, { warm: true })) && worked(set(40, 8)), "a warm-up set is not a worked set");
+  const ex = { letter: "A", exercise: "Bench", unit: "kg", rir: 2, note: null, sets: mixed };
+  ok(workedSets(ex).length === 2 && topSet(ex).weight === 100, "top set and worked sets skip warm-ups");
+  ok(bestE1rm({ ...ex, sets: [set(150, 3, { warm: true }), set(100, 5)] }) === bestE1rm({ ...ex, sets: [set(100, 5)] }), "a heavy warm-up does not move e1RM");
+  ok(bestE1rm({ ...ex, sets: [set(60, 5, { warm: true })] }) === null && topSet({ ...ex, sets: [set(60, 5, { warm: true })] }) === null, "only warm-ups: no e1RM and no top set");
+  const mk = (sets) => [{ id: "s", meso: "m1", week: 1, exercises: [{ exercise: "Bench", sets }] }];
+  ok(setsPerMuscle(mk(mixed), "m1", 1, W).Bench === 2 && setsPerMuscle(mk([set(60, 5, { warm: true })]), "m1", 1, W).Bench === undefined, "weekly volume ignores warm-ups");
+  ok(setsLine(mixed) === "100x5 100x4" && setsSummary(mixed) === "100x5,4", "set lines show working sets only");
+  const day = (id, week, sets) => ({ id, athleteId: "a", meso: "m1", week, name: "Upper 1", date: null, status: "done", exercises: [{ letter: "A", exercise: "Bench", unit: "kg", rir: 2, note: null, sets }] });
+  const hist = [day("h1", 1, [set(100, 5)])];
+  const ctx = { mesoStart: null, split: [] };
+  ok(sessionPrs(day("n1", 2, [set(140, 5, { warm: true })]), hist, [], ctx).length === 0, "a warm-up heavier than the record is not a PR");
+  ok(sessionPrs(day("n2", 2, [set(140, 5, { warm: true }), set(105, 5)]), hist, [], ctx).some((p) => p.kind === "weight" && p.set === 0), "a real PR is still found, numbered among working sets");
 }
 console.log(fails ? `\n${fails} failed` : "\nall passed");
 process.exit(fails ? 1 : 0);

@@ -18,7 +18,7 @@ import { variantTag } from "../lib/mech";
 import { useSync } from "../sync";
 import { useViewing, type ClientView } from "../lib/view";
 import { sortSessions } from "../lib/selectors";
-import { workedSets } from "../lib/math";
+import { workedSets, working } from "../lib/math";
 import type { Meso, Session } from "../types";
 import { Seg, Sheet } from "./common";
 import { parseLogFile, parseProgramFile } from "../lib/programFile";
@@ -183,7 +183,7 @@ function ClientDetail({ id, archived, onBack }: { id: string; archived: boolean;
 }
 
 /** One editable set row: the inputs hold text until the coach saves. */
-type EdSet = { weight: string; reps: string };
+type EdSet = { weight: string; reps: string; warm?: boolean };
 type EdEx = { letter: string; exercise: string; sets: EdSet[] };
 
 /** Corrects or backfills the sets of one finished session. The client's app picks the change up on its next sync. */
@@ -192,16 +192,21 @@ function LogEditor({ client, session, onClose, reload }: { client: ClientView; s
   const [date, setDate] = useState(session.date ?? "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [rows, setRows] = useState<EdEx[]>(() => session.exercises.filter((e) => e.sets.length > 0).map((e) => ({ letter: e.letter, exercise: e.exercise, sets: e.sets.map((x) => ({ weight: x.weight == null ? "" : String(x.weight), reps: x.reps == null ? "" : String(x.reps) })) })));
-  const cell = (i: number, j: number, k: keyof EdSet, v: string) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: r.sets.map((x, b) => (b !== j ? x : { ...x, [k]: v })) })));
-  const addSet = (i: number) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: [...r.sets, { ...(r.sets[r.sets.length - 1] ?? { weight: "", reps: "" }) }] })));
+  const [rows, setRows] = useState<EdEx[]>(() => session.exercises.filter((e) => e.sets.length > 0).map((e) => ({ letter: e.letter, exercise: e.exercise, sets: e.sets.map((x) => ({ weight: x.weight == null ? "" : String(x.weight), reps: x.reps == null ? "" : String(x.reps), ...(x.warm ? { warm: true } : {}) })) })));
+  const cell = (i: number, j: number, k: "weight" | "reps", v: string) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: r.sets.map((x, b) => (b !== j ? x : { ...x, [k]: v })) })));
+  const addSet = (i: number) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: [...r.sets, { ...(r.sets[r.sets.length - 1] ?? { weight: "", reps: "" }), warm: undefined }] })));
+  const warmSet = (i: number, j: number) => setRows((rs) => rs.map((r, a) => {
+    if (a !== i) return r;
+    const sets = r.sets.map((x, b) => (b !== j ? x : { ...x, warm: !x.warm || undefined }));
+    return { ...r, sets: [...sets.filter((x) => x.warm), ...sets.filter((x) => !x.warm)] };
+  }));
   const dropSet = (i: number, j: number) => setRows((rs) => rs.map((r, a) => (a !== i ? r : { ...r, sets: r.sets.filter((_, b) => b !== j) })));
   const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
   const save = async () => {
     if (rows.some((r) => r.sets.some((x) => [x.weight, x.reps].some((v) => v.trim() !== "" && !Number.isFinite(num(v)))))) { say("Weights and reps must be numbers."); return; }
     setBusy(true);
     try {
-      await api(`/api/coach/clients/${client.id}/log`, { note, sessions: [{ id: session.id, meso: session.meso, week: session.week, name: session.name, date: date || null, exercises: rows.map((r) => ({ letter: r.letter, exercise: r.exercise, sets: r.sets.map((x) => ({ weight: num(x.weight), reps: num(x.reps) })) })) }] });
+      await api(`/api/coach/clients/${client.id}/log`, { note, sessions: [{ id: session.id, meso: session.meso, week: session.week, name: session.name, date: date || null, exercises: rows.map((r) => ({ letter: r.letter, exercise: r.exercise, sets: r.sets.map((x) => ({ weight: num(x.weight), reps: num(x.reps), ...(x.warm ? { warm: true } : {}) })) })) }] });
       say("Log saved");
       await reload();
       onClose();
@@ -216,9 +221,10 @@ function LogEditor({ client, session, onClose, reload }: { client: ClientView; s
             <b>{r.letter} {r.exercise}</b>
             {r.sets.map((x, j) => (
               <div key={j} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-                <span className="faint small" style={{ minWidth: 44 }}>Set {j + 1}</span>
-                <input className="input" inputMode="decimal" aria-label={`${r.exercise} set ${j + 1} weight`} placeholder="kg" value={x.weight} onChange={(e) => cell(i, j, "weight", e.target.value)} />
-                <input className="input" inputMode="numeric" aria-label={`${r.exercise} set ${j + 1} reps`} placeholder="reps" value={x.reps} onChange={(e) => cell(i, j, "reps", e.target.value)} />
+                <span className="faint small" style={{ minWidth: 44 }}>{x.warm ? "Warm-up" : `Set ${r.sets.slice(0, j + 1).filter((q) => !q.warm).length}`}</span>
+                <input className="input" inputMode="decimal" aria-label={`${r.exercise} ${x.warm ? "warm-up" : "set"} ${j + 1} weight`} placeholder="kg" value={x.weight} onChange={(e) => cell(i, j, "weight", e.target.value)} />
+                <input className="input" inputMode="numeric" aria-label={`${r.exercise} ${x.warm ? "warm-up" : "set"} ${j + 1} reps`} placeholder="reps" value={x.reps} onChange={(e) => cell(i, j, "reps", e.target.value)} />
+                <button className="btn sm ghost" aria-pressed={!!x.warm} aria-label={`Set ${j + 1} of ${r.exercise} is a warm-up`} title="Warm-up: not counted as training" onClick={() => warmSet(i, j)}>W</button>
                 <button className="btn sm ghost" aria-label={`Remove set ${j + 1} of ${r.exercise}`} onClick={() => dropSet(i, j)}>Remove</button>
               </div>
             ))}
@@ -279,20 +285,20 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
   return (
     <div className="stack-lg">
       {live.map((s) => {
-        const ex = s.exercises.filter((e) => !e.skipped), total = ex.reduce((a, e) => a + e.sets.length, 0), done = ex.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
-        const cur = ex.find((e) => e.sets.some((x) => !x.done)), curSet = cur ? cur.sets.findIndex((x) => !x.done) : -1;
+        const ex = s.exercises.filter((e) => !e.skipped), total = ex.reduce((a, e) => a + working(e.sets).length, 0), done = ex.reduce((a, e) => a + working(e.sets).filter((x) => x.done).length, 0);
+        const cur = ex.find((e) => working(e.sets).some((x) => !x.done)), curSet = cur ? working(cur.sets).findIndex((x) => !x.done) : -1;
         return (
           <section key={s.id} className="panel stack" style={{ padding: 16 }} aria-label={`${s.name}, in progress`}>
             <div className="row between wrap"><h3>{s.name}</h3><span className="row" style={{ gap: 8 }}><span className="pill acc">Live</span><span className="pill">W{s.week}, {mins(s.started!)}</span></span></div>
             {s.kind === "timed"
               ? <p className="dim small">{(s.blocks ?? []).filter((b) => b.result).length} of {(s.blocks ?? []).length} blocks done</p>
               : <>
-                <div className="dim small">{done} of {total} sets done{cur ? `. Now: ${cur.exercise}, set ${curSet + 1} of ${cur.sets.length}` : ". Every set is ticked"}</div>
+                <div className="dim small">{done} of {total} sets done{cur ? `. Now: ${cur.exercise}, set ${curSet + 1} of ${working(cur.sets).length}` : ". Every set is ticked"}</div>
                 <div className="vol-track" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="Sets done" style={{ height: 6, borderRadius: 3, background: "var(--s3)", overflow: "hidden" }}><div style={{ width: `${total ? (done / total) * 100 : 0}%`, height: "100%", background: "var(--accent)", transition: "width .3s" }} /></div>
                 <table className="t"><tbody>{s.exercises.map((e) => (
                   <tr key={e.letter + e.exercise}>
                     <td>{e.exercise}{vtag(e)}{e.uni ? <span className="faint xs"> one side at a time</span> : null}{e.note && <div className="faint xs">{e.note}</div>}</td>
-                    <td className="num">{e.skipped ? <span className="faint">Skipped</span> : <>{setsLine(e.sets) || <span className="faint">-</span>} <span className="faint xs">{e.sets.filter((x) => x.done).length}/{e.sets.length}</span></>}</td>
+                    <td className="num">{e.skipped ? <span className="faint">Skipped</span> : <>{setsLine(e.sets) || <span className="faint">-</span>} <span className="faint xs">{working(e.sets).filter((x) => x.done).length}/{working(e.sets).length}</span></>}</td>
                   </tr>
                 ))}</tbody></table>
               </>}

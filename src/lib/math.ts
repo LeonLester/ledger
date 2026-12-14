@@ -9,7 +9,11 @@ export const defaultIncrement = (u: Unit) => (u === "lb" ? 5 : u === "pin" ? 0.5
 
 /** reps that count for a one-sided set: the weaker side, or the only side entered */
 export const sidesReps = (x: { l: number | null; r: number | null }) => { const v = [x.l, x.r].filter((n): n is number => n != null); return v.length ? Math.min(...v) : null; };
-export const worked = (s: SetLog) => s.reps != null && s.reps > 0;
+export const worked = (s: SetLog) => !s.warm && s.reps != null && s.reps > 0;
+/** the sets that count as training: everything except warm-ups. Warm-ups stay in the log, so use this for any calculation over sets. */
+export const working = (sets: SetLog[]) => sets.filter((s) => !s.warm);
+/** warm-up sets first, each group in its own order */
+export const warmFirst = (sets: SetLog[]) => [...sets.filter((s) => s.warm), ...working(sets)];
 
 /** A set with mini-sets (myo-reps, rest-pause), or one flagged as such before any mini-set is logged. */
 export const isMyo = (s: SetLog) => !!s.myoOn || (s.myo ?? []).some((n) => n > 0);

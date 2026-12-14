@@ -1,4 +1,5 @@
 import type { Session } from "../types";
+import { working } from "./math";
 
 /** What the notification bar shows while a session is running. Times are milliseconds since 1970. */
 export interface LiveNotice {
@@ -19,7 +20,7 @@ export function liveSession(sessions: Session[], openId: string | null, now: num
   for (const s of sessions) {
     if (s.status !== "active" || !s.started || now - s.started > LIVE_MAX_MS) continue;
     const open = s.id === openId;
-    const worked = s.kind === "timed" ? !!s.blocks?.some((b) => b.result) : s.exercises.some((e) => e.sets.some((x) => x.done));
+    const worked = s.kind === "timed" ? !!s.blocks?.some((b) => b.result) : s.exercises.some((e) => working(e.sets).some((x) => x.done));
     if (!open && !worked) continue;
     if (open) return s;
     if (!best || (s.started ?? 0) > (best.started ?? 0)) best = s;
@@ -31,10 +32,11 @@ export function liveSession(sessions: Session[], openId: string | null, now: num
 function where(s: Session): { text: string; done: number; total: number } {
   let done = 0, total = 0, text = "";
   for (const e of s.exercises) {
-    for (let i = 0; i < e.sets.length; i++) {
+    const sets = working(e.sets);
+    for (let i = 0; i < sets.length; i++) {
       total++;
-      if (e.sets[i].done) done++;
-      else if (!text) text = `${e.exercise}, set ${i + 1} of ${e.sets.length}`;
+      if (sets[i].done) done++;
+      else if (!text) text = `${e.exercise}, set ${i + 1} of ${sets.length}`;
     }
   }
   return { text, done, total };

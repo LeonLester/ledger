@@ -18,7 +18,8 @@ export function bwAt(bodyweight: BodyWeight[], date: string | null): number | nu
 }
 function rowsOf(e: ExLog, bw: number | null, onlyDone: boolean): { r: Row; i: number }[] {
   const out: { r: Row; i: number }[] = [];
-  e.sets.forEach((s, i) => {
+  e.sets.forEach((s, k) => {
+    const i = e.sets.slice(0, k).filter((q) => !q.warm).length; // the set's place among working sets, as the lifter numbers them
     if (!worked(s) || s.weight == null || (onlyDone && !s.done)) return;
     const w = kgLoad(e, s)!;
     if (w <= 0) return;

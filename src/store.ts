@@ -8,7 +8,7 @@ import { joinPrev, linkPrev, moveGroup, relabel, runs, setMuscleColors } from ".
 import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { activateProgram } from "./lib/activate";
 import { mergeBody, type BodyKey } from "./lib/body";
-import { defaultIncrement, isoDate, uid, worked } from "./lib/math";
+import { defaultIncrement, isoDate, uid, worked, working } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
 import { exHistory, lastLog, mesoNum, restFor } from "./lib/selectors";
@@ -459,7 +459,7 @@ export const useStore = create<State>((set, get) => ({
   addExercise(sessionId, name, link) {
     const { sessions, library } = get();
     const lg = lastLog(name, sessions);
-    const w = lg?.sets[0]?.weight ?? null;
+    const w = lg ? working(lg.sets)[0]?.weight ?? null : null;
     const next = sessions.map((s) => {
       if (s.id !== sessionId) return s;
       const variant = pickVariant(library[name], lg, get().settings.gym);
@@ -498,7 +498,7 @@ export const useStore = create<State>((set, get) => ({
     const { sessions, feedback, settings, adjustments } = get();
     const sess = sessions.find((s) => s.id === id)!;
     const cleaned: Session = { ...sess, status: "done", finished: Date.now(),
-      exercises: sess.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, done: s.done || worked(s) })) })).filter((e) => !e.skipped && e.sets.some(worked)) };
+      exercises: sess.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, done: s.done || (s.reps ?? 0) > 0 })) })).filter((e) => !e.skipped && e.sets.some(worked)) };
     const rows: Feedback[] = Object.entries(fb).map(([muscle, v]) => ({
       id: `${id}:${muscle}`, athleteId: settings.athleteId, sessionId: id, meso: sess.meso, week: sess.week, muscle,
       pump: v.pump, workload: v.workload, soreness: null, delta: null, state: "pending" as const,

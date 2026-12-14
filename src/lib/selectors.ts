@@ -1,6 +1,6 @@
 import type { ExLog, Session } from "../types";
 import type { SetLog } from "../types";
-import { fmtW, setCredit, workedSets, type MyoCfg } from "./math";
+import { fmtW, setCredit, worked, working, workedSets, type MyoCfg } from "./math";
 
 const SPLIT = ["Upper 2", "Upper A (Mon)", "Upper 1 (Mon)", "Legs 1", "Lower 1", "Upper 3", "Legs 2", "Lower 2", "Upper 1", "Upper A", "Misc"];
 export const mesoNum = (id: string) => Number(id.replace(/\D/g, "")) || 0;
@@ -41,10 +41,11 @@ export function repsLabel(s: SetLog) {
 }
 /** the sets logged so far for a coach watching: 60x8 60x7, one-sided sets as 20xL8/R9 */
 export function setsLine(sets: SetLog[]) {
-  return sets.filter((s) => s.reps != null && s.reps > 0).map((s) => `${fmtW(s.weight) || "bw"}x${s.sides ? `${s.sides.l ?? "-"}/${s.sides.r ?? "-"}` : repsText(s)}`).join(" ");
+  return sets.filter(worked).map((s) => `${fmtW(s.weight) || "bw"}x${s.sides ? `${s.sides.l ?? "-"}/${s.sides.r ?? "-"}` : repsText(s)}`).join(" ");
 }
-/** every set of an exercise in one line, same-weight sets share the weight: 12x12,10,7+3+2 or 60x8,8 62.5x6 */
-export function setsSummary(sets: SetLog[]) {
+/** the working sets of an exercise in one line, same-weight sets share the weight: 12x12,10,7+3+2 or 60x8,8 62.5x6 */
+export function setsSummary(all: SetLog[]) {
+  const sets = working(all);
   if (!sets.some((s) => s.reps != null)) return "";
   const groups: { w: number | null; reps: string[] }[] = [];
   for (const s of sets) {

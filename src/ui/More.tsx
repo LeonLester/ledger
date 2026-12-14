@@ -7,8 +7,8 @@ import { sessionDate, sortSessions } from "../lib/selectors";
 import { DecBox, Fold, IntBox, MODE_NAMES, ModeMenu, Seg, useView } from "./common";
 import { SamplePicker } from "./Samples";
 import { FitNotesImport } from "./FitNotesImport";
-import { ImportData } from "./ImportData";
 import { DEFAULT_WARM, E1RM_LABEL, E1RM_TEXT, SCORE_LABEL, checkFormula, est1rm, parseWarm, warmText, compile, type E1rmKey, type ScoreKey } from "../lib/formulas";
+import { working } from "../lib/math";
 import { api } from "../api";
 import { LINK_PAGE, connectMealcost, disconnectMealcost, syncMealcost, useMealcost } from "../mealcost";
 import { joinCoach, logout, syncNow, useSync } from "../sync";
@@ -178,13 +178,13 @@ export function More() {
 
   const exportFitnotes = () => {
     const rows = ["Date,Exercise,Category,Weight (kg),Reps,Distance,Distance Unit,Time,Comment"];
-    for (const { s, d } of dated) { if (!d) continue; for (const e of s.exercises) for (const x of e.sets) { if (x.weight == null || !x.reps) continue;
+    for (const { s, d } of dated) { if (!d) continue; for (const e of s.exercises) for (const x of e.sets) { if (x.warm || x.weight == null || !x.reps) continue;
       const kg = e.unit === "lb" ? x.weight * 0.45359 : x.weight; rows.push([d, csv(e.exercise), csv(muscleOf(e.exercise)), kg.toFixed(2), x.reps + x.myo.reduce((a, b) => a + b, 0), "", "", "", csv(`${s.name} W${s.week}${e.unit === "pin" ? " pin" : ""}${x.rir != null ? ` RIR${x.rir}` : ""}`)].join(",")); } }
     save("ledger-fitnotes.csv", rows.join("\n"), "text/csv");
   };
   const exportCsv = () => {
-    const rows = ["meso,week,session,date,letter,exercise,muscle,set,weight,unit,reps,myo,rir,e1rm_kg"];
-    for (const { s, d } of dated) for (const e of s.exercises) e.sets.forEach((x, i) => rows.push([s.meso, s.week, csv(s.name), d ?? "", e.letter, csv(e.exercise), csv(muscleOf(e.exercise)), i + 1, x.weight ?? "", e.unit ?? "kg", x.reps ?? "", csv(x.myo.join("+")), x.rir ?? "", x.weight && x.reps && e.unit !== "pin" ? est1rm(e.unit === "lb" ? x.weight * 0.45359 : x.weight, x.reps).toFixed(1) : ""].join(",")));
+    const rows = ["meso,week,session,date,letter,exercise,muscle,set,warmup,weight,unit,reps,myo,rir,e1rm_kg"];
+    for (const { s, d } of dated) for (const e of s.exercises) e.sets.forEach((x, i) => rows.push([s.meso, s.week, csv(s.name), d ?? "", e.letter, csv(e.exercise), csv(muscleOf(e.exercise)), x.warm ? "" : working(e.sets.slice(0, i + 1)).length, x.warm ? 1 : "", x.weight ?? "", e.unit ?? "kg", x.reps ?? "", csv(x.myo.join("+")), x.rir ?? "", x.weight && x.reps && !x.warm && e.unit !== "pin" ? est1rm(e.unit === "lb" ? x.weight * 0.45359 : x.weight, x.reps).toFixed(1) : ""].join(",")));
     save("ledger-log.csv", rows.join("\n"), "text/csv");
   };
 
@@ -261,8 +261,6 @@ export function More() {
         {samples && <SamplePicker onClose={() => setSamples(false)} />}
         <button className="btn danger" style={{ justifySelf: "start" }} onClick={() => confirm("Erase all your data, on this device and in your account? Back up first if you want to keep it.") && st.resetAll()}>Erase all data</button>
       </section>
-
-      <ImportData />
 
       <Fold title="Mealcost" hint="Read your weigh-ins from Mealcost"><MealcostLink /></Fold>
 

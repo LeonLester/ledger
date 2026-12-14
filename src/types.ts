@@ -14,6 +14,8 @@ export interface PlanItem {
   filler?: boolean;
   /** powerlifting: lift whose training max the percentages refer to */
   lift?: LiftKey; pct?: number; scheme?: SetScheme[]; desc?: string;
+  /** whole seconds to pause at the bottom of each rep, 1 to 30; absent when none */
+  pause?: number;
   /** a coach's form or demo video for this exercise, shown to the lifter on the exercise */
   link?: string;
   /** the variation of this exercise the session starts on (id in the exercise's variants), for example low bar; empty means the last one used */
@@ -27,7 +29,7 @@ export interface Meso {
   /** the date week 1 starts, which places the plan on the calendar */ start?: string;
 }
 
-export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; done?: boolean; tr?: number | null; amrap?: boolean;
+export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; /** a warm-up set: it is kept in the log but never counts as volume, a record, an estimate or a basis for progression */ warm?: boolean; done?: boolean; tr?: number | null; amrap?: boolean;
   /** one-sided exercise: reps of the left and right side. `reps` then holds the weaker side, so records and volume stay safe */ sides?: { l: number | null; r: number | null }; /** which side was done first */ first?: "L" | "R" }
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
