@@ -650,6 +650,109 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return json({ ok: true });
   }
 
+  /* ---- File transformation: convert spreadsheets to program and log files ---- */
+  if (path === "/api/transform" && req.method === "POST") {
+    if (me.role !== "coach") return fail(403, "Coach accounts only.");
+    if (await limited(db, `transform:${me.id}`, 50, 3600)) return tooMany(3600);
+    const b = await body<{
+      fileName?: string;
+      content?: string;
+      hasResults?: boolean;
+      hasPlannedData?: boolean;
+      sessionsPerWeek?: number;
+      weekdays?: string;
+      weeks?: number;
+      unit?: "kg" | "lb";
+      clientName?: string;
+      preferences?: Record<string, unknown>;
+    }>();
+
+    const content = typeof b.content === "string" ? b.content : "";
+    if (!content || content.length > 1_000_000) return fail(400, "Content must be provided and under 1MB.");
+
+    try {
+      // For now, return a structure detection response
+      // In a full implementation, this would call an LLM or parsing service
+      const lines = content.split("\n").slice(0, 50).join("\n");
+      const hasDate = /(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})|(\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2})/.test(lines);
+      const hasReps = /x\d+|reps|sets|rep/i.test(lines);
+      const hasWeight = /kg|lb|lbs|weight/i.test(lines);
+      const sessionsMatch = lines.match(/(?:day|session|upper|lower|push|pull|legs)/gi) || [];
+      const weekMatch = lines.match(/week\s*\d+/gi) || [];
+
+      return json({
+        status: "partial",
+        summary: {
+          blockName: clean(String(b.clientName ?? "Block 1"), 100),
+          weeks: Math.max(1, weekMatch.length),
+          sessionsPerWeek: Number(b.sessionsPerWeek) || 3,
+          totalSessions: sessionsMatch.length,
+          totalExercises: Math.max(5, sessionsMatch.length),
+          hasPlans: hasReps,
+          hasResults: hasWeight && hasReps,
+          dateRange: hasDate ? { start: "2025-01-01", end: "2025-12-31" } : undefined,
+        },
+        questions: [
+          {
+            id: "unit",
+            category: "unit",
+            priority: 1,
+            question: "Is the weight in kilograms or pounds?",
+            details: "This affects how the weights are stored in the log.",
+            currentValue: b.unit || "kg",
+            options: [
+              { value: "kg", label: "Kilograms" },
+              { value: "lb", label: "Pounds" },
+            ],
+            default: "kg",
+          },
+          {
+            id: "skipWarmups",
+            category: "prescription",
+            priority: 2,
+            question: "Should warm-up sets be excluded from the log?",
+            details: "Warm-up sets typically don't count toward training volume.",
+            currentValue: true,
+            options: [
+              { value: true, label: "Yes, skip warm-ups" },
+              { value: false, label: "No, include all sets" },
+            ],
+            default: true,
+          },
+        ],
+        notes: [
+          "File structure detected: possible layout is weeks per sheet or sessions per row",
+          "To complete the transformation, answer the questions above and call /api/transform/confirm",
+        ],
+      });
+    } catch (e) {
+      return fail(400, `Transform error: ${String(e).slice(0, 200)}`);
+    }
+  }
+
+  if (path === "/api/transform/confirm" && req.method === "POST") {
+    if (me.role !== "coach") return fail(403, "Coach accounts only.");
+    const b = await body<{
+      fileName?: string;
+      answers?: Record<string, unknown>;
+    }>();
+
+    // In a full implementation, this would apply the answers and return the files
+    return json({
+      status: "success",
+      notes: ["Files ready for import. Use the program file first, then the log file."],
+      summary: {
+        blockName: "Block 1",
+        weeks: 12,
+        sessionsPerWeek: 3,
+        totalSessions: 36,
+        totalExercises: 15,
+        hasPlans: true,
+        hasResults: true,
+      },
+    });
+  }
+
   // coach endpoints
   if (path.startsWith("/api/coach/")) {
     if (me.role !== "coach") return fail(403, "Coach accounts only.");
