@@ -40,7 +40,8 @@ export function sessionPrs(
     const hist: Row[] = [];
     for (const p of prior) {
       const bw = bwAt(bodyweight, sessionDate(p, ctx.mesoStart, ctx.split));
-      for (const x of p.exercises) if (x.exercise === e.exercise) hist.push(...rowsOf(x, bw, false).map((q) => q.r));
+      // a record is against the same variation (or sets logged before it had variations): a low bar squat is not compared with high bar ones
+      for (const x of p.exercises) if (x.exercise === e.exercise && (e.variant === undefined || x.variant === undefined || x.variant === e.variant)) hist.push(...rowsOf(x, bw, false).map((q) => q.r));
     }
     if (!hist.length) return;
     const unit = e.unit === "lb" ? "lb" : e.unit === "pin" ? "pin" : "kg";

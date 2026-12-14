@@ -68,5 +68,7 @@ export function pickVariant(def: ExerciseDef | undefined, last: { variant?: stri
   if (last?.variant && here.some((v) => v.id === last.variant)) return last.variant;
   return here.length === 1 ? here[0].id : undefined;
 }
+/** the short tag shown after an exercise name in logs and charts: "Low bar", "Smith machine" */
+export const variantTag = (def: ExerciseDef | undefined, id: string | undefined) => variantOf(def, id)?.machine ?? "";
 /** short text for a variant: "Smith machine, Hammer Strength, Main gym, left one" */
 export const variantText = (v: MachineVariant) => [v.machine, v.brand, v.gym, v.label].filter(Boolean).join(", ");

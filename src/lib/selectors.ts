@@ -13,19 +13,20 @@ export const orderKey = (s: Pick<Session, "meso" | "week" | "name" | "started"> 
 export const sortSessions = (xs: Session[]) => [...xs].sort((a, b) => orderKey(a) - orderKey(b));
 
 /** the most recent earlier log of an exercise with real working sets */
-export function lastLog(exercise: string, sessions: Session[], before?: Session): ExLog | null {
+/** `variant`, when given, keeps only logs of that variation, so a low bar squat is compared with the last low bar squat */
+export function lastLog(exercise: string, sessions: Session[], before?: Session, variant?: string): ExLog | null {
   const pool = sortSessions(sessions.filter((s) => s.status === "done" || s.id !== before?.id)).filter((s) => !before || orderKey(s) < orderKey(before));
   for (let i = pool.length - 1; i >= 0; i--) {
-    const e = pool[i].exercises.find((x) => x.exercise === exercise && workedSets(x).length > 0);
+    const e = pool[i].exercises.find((x) => x.exercise === exercise && (variant === undefined || x.variant === variant) && workedSets(x).length > 0);
     if (e) return e;
   }
   return null;
 }
 /** every earlier worked log of an exercise, newest first */
-export function exHistory(exercise: string, sessions: Session[], before?: Session): ExLog[] {
+export function exHistory(exercise: string, sessions: Session[], before?: Session, variant?: string): ExLog[] {
   const pool = sortSessions(sessions.filter((s) => s.status === "done" || s.id !== before?.id)).filter((s) => !before || orderKey(s) < orderKey(before));
   const out: ExLog[] = [];
-  for (let i = pool.length - 1; i >= 0; i--) { const e = pool[i].exercises.find((x) => x.exercise === exercise && workedSets(x).length > 0); if (e) out.push(e); }
+  for (let i = pool.length - 1; i >= 0; i--) { const e = pool[i].exercises.find((x) => x.exercise === exercise && (variant === undefined || x.variant === variant) && workedSets(x).length > 0); if (e) out.push(e); }
   return out;
 }
 export function repsText(s: { reps: number | null; myo: number[] }) {

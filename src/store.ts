@@ -13,6 +13,7 @@ import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
 import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
 import { exHistory, lastLog, mesoNum, restFor } from "./lib/selectors";
 import { pickVariant, withVariant } from "./lib/mech";
+import { mergeVariants, type MergePart, type MergeResult } from "./lib/variants";
 import { CAT, LIFT_NAME } from "./data/catalog";
 import { sampleYear } from "./data/sampleYear";
 import { buildFitNotes, parseFitNotes, FN_MESO, FN_PREFIX, type FnSummary } from "./lib/fitnotes";
@@ -93,6 +94,8 @@ interface State {
   /** seconds of rest after each set for the whole session, or undefined to use the app setting */
   setSessionRest(sessionId: string, sec: number | undefined): void;
   removeExercise(name: string): void;
+  /** fold library exercises into one with variations; returns an undo that puts everything back */
+  mergeVariations(base: string, parts: MergePart[]): { counts: MergeResult["counts"]; undo: () => Promise<void> };
   renameExercise(from: string, to: string): boolean;
   finishSession(id: string, fb: Record<string, { pump: number; workload: number }>): void;
   reopenSession(id: string): void;
@@ -331,16 +334,20 @@ export const useStore = create<State>((set, get) => ({
       const def = library[it.exercise];
       const tm = it.lift ? tms[it.lift] : undefined;
       const wFor = (pct: number) => (tm ? Math.round((tm * pct) / 2.5) * 2.5 : null);
+      // the plan can pin a variation; otherwise carry on with the one used last time
+      const variant = it.variant && def?.variants?.some((v) => v.id === it.variant) ? it.variant : pickVariant(def, lastLog(it.exercise, sessions), settings.gym);
+      // targets come from the last time this same variation was trained, else from any
+      const lastV = (variant ? lastLog(it.exercise, sessions, undefined, variant) : null) ?? lastLog(it.exercise, sessions);
+      const histV = variant ? exHistory(it.exercise, sessions, undefined, variant) : [];
       let sets: SetLog[];
       if (it.scheme) {
         sets = it.scheme.map((sc) => ({ weight: wFor(sc.pct), reps: null, myo: [], tr: sc.reps, amrap: !!sc.amrap }));
       } else {
-        const tgt = suggestTarget(it, lastLog(it.exercise, sessions), def, exHistory(it.exercise, sessions));
+        const tgt = suggestTarget(it, lastV, def, histV.length ? histV : exHistory(it.exercise, sessions));
         const w = it.pct != null && tm ? wFor(it.pct) : tgt.weight;
         const n = Math.max(1, tgt.sets ?? it.sets);
         sets = Array.from({ length: n }, (_, j) => ({ weight: tgt.perSet?.[j]?.weight ?? w, reps: null, myo: [], ...(tgt.amrapLast ? { tr: tgt.reps, amrap: j === n - 1 } : {}) }));
       }
-      const variant = pickVariant(def, lastLog(it.exercise, sessions), settings.gym);
       return { letter: it.letter, exercise: it.exercise, ...(it.filler ? { filler: true } : {}), ...(def?.uni ? { uni: true } : {}), ...(variant ? { variant } : {}), unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise, variant) };
     });
     const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name, date: isoDate(new Date()), status: "active", exercises, started: Date.now() };
@@ -427,6 +434,19 @@ export const useStore = create<State>((set, get) => ({
   setSessionRest(sessionId, sec) {
     const sessions = get().sessions.map((x) => { if (x.id !== sessionId) return x; const n = { ...x, rest: sec }; persistSession(n); return n; });
     set({ sessions });
+  },
+  mergeVariations(base, parts) {
+    const before = { library: get().library, mesos: get().mesos, sessions: get().sessions };
+    const r = mergeVariants(before.library, before.mesos, before.sessions, base, parts);
+    const changed = <T,>(a: T[], b: T[]) => b.filter((x, i) => x !== a[i]);
+    const apply = async (to: typeof before, from: typeof before) => {
+      set({ library: to.library, mesos: to.mesos, sessions: to.sessions });
+      await db.kv.put({ key: "library", value: to.library });
+      await db.mesos.bulkPut(changed(from.mesos, to.mesos) as unknown as Parameters<typeof db.mesos.bulkPut>[0]);
+      await db.sessions.bulkPut(changed(from.sessions, to.sessions));
+    };
+    void apply(r, before);
+    return { counts: r.counts, undo: () => apply(before, r) };
   },
   removeExercise(name) {
     const library = { ...get().library }; delete library[name];

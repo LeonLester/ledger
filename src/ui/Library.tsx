@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ProgKind } from "../types";
 import { PROG_INFO } from "../lib/progression";
-import { Copy, Palette, Plus, Trash2, Wand2, X } from "lucide-react";
+import { Copy, Layers, Palette, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useStore } from "../store";
 import { muscleColor } from "../lib/groups";
 import { suggestContrib } from "../lib/muscles";
@@ -11,6 +11,7 @@ import type { ExerciseDef, MechSpec, Unit } from "../types";
 import { DecBox, Seg, Sheet } from "./common";
 import { LeverCurves, LeverVideoTool } from "./LeverVideo";
 import { VariantList } from "./Machines";
+import { MergeVariations } from "./MergeVariations";
 import { distFit, extraLoad, r1, trueRes } from "../lib/mech";
 
 const SHARES = [0.25, 0.33, 0.5, 0.75, 1];
@@ -62,6 +63,7 @@ export function Library() {
   const [muscle, setMuscle] = useState("all");
   const [edit, setEdit] = useState<string | "new" | null>(null);
   const [colouring, setColouring] = useState<string | null>(null);
+  const [merging, setMerging] = useState(false);
   const desk = useDesktop();
   const muscles = useMemo(() => [...new Set(Object.values(library).flatMap((d) => [d.muscle, ...Object.keys(d.contrib ?? {})]))].sort(), [library]);
   const primaries = useMemo(() => [...new Set(Object.values(library).map((d) => d.muscle))].sort(), [library]);
@@ -124,7 +126,9 @@ export function Library() {
       <div className="item">
         <span className="faint xs">{count} exercises. A ? marks a guessed muscle.</span>
         <button className="btn sm" onClick={() => say(`Added contributors to ${suggestAllContrib()} exercises`)}><Wand2 size={16} /> Suggest contributors</button>
+        <button className="btn sm" onClick={() => setMerging(true)}><Layers size={16} /> Merge into variations</button>
       </div>
+      {merging && <MergeVariations onClose={() => setMerging(false)} />}
       {colouring && <MuscleColour muscle={colouring} onClose={() => setColouring(null)} />}
       {edit && <ExerciseEditor key={edit} name={edit === "new" ? null : edit} muscles={muscles} onClose={() => setEdit(null)} onDuplicate={(n) => setEdit(n)} />}
     </section>

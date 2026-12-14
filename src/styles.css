@@ -729,3 +729,10 @@ select.lib-cell { appearance: none; cursor: pointer; }
 .lib-hits { display: block; width: 100%; min-height: 44px; padding: 8px; text-align: left; color: var(--dim); font-size: .8rem; line-height: 1.3; overflow-wrap: anywhere; }
 .lib-hits:hover { background: var(--s2); color: var(--text); }
 tr.lib-edit { cursor: default; }
+
+/* variations of one exercise: low bar, high bar, a machine */
+.vchip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; margin-right: 6px; border-radius: 999px; border: 1px dashed var(--line-strong); background: transparent; color: var(--dim); font: inherit; font-size: .76rem; font-weight: 600; cursor: pointer; vertical-align: middle; }
+.vchip.on { border-style: solid; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--accent-soft); color: var(--accent); }
+.vchip:hover { border-color: var(--accent); }
+.vtag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); color: var(--accent); font-size: .72rem; font-weight: 600; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
+.vnote { margin: 2px 0 6px; }

@@ -15,6 +15,8 @@ export const MACHINES: Record<string, string[]> = {
   "Assisted machine": ["Life Fitness", "Technogym", "Matrix", "Cybex", "Precor", "Gym80", "Nautilus"],
 };
 export const MACHINE_NAMES = Object.keys(MACHINES);
+/** ways to do the same lift that are not a machine: bar position, grip, stance, tempo */
+export const STYLE_NAMES = ["High bar", "Low bar", "Safety bar", "Front rack", "Pause", "Tempo", "Close grip", "Wide grip", "Neutral grip", "Underhand", "Overhand", "Sumo", "Conventional", "Deficit", "Single leg", "Single arm"];
 /** every brand above, for a machine that is not in the list */
 export const ALL_BRANDS = [...new Set(Object.values(MACHINES).flat())].sort();
 /** things people set up on a machine, offered as names for a setting */

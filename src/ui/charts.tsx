@@ -1,6 +1,18 @@
 export const COLORS = ["var(--accent)", "var(--grn)", "var(--yel)", "var(--red)", "#b36bff", "#2ec4d6"];
 
-export type Series = { name: string; color: string; unit: string; pts: { x: number; y: number; label: string }[] };
+/** the shape of a point tells the variation apart when one line mixes several (high bar, low bar) */
+export type Series = { name: string; color: string; unit: string; pts: { x: number; y: number; label: string; /** index into MARKS */ mark?: number; /** variation name for the tooltip */ tag?: string }[] };
+export const MARKS = ["circle", "diamond", "square", "triangle", "cross"] as const;
+/** one point marker: hollow, or filled for the latest */
+export function Mark({ kind, x, y, r, color, filled, children }: { kind: number; x: number; y: number; r: number; color: string; filled: boolean; children?: React.ReactNode }) {
+  const common = { fill: filled ? color : "var(--bg)", stroke: color, strokeWidth: 2 };
+  const k = MARKS[kind % MARKS.length];
+  if (k === "diamond") return <polygon points={`${x},${y - r * 1.3} ${x + r * 1.3},${y} ${x},${y + r * 1.3} ${x - r * 1.3},${y}`} {...common}>{children}</polygon>;
+  if (k === "square") return <rect x={x - r} y={y - r} width={r * 2} height={r * 2} {...common}>{children}</rect>;
+  if (k === "triangle") return <polygon points={`${x},${y - r * 1.3} ${x + r * 1.2},${y + r} ${x - r * 1.2},${y + r}`} {...common}>{children}</polygon>;
+  if (k === "cross") return <path d={`M${x - r} ${y - r}L${x + r} ${y + r}M${x + r} ${y - r}L${x - r} ${y + r}`} fill="none" stroke={color} strokeWidth={filled ? 3 : 2} strokeLinecap="round">{children}</path>;
+  return <circle cx={x} cy={y} r={r} {...common}>{children}</circle>;
+}
 
 export function MultiChart({ series, xKind, xLabel, height = 220 }: { series: Series[]; xKind: "date" | "session"; xLabel: (x: number) => string; height?: number }) {
   const W = 640, H = height, pad = { l: 44, r: 12, t: 12, b: 28 };
@@ -22,7 +34,7 @@ export function MultiChart({ series, xKind, xLabel, height = 220 }: { series: Se
       {series.map((s) => s.pts.length > 0 && (
         <g key={s.name}>
           <path d={s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ")} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-          {s.pts.map((p, i) => <circle key={i} cx={X(p.x)} cy={Y(p.y)} r={i === s.pts.length - 1 ? 5 : 3} fill={i === s.pts.length - 1 ? s.color : "var(--bg)"} stroke={s.color} strokeWidth="2"><title>{`${s.name}, ${p.label}: ${p.y.toFixed(1)} ${s.unit}`}</title></circle>)}
+          {s.pts.map((p, i) => <Mark key={i} kind={p.mark ?? 0} x={X(p.x)} y={Y(p.y)} r={i === s.pts.length - 1 ? 5 : 3} color={s.color} filled={i === s.pts.length - 1}><title>{`${s.name}${p.tag ? `, ${p.tag}` : ""}, ${p.label}: ${p.y.toFixed(1)} ${s.unit}`}</title></Mark>)}
         </g>
       ))}
     </svg>

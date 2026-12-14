@@ -3,7 +3,7 @@ import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, Arrow
 import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { summarize } from "../lib/lever";
-import { extraLoad, pickVariant, r1, resFit, trueRes, variantOf, variantText, weightFor, withVariant } from "../lib/mech";
+import { extraLoad, pickVariant, r1, resFit, trueRes, variantOf, weightFor, withVariant } from "../lib/mech";
 import { useStore } from "../store";
 import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
@@ -134,8 +134,13 @@ export function SessionView({ id }: { id: string }) {
     const from = resFit(withVariant(d, ex.variant), xOld), to = resFit(withVariant(d, vid), xNew), inc = d?.increment ?? 2.5;
     const match = converter(from, to, xOld, xNew, inc);
     const matched = (from || to) && ex.sets.some((s) => s.weight != null && !s.done);
-    updateEx(id, i, (x) => ({ ...x, variant: vid, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(ex.exercise, vid), sets: matched ? x.sets.map((s) => (s.done ? s : { ...s, weight: match(s.weight) })) : x.sets }));
-    if (matched) st.say("Weights matched to the same true resistance");
+    // a variation trained before starts from its own last weights; a new one from the same true resistance
+    const prev = vid ? lastLog(ex.exercise, sessions, sess, vid) : null;
+    const prevW = (k: number) => prev?.sets[k]?.weight ?? prev?.sets[prev.sets.length - 1]?.weight ?? null;
+    updateEx(id, i, (x) => ({ ...x, variant: vid, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(ex.exercise, vid),
+      sets: prev ? x.sets.map((s, k) => (s.done ? s : { ...s, weight: prevW(k) ?? s.weight })) : matched ? x.sets.map((s) => (s.done ? s : { ...s, weight: match(s.weight) })) : x.sets }));
+    if (prev) st.say(`Weights from your last ${variantOf(d, vid)?.machine ?? "session"}`);
+    else if (matched) st.say("Weights matched to the same true resistance");
   };
   /** one side at a time: remembered for the exercise, so the next session starts that way */
   const setUni = (i: number, on: boolean) => {
@@ -219,12 +224,14 @@ export function SessionView({ id }: { id: string }) {
 
       {sess.exercises.map((ex, i) => {
         const item = plan?.items.find((p) => p.letter === ex.letter && p.exercise === ex.exercise) ?? plan?.items.find((p) => p.exercise === ex.exercise) ?? plan?.items[i];
-        const last = lastLog(ex.exercise, sessions, sess);
+        // compare with the last time the same variation was trained, else with the last of any
+        const lastSame = ex.variant ? lastLog(ex.exercise, sessions, sess, ex.variant) : null;
+        const last = lastSame ?? lastLog(ex.exercise, sessions, sess);
         const def = library[ex.exercise];
         const vr = variantOf(def, ex.variant);
         const setupNow = ex.setup ?? vr?.setup ?? def?.setup ?? [];
         const xl = extraLoad(ex), fit = resFit(withVariant(def, ex.variant), xl);
-        const tgt = item ? suggestTarget(item, last, def, exHistory(ex.exercise, sessions, sess)) : null;
+        const tgt = item ? suggestTarget(item, last, def, (ex.variant && exHistory(ex.exercise, sessions, sess, ex.variant).length ? exHistory(ex.exercise, sessions, sess, ex.variant) : exHistory(ex.exercise, sessions, sess))) : null;
         const inc = def?.increment ?? defaultIncrement(ex.unit ?? "kg");
         const unit = ex.unit ?? "kg";
         const prevSets = last ? last.sets : [];
@@ -254,11 +261,11 @@ export function SessionView({ id }: { id: string }) {
             <div className="ex-head">
               <button type="button" className="ex-toggle" aria-expanded={!shut} aria-label={`${shut ? "Open" : "Fold"} ${ex.exercise}`} onClick={() => setFold({ ...fold, [exKey(ex)]: !shut })}>
                 <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
-                <span className="ex-name">{ex.exercise}</span>
+                <span className="ex-name">{ex.exercise}{vr && <span className="vtag">{vr.machine}</span>}</span>
                 {shut && <span className="ex-sum num dim xs">{ex.skipped ? "Skipped" : <>{setsSummary(ex.sets) || `${ex.sets.length} sets`}{doneN < ex.sets.length && doneN > 0 ? `, ${doneN}/${ex.sets.length} done` : ""}</>}</span>}
                 {shut ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
               </button>
-              {!shut && <div className="ex-sub dim xs"><span><span className="mus">{muscleOf(ex.exercise)}</span>{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
+              {!shut && <div className="ex-sub dim xs"><span>{(vr || !readOnly) && <button type="button" className={`vchip ${vr ? "on" : ""}`} aria-label={`Variation of ${ex.exercise}: ${vr?.machine ?? "none"}`} onClick={() => setMenu({ i, kind: "machine" })}>{vr ? vr.machine : def?.variants?.length ? "Choose variation" : "Variation"}</button>}<span className="mus">{muscleOf(ex.exercise)}</span>{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr && [vr.brand, vr.gym, vr.label].some(Boolean) ? `, ${[vr.brand, vr.gym, vr.label].filter(Boolean).join(", ")}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
                 {(demo || reviews.length > 0) && <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color="var(--accent)" /></button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
@@ -291,6 +298,7 @@ export function SessionView({ id }: { id: string }) {
                 <span className="faint">{tgt.note}</span>
               </div>
             )}
+            {ex.variant && last && !lastSame && <p className="faint xs vnote">No {vr?.machine ?? "variation"} logged yet. Last is from {variantOf(def, last.variant)?.machine ?? "an earlier session"}.</p>}
             <div className="sets">
               <div className={`set head ${fit ? "tr" : ""}`}><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>
               {ex.sets.map((s, j) => {
@@ -355,7 +363,7 @@ export function SessionView({ id }: { id: string }) {
               ];
               const more: { icon: typeof Flame; label: string; on?: boolean; show: boolean; kind: NonNullable<typeof menu>["kind"] }[] = [
                 { icon: Timer, label: "Rest time", on: ex.rest != null || def?.rest != null, show: true, kind: "rest" },
-                { icon: Cog, label: "Machine and settings", on: !!vr || setupNow.length > 0, show: !!(def?.variants?.length || def?.setup?.length || vr || !readOnly), kind: "machine" },
+                { icon: Cog, label: "Variation and settings", on: !!vr || setupNow.length > 0, show: !!(def?.variants?.length || def?.setup?.length || vr || !readOnly), kind: "machine" },
                 { icon: Ruler, label: "Machine mechanical advantage", on: !!def?.lever, show: showAdv, kind: "lever" },
                 { icon: Video, label: "Technique and bar path", on: !!(ex.tech || ex.paths?.length), show: showAdv, kind: "tech" },
               ];

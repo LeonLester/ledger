@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useStore } from "../store";
-import { ALL_BRANDS, MACHINES, MACHINE_NAMES, SETUP_NAMES } from "../data/machines";
+import { ALL_BRANDS, MACHINES, MACHINE_NAMES, SETUP_NAMES, STYLE_NAMES } from "../data/machines";
 import { variantText } from "../lib/mech";
 import type { ExerciseDef, MachineVariant, SetupItem } from "../types";
 import { Combo, DecBox, Sheet } from "./common";
@@ -47,7 +47,7 @@ export function VariantEditor({ exercise, variant, onClose, onSaved }: { exercis
   const brands = f.machine && MACHINES[f.machine]?.length ? MACHINES[f.machine] : ALL_BRANDS;
   const save = () => {
     if (!def) return;
-    if (!f.machine.trim()) { say("Name the machine, for example Smith machine"); return; }
+    if (!f.machine.trim()) { say("Name the variation, for example Low bar"); return; }
     const v: MachineVariant = {
       id: variant?.id ?? newId(), machine: f.machine.trim(),
       ...(f.brand.trim() ? { brand: f.brand.trim() } : {}), ...(f.gym.trim() ? { gym: f.gym.trim() } : {}), ...(f.label.trim() ? { label: f.label.trim() } : {}), ...(f.note.trim() ? { note: f.note.trim() } : {}),
@@ -56,21 +56,21 @@ export function VariantEditor({ exercise, variant, onClose, onSaved }: { exercis
     };
     const list = def.variants ?? [];
     setExercise(exercise, { variants: variant ? list.map((x) => (x.id === v.id ? v : x)) : [...list, v] });
-    say(variant ? "Machine saved" : `${variantText(v)} added`); onSaved?.(v.id); onClose();
+    say(variant ? "Variation saved" : `${variantText(v)} added`); onSaved?.(v.id); onClose();
   };
   return (
-    <Sheet title={variant ? "Edit machine" : `New machine for ${exercise}`} onClose={onClose}>
+    <Sheet title={variant ? "Edit variation" : `New variation for ${exercise}`} onClose={onClose}>
       <div className="stack">
-        <label className="field"><span>Machine</span><Combo names={MACHINE_NAMES} label="Machine" placeholder="Smith machine, Leg press, Hack squat" value={f.machine} onPick={(v) => setF({ ...f, machine: v })} max={12} /></label>
+        <label className="field"><span>Variation</span><Combo names={[...STYLE_NAMES, ...MACHINE_NAMES]} label="Variation" placeholder="Low bar, Smith machine, Wide grip" value={f.machine} onPick={(v) => setF({ ...f, machine: v })} max={12} /></label>
         <label className="field"><span>Brand (optional)</span><Combo names={brands} label="Brand" placeholder="Hammer Strength, Life Fitness" value={f.brand} onPick={(v) => setF({ ...f, brand: v })} max={12} /></label>
         <label className="field"><span>Gym (optional)</span><Combo names={gyms} label="Gym" placeholder="Main gym" value={f.gym} onPick={(v) => setF({ ...f, gym: v })} /></label>
         <label className="field"><span>Which one (optional)</span><input className="input" aria-label="Which one" placeholder="Left Smith, more friction" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></label>
-        <label className="field"><span>Notes on this machine</span><textarea className="input" style={{ minHeight: 72, padding: 8 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Bar feels heavier, stiff pin, shaky seat" /></label>
+        <label className="field"><span>Notes on this variation</span><textarea className="input" style={{ minHeight: 72, padding: 8 }} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Bar feels heavier, stiff pin, shaky seat" /></label>
         <div className="stack" style={{ gap: 8 }}>
           <b>Settings to set up each time</b>
           <SetupRows items={setup} onCommit={setSetup} />
         </div>
-        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span className="small">This machine counts load differently than {exercise}</span></label>
+        <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span className="small">This variation counts load differently than {exercise}</span></label>
         {own && (
           <div className="stack" style={{ gap: 8 }}>
             <label className="field"><span>Bodyweight counts as</span>
@@ -83,7 +83,7 @@ export function VariantEditor({ exercise, variant, onClose, onSaved }: { exercis
             <p className="faint xs">Smith calf raise: bodyweight counts, 100% of it, and the bar weight goes in the weight box. Leg press calf raise: bodyweight counts nothing, add the sled weight and the rise over travel. Leave the distances empty for a 1:1 machine. Switching machines in a session converts your weights to the same true resistance.</p>
           </div>
         )}
-        <button className="btn primary" onClick={save}>Save machine</button>
+        <button className="btn primary" onClick={save}>Save variation</button>
       </div>
     </Sheet>
   );
@@ -98,9 +98,9 @@ export function VariantList({ exercise }: { exercise: string }) {
   const list = def.variants ?? [];
   return (
     <div className="stack" style={{ gap: 8 }}>
-      <div className="row between"><b>Machines and gyms</b><button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button></div>
-      <p className="faint xs">Some exercises work on more than one machine: a calf raise on a Smith machine or a leg press, or on the left Smith in your main gym that has more friction. Add each one, with its brand, settings and how it counts load. All of them share one history.</p>
-      {list.length === 0 && <p className="dim small">No machines yet.</p>}
+      <div className="row between"><b>Variations</b><button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button></div>
+      <p className="faint xs">One exercise, done in different ways: high bar and low bar squat, or a calf raise on a Smith machine or a leg press. Add each way here. Every set stays under this exercise, tagged with the variation, and records and last-time weights compare like with like.</p>
+      {list.length === 0 && <p className="dim small">No variations yet.</p>}
       {list.map((v) => (
         <div key={v.id} className="row between" style={{ gap: 8, padding: "6px 0", borderTop: "1px solid var(--line)" }}>
           <div style={{ minWidth: 0 }}><div className="small"><b>{variantText(v)}</b></div>{(v.setup?.length || v.note) ? <div className="faint xs">{[...(v.setup ?? []).map((x) => `${x.k} ${x.v}`), v.note].filter(Boolean).join(", ")}</div> : null}</div>
@@ -130,11 +130,11 @@ export function MachineSheet({ exercise, current, setup, onPick, onSetup, onClos
   const sorted = [...all].sort((a, b) => Number(!!gym && b.gym === gym) - Number(!!gym && a.gym === gym));
   const cur = all.find((v) => v.id === current);
   return (
-    <Sheet title={`Machine: ${exercise}`} onClose={onClose}>
+    <Sheet title={`Variation: ${exercise}`} onClose={onClose}>
       <div className="stack">
         <label className="field"><span>Gym you are in</span><Combo names={gyms} label="Gym you are in" placeholder="Main gym" value={gym ?? ""} onPick={(v) => setSettings({ gym: v.trim() ? v : undefined })} /></label>
         <div className="list">
-          <button className="sess-row" aria-pressed={!current} onClick={() => { onPick(undefined); }}><div><div className="ex-name" style={{ fontSize: "1.1rem" }}>No machine chosen</div><div className="dim small">Uses the exercise's own load maths</div></div>{!current && <span className="pill ok">In use</span>}</button>
+          <button className="sess-row" aria-pressed={!current} onClick={() => { onPick(undefined); }}><div><div className="ex-name" style={{ fontSize: "1.1rem" }}>None chosen</div><div className="dim small">Uses the exercise's own load maths</div></div>{!current && <span className="pill ok">In use</span>}</button>
           {sorted.map((v) => (
             <button key={v.id} className="sess-row" aria-pressed={v.id === current} onClick={() => onPick(v.id)}>
               <div><div className="ex-name" style={{ fontSize: "1.1rem" }}>{variantText(v)}</div>
@@ -143,11 +143,11 @@ export function MachineSheet({ exercise, current, setup, onPick, onSetup, onClos
             </button>
           ))}
         </div>
-        <button className="btn" style={{ justifySelf: "start" }} onClick={() => setAdding(true)}><Plus size={16} /> Add a machine</button>
+        <button className="btn" style={{ justifySelf: "start" }} onClick={() => setAdding(true)}><Plus size={16} /> Add a variation</button>
         <div className="stack" style={{ gap: 8 }}>
           <b>Settings used today{cur ? ` on ${variantText(cur)}` : ""}</b>
           <SetupRows key={current ?? "none"} items={setup} onCommit={onSetup} />
-          <p className="faint xs">They are saved with this session and come back next time you pick this machine.</p>
+          <p className="faint xs">They are saved with this session and come back next time you pick this variation.</p>
         </div>
         <button className="btn primary" onClick={onClose}>Done</button>
       </div>

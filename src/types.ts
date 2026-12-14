@@ -16,6 +16,8 @@ export interface PlanItem {
   lift?: LiftKey; pct?: number; scheme?: SetScheme[]; desc?: string;
   /** a coach's form or demo video for this exercise, shown to the lifter on the exercise */
   link?: string;
+  /** the variation of this exercise the session starts on (id in the exercise's variants), for example low bar; empty means the last one used */
+  variant?: string;
 }
 export interface PlanSession { name: string; items: PlanItem[]; /** a follow-along video for the whole session, set by the coach */ video?: string }
 export interface PlanWeek { week: number; sessions: PlanSession[]; /** set when the weekday layout differs from week to week */ split?: { day: string; session: string; emphasis: string }[] }

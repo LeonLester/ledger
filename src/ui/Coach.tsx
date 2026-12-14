@@ -14,6 +14,7 @@ import { HOME } from "../native";
 import { useStore } from "../store";
 import { mesoLabel, setsLine } from "../lib/selectors";
 import { LIVE_MAX_MS } from "../lib/liveNotice";
+import { variantTag } from "../lib/mech";
 import { useSync } from "../sync";
 import { useViewing, type ClientView } from "../lib/view";
 import { sortSessions } from "../lib/selectors";
@@ -238,6 +239,9 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
   const say = useStore((s) => s.say);
   const sessions = sortSessions(((client.data.sessions ?? []) as Session[]).filter((s) => s.status === "done")).reverse().slice(0, 30);
   const [now, setNow] = useState(Date.now());
+  // the client's own library names their variations: low bar, Smith machine
+  const lib = ((client.data.kv ?? []).find((r) => r.__id === "library")?.value ?? {}) as Record<string, import("../types").ExerciseDef>;
+  const vtag = (e: { exercise: string; variant?: string }) => { const t = e.variant ? variantTag(lib[e.exercise], e.variant) : ""; return t ? <span className="vtag">{t}</span> : null; };
   const live = ((client.data.sessions ?? []) as Session[]).filter((s) => s.status === "active" && s.started && now - s.started < LIVE_MAX_MS).sort((a, b) => (b.started ?? 0) - (a.started ?? 0));
   useEffect(() => { if (!live.length) return; const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, [live.length]);
   const fb = (client.data.feedback ?? []) as { sessionId: string; muscle: string; pump: number; workload: number; soreness: number | null }[];
@@ -287,7 +291,7 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
                 <div className="vol-track" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="Sets done" style={{ height: 6, borderRadius: 3, background: "var(--s3)", overflow: "hidden" }}><div style={{ width: `${total ? (done / total) * 100 : 0}%`, height: "100%", background: "var(--accent)", transition: "width .3s" }} /></div>
                 <table className="t"><tbody>{s.exercises.map((e) => (
                   <tr key={e.letter + e.exercise}>
-                    <td>{e.exercise}{e.uni ? <span className="faint xs"> one side at a time</span> : null}{e.note && <div className="faint xs">{e.note}</div>}</td>
+                    <td>{e.exercise}{vtag(e)}{e.uni ? <span className="faint xs"> one side at a time</span> : null}{e.note && <div className="faint xs">{e.note}</div>}</td>
                     <td className="num">{e.skipped ? <span className="faint">Skipped</span> : <>{setsLine(e.sets) || <span className="faint">-</span>} <span className="faint xs">{e.sets.filter((x) => x.done).length}/{e.sets.length}</span></>}</td>
                   </tr>
                 ))}</tbody></table>
@@ -313,7 +317,7 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
           <div className="row between wrap"><h3>{s.name}</h3><span className="pill">M{s.meso.slice(1)} W{s.week}{s.date ? `, ${s.date}` : ""}</span></div>
           {s.kind !== "timed" && <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setEditing(s)}>Edit sets</button>}
           {s.kind === "timed" && s.blocks && <table className="t"><tbody>{s.blocks.map((b) => <tr key={b.id}><td>{b.name}</td><td className="num">{b.result ? resultLine(b.result): "not done"}</td></tr>)}</tbody></table>}
-          <table className="t"><tbody>{s.exercises.filter((e) => workedSets(e).length).map((e) => <tr key={e.letter + e.exercise}><td>{e.exercise}{e.note && <div className="faint xs">{e.note}</div>}</td><td className="num">{setsText(e)}</td></tr>)}</tbody></table>
+          <table className="t"><tbody>{s.exercises.filter((e) => workedSets(e).length).map((e) => <tr key={e.letter + e.exercise}><td>{e.exercise}{vtag(e)}{e.note && <div className="faint xs">{e.note}</div>}</td><td className="num">{setsText(e)}</td></tr>)}</tbody></table>
           {fb.filter((f) => f.sessionId === s.id).length > 0 && <div className="row wrap" style={{ gap: 8 }}>{fb.filter((f) => f.sessionId === s.id).map((f) => <span key={f.muscle} className="pill">{f.muscle}: pump {pumpLabels[f.pump]?.toLowerCase()}{f.soreness != null ? `, soreness ${f.soreness}` : ""}</span>)}</div>}
           {client.comments.filter((c) => c.sessionId === s.id).slice().reverse().map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="row between" style={{ gap: 8 }}><div className="faint xs">{c.fromClient ? client.name : "You"}, {new Date(c.created).toLocaleDateString("en-GB")}</div>{!c.fromClient && <button className="linkbtn" onClick={() => void del(c.id)}>Delete</button>}</div>{c.body}</div>)}
           {box(s.id)}
