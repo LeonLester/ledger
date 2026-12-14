@@ -7,6 +7,7 @@ import { sessionDate, sortSessions } from "../lib/selectors";
 import { DecBox, Fold, IntBox, MODE_NAMES, ModeMenu, Seg, useView } from "./common";
 import { SamplePicker } from "./Samples";
 import { FitNotesImport } from "./FitNotesImport";
+import { ImportData } from "./ImportData";
 import { DEFAULT_WARM, E1RM_LABEL, E1RM_TEXT, SCORE_LABEL, checkFormula, est1rm, parseWarm, warmText, compile, type E1rmKey, type ScoreKey } from "../lib/formulas";
 import { api } from "../api";
 import { LINK_PAGE, connectMealcost, disconnectMealcost, syncMealcost, useMealcost } from "../mealcost";
@@ -260,6 +261,8 @@ export function More() {
         {samples && <SamplePicker onClose={() => setSamples(false)} />}
         <button className="btn danger" style={{ justifySelf: "start" }} onClick={() => confirm("Erase all your data, on this device and in your account? Back up first if you want to keep it.") && st.resetAll()}>Erase all data</button>
       </section>
+
+      <ImportData />
 
       <Fold title="Mealcost" hint="Read your weigh-ins from Mealcost"><MealcostLink /></Fold>
 
