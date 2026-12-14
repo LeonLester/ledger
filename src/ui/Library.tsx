@@ -1,7 +1,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import type { ProgKind } from "../types";
 import { PROG_INFO } from "../lib/progression";
-import { Copy, Plus, Trash2, Wand2, X } from "lucide-react";
+import { Copy, Palette, Plus, Trash2, Wand2, X } from "lucide-react";
 import { useStore } from "../store";
 import { muscleColor } from "../lib/groups";
 import { suggestContrib } from "../lib/muscles";
@@ -18,12 +18,32 @@ const BW_SHARES = [0, 0.25, 0.33, 0.5, 0.65, 0.75, 0.9, 1];
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const num = (t: string) => { const n = Number(t.replace(",", ".")); return Number.isFinite(n) ? n : 0; };
 
+const SWATCHES = ["#f4b183", "#ffd966", "#a9d18e", "#8fd3c8", "#9dc3e6", "#8ea8ff", "#c9a0dc", "#f7a8c4", "#ef8a80", "#bfbfbf"];
+/** Picks the colour every exercise of one muscle group is drawn with: swatches, any colour, or back to the default. */
+function MuscleColour({ muscle, onClose }: { muscle: string; onClose: () => void }) {
+  const { settings, setSettings } = useStore();
+  const now = muscleColor(muscle), mine = settings.muscleColors?.[muscle];
+  const put = (c: string | undefined) => { const next = { ...(settings.muscleColors ?? {}) }; if (c) next[muscle] = c; else delete next[muscle]; setSettings({ muscleColors: Object.keys(next).length ? next : undefined }); };
+  return (
+    <Sheet title={`Colour: ${muscle}`} onClose={onClose}>
+      <p className="dim small">Every exercise with {muscle} as its primary muscle uses this colour in the library, the logger and the plan.</p>
+      <div className="row wrap" style={{ gap: 10 }} role="radiogroup" aria-label="Colour">
+        {SWATCHES.map((c) => <button key={c} role="radio" aria-checked={now.toLowerCase() === c} aria-label={c} onClick={() => put(c)} style={{ width: 40, height: 40, borderRadius: 8, background: c, border: now.toLowerCase() === c ? "3px solid var(--text)" : "1px solid var(--line)" }} />)}
+      </div>
+      <label className="field"><span>Any colour</span><input type="color" aria-label="Pick any colour" value={/^#[0-9a-f]{6}$/i.test(now) ? now : "#d5a6bd"} onChange={(e) => put(e.target.value)} style={{ width: 64, height: 40, padding: 0, background: "none", border: "1px solid var(--line)", borderRadius: 8 }} /></label>
+      {mine && <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => put(undefined)}>Use the default colour</button>}
+      <button className="btn primary" onClick={onClose}>Done</button>
+    </Sheet>
+  );
+}
+
 /** The exercise library: one row per exercise, grouped by the muscle that limits it. Tap a row to edit everything about it. */
 export function Library() {
   const { library, suggestAllContrib, say } = useStore();
   const [q, setQ] = useState("");
   const [muscle, setMuscle] = useState("all");
   const [edit, setEdit] = useState<string | "new" | null>(null);
+  const [colouring, setColouring] = useState<string | null>(null);
   const muscles = useMemo(() => [...new Set(Object.values(library).flatMap((d) => [d.muscle, ...Object.keys(d.contrib ?? {})]))].sort(), [library]);
   const primaries = useMemo(() => [...new Set(Object.values(library).map((d) => d.muscle))].sort(), [library]);
   const groups = useMemo(() => {
@@ -37,7 +57,7 @@ export function Library() {
   }, [library, q, muscle]);
   const count = groups.reduce((a, [, l]) => a + l.length, 0);
   const hits = (d: ExerciseDef) => Object.entries(d.contrib ?? {}).map(([m, f]) => `${m} ${pct(f)}`).join(", ");
-  const extras = (d: ExerciseDef) => [d.bwf ? `+${pct(d.bwf)} BW` : "", d.base ? `base ${d.base} kg` : ""].filter(Boolean).join(", ");
+  const extras = (d: ExerciseDef) => [d.uni ? "one side" : "", d.bwf ? `+${pct(d.bwf)} BW` : "", d.base ? `base ${d.base} kg` : ""].filter(Boolean).join(", ");
   return (
     <section className="panel stack" style={{ padding: 10 }}>
       <div className="row between"><h3>Exercise library</h3><button className="btn sm" onClick={() => setEdit("new")}><Plus size={16} /> Add</button></div>
@@ -53,7 +73,7 @@ export function Library() {
           <thead><tr><th className="lib-n">Exercise</th><th>Also hits</th><th>Load</th></tr></thead>
           <tbody>
             {groups.map(([m, list]) => [
-              <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={3}><span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span></td></tr>,
+              <tr key={`h-${m}`} className="lib-h" style={{ "--mc": muscleColor(m) } as CSSProperties}><td colSpan={3}><span className="sw" /><b>{m}</b> <span className="faint xs">{list.length}</span> <button className="btn ghost icon sm" style={{ verticalAlign: "middle" }} aria-label={`Change the colour of ${m}`} title="Change colour" onClick={() => setColouring(m)}><Palette size={15} /></button></td></tr>,
               ...list.map((d) => (
                 <tr key={d.name} className="lib-row" style={{ "--mc": muscleColor(d.muscle) } as CSSProperties} onClick={() => setEdit(d.name)}>
                   <td className="lib-n"><button className="lib-open" aria-label={`Edit ${d.name}`}>{d.name}{d.guessed && <span className="pill warn" style={{ marginLeft: 8 }}>?</span>}</button></td>
@@ -70,6 +90,7 @@ export function Library() {
         <span className="faint xs">{count} exercises. A ? marks a guessed muscle.</span>
         <button className="btn sm" onClick={() => say(`Added contributors to ${suggestAllContrib()} exercises`)}><Wand2 size={16} /> Suggest contributors</button>
       </div>
+      {colouring && <MuscleColour muscle={colouring} onClose={() => setColouring(null)} />}
       {edit && <ExerciseEditor key={edit} name={edit === "new" ? null : edit} muscles={muscles} onClose={() => setEdit(null)} onDuplicate={(n) => setEdit(n)} />}
     </section>
   );
@@ -80,7 +101,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
   const def = name ? library[name] : undefined;
   const [f, setF] = useState({
     name: def?.name ?? initialName ?? "", muscle: def?.muscle ?? "", unit: (def?.unit ?? "kg") as Unit, step: String(def?.increment ?? 2.5),
-    bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "",
+    bwf: def?.bwf ?? 0, base: def?.base ? String(def.base) : "", note: def?.note ?? "", rirType: def?.rirType ?? "", uni: !!def?.uni,
   });
   const [pg, setPg] = useState<{ kind: ProgKind; hold: number; step: number | null; maxSets: number | null; pct: number; ref: number | null; per: number }>({ kind: def?.prog?.kind ?? "double", hold: def?.prog?.hold ?? 3, step: def?.prog?.step ?? null, maxSets: def?.prog?.maxSets ?? null, pct: def?.prog?.pct ?? 75, ref: def?.prog?.ref ?? null, per: def?.prog?.pctPerRep ?? 1 });
   const [mode, setMode] = useState<"none" | "dist" | "arm">(def?.ma ? def.ma.kind ?? "dist" : def?.lever ? "arm" : "none");
@@ -105,7 +126,7 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
     const contrib = Object.fromEntries(rows.filter((r) => r.m.trim() && r.m.trim() !== f.muscle.trim() && r.f > 0).map((r) => [r.m.trim(), r.f]));
     setExercise(key, {
       muscle: f.muscle.trim(), unit: f.unit, increment: num(f.step) || defaultIncrement(f.unit),
-      contrib: Object.keys(contrib).length ? contrib : undefined, bwf: f.bwf || undefined, base: num(f.base) || undefined, note: f.note.trim() || undefined, rirType: f.rirType || undefined,
+      contrib: Object.keys(contrib).length ? contrib : undefined, bwf: f.bwf || undefined, base: num(f.base) || undefined, note: f.note.trim() || undefined, rirType: f.rirType || undefined, uni: f.uni || undefined,
       ma: mode !== "none" && distFit(ma) ? { dxVer: ma.dxVer, dx: ma.dx, kind: mode, ...(meas && meas.dxVer === ma.dxVer && meas.dx === ma.dx ? { prof: meas.prof, joints: meas.joints, at: meas.at } : {}) } : undefined,
       lever: undefined,
       prog: pg.kind === "double" ? undefined : { kind: pg.kind, ...(pg.kind === "step" ? { hold: pg.hold, step: pg.step ?? undefined } : {}), ...(pg.kind === "triple" && pg.maxSets ? { maxSets: pg.maxSets } : {}), ...(pg.kind === "amrap" ? { pctPerRep: pg.per } : {}), ...(pg.kind === "pct" ? { pct: pg.pct, ref: pg.ref ?? undefined } : {}) },
@@ -133,6 +154,10 @@ export function ExerciseEditor({ name, muscles, onClose, initialName, onSaved, o
           <button className="btn sm" style={{ justifySelf: "start" }} onClick={() => setRows([...rows, { m: "", f: 0.5 }])}><Plus size={16} /> Add muscle</button>
         </div>
 
+        <div className="field"><span>Sides</span>
+          <Seg full value={f.uni ? "uni" : "both"} label="Sides" options={[{ v: "both" as const, label: "Both together" }, { v: "uni" as const, label: "One side at a time" }]} onChange={(v) => setF({ ...f, uni: v === "uni" })} />
+          <span className="faint xs">One side at a time logs the reps of the left and the right side for each set, and which side went first. Single-arm rows and split squats are examples.</span>
+        </div>
         <label className="field"><span>Default RIR type</span><select className="input" value={f.rirType} onChange={(e) => setF({ ...f, rirType: e.target.value })}><option value="">None</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.start} to {t.end})</option>)}</select></label>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <label className="field" style={{ width: 90 }}><span>Unit</span><select className="input" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value as Unit })}><option>kg</option><option>lb</option><option>pin</option></select></label>

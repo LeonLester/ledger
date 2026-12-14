@@ -53,7 +53,7 @@ export function ClientCalendar({ client, reload }: { client: ClientView; reload:
   const row = (e: CoachEvent) => (
     <div key={e.id} className="row between" style={{ gap: 8, alignItems: "flex-start", opacity: lastDate(e) < today ? 0.55 : 1 }}>
       <div style={{ minWidth: 0 }}>
-        <div><b>{e.title}</b></div>
+        <div><b><span className="kdot rec" aria-hidden="true" />{e.title}</b></div>
         <div className="dim small">{dayText(e.date)}{e.time ? ` at ${e.time}` : ", all day"}{e.count > 1 ? `, ${repeatText(e)}` : ""}{e.link ? `, link to ${hostOf(e.link)}` : ""}</div>
         {e.body && <div className="faint xs" style={{ overflowWrap: "anywhere" }}>{e.body}</div>}
       </div>

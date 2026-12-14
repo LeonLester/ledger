@@ -43,12 +43,12 @@ function WeightCell({ value, placeholder, label, text, onChange }: { value: numb
     onChange={(e) => { const v = e.target.value; if (!/^-?\d*[.,]?\d*$/.test(v)) return; setT(v); const n = Number(v.replace(",", ".")); onChange(v === "" ? null : Number.isFinite(n) && !/^-?[.,]?$/.test(v) ? n : value); }} />;
 }
 
-function EffCell({ rir, rpe, placeholder, label, onChange }: { rir: number | null | undefined; rpe: boolean; placeholder: string; label: string; onChange: (v: number | null) => void }) {
+function EffCell({ rir, rpe, placeholder, label, tone, onChange }: { rir: number | null | undefined; rpe: boolean; placeholder: string; label: string; tone?: string; onChange: (v: number | null) => void }) {
   const show = rir == null ? "" : String(rpe ? 10 - rir : rir);
   const parse = (t: string) => (t === "" ? null : rpe ? 10 - Number(t) : Number(t));
   const [t, setT] = useState(show);
   useEffect(() => { if (parse(t) !== (rir ?? null)) setT(show); /* eslint-disable-next-line */ }, [rir, rpe]);
-  return <input className="cell" inputMode="decimal" aria-label={label} placeholder={placeholder} value={t}
+  return <input className={`cell ${tone ?? ""}`} inputMode="decimal" aria-label={label} placeholder={placeholder} value={t}
     onChange={(e) => { const v = e.target.value.replace(",", "."); setT(v); if (v === "" || (/^\d+(\.\d?)?$/.test(v) && !v.endsWith("."))) onChange(parse(v)); }} />;
 }
 
@@ -211,7 +211,7 @@ export function SessionView({ id }: { id: string }) {
           {needSoreness.map((f) => (
             <div key={f.id} className="fb-row">
               <b>{f.muscle}</b>
-              <Seg full value={-1} label={`${f.muscle} soreness`} options={sorenessLabels.map((l, v) => ({ v, label: l.replace("Healed just in time", "Just healed").replace("Never sore", "None").replace("Healed early", "Early") }))} onChange={(v) => st.setSoreness(f.id, v)} />
+              <Seg full tone={(v) => (v === 0 ? "blu" : v === 3 ? "red" : "grn")} value={-1} label={`${f.muscle} soreness`} options={sorenessLabels.map((l, v) => ({ v, label: l.replace("Healed just in time", "Just healed").replace("Never sore", "None").replace("Healed early", "Early") }))} onChange={(v) => st.setSoreness(f.id, v)} />
             </div>
           ))}
         </Fold></div>
@@ -258,7 +258,7 @@ export function SessionView({ id }: { id: string }) {
                 {shut && <span className="ex-sum num dim xs">{ex.skipped ? "Skipped" : <>{setsSummary(ex.sets) || `${ex.sets.length} sets`}{doneN < ex.sets.length && doneN > 0 ? `, ${doneN}/${ex.sets.length} done` : ""}</>}</span>}
                 {shut ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
               </button>
-              {!shut && <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
+              {!shut && <div className="ex-sub dim xs"><span><span className="mus">{muscleOf(ex.exercise)}</span>{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
                 {(demo || reviews.length > 0) && <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color="var(--accent)" /></button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
@@ -298,7 +298,7 @@ export function SessionView({ id }: { id: string }) {
                 const rirClass = s.rir == null ? "" : s.rir <= 0 ? "rir-1" : s.rir === 1 ? "rir-2" : s.rir === 2 ? "rir-3" : "rir-4";
                 return (
                   <div key={j} className="set-block">
-                  <div className={`set ${fit ? "tr" : ""} ${s.done ? "done" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
+                  <div className={`set ${fit ? "tr" : ""} ${s.done ? "done" : ""} ${!readOnly && g.size === 1 && !ex.skipped && j === ex.sets.findIndex((q) => !q.done) ? "up" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
                     <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`Set ${j + 1} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly || !!ex.uni}
                       onClick={() => patchSet(i, j, isMyo(s) ? { myoOn: false, myo: [] } : { myoOn: true })}>{isMyo(s) ? "M" : j + 1}</button>
                     <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${p.sides ? `${p.sides.l ?? "-"}/${p.sides.r ?? "-"}` : repsText(p)}` : "-"}</span>
@@ -306,7 +306,7 @@ export function SessionView({ id }: { id: string }) {
                     {fit && <WeightCell value={s.weight == null ? null : r1(trueRes(fit, s.weight, xl))} text={false} label={`Set ${j + 1} true resistance`} placeholder="-" onChange={(v) => patchSet(i, j, { weight: v == null ? null : Math.round(weightFor(fit, v, xl) * 10) / 10 })} />}
                     {ex.uni ? <input className="cell num" readOnly aria-label={`Set ${j + 1} reps, both sides`} placeholder="L / R" value={s.sides ? repsLabel(s) : ""} />
                     : <RepsCell s={s} placeholder={s.tr ? `${s.tr}${s.amrap ? "+" : ""}` : item?.repLo ? String(item.repLo) : "0"} onChange={(v) => patchSet(i, j, v)} />}
-                    <EffCell rir={s.rir} rpe={rpeMode} label={`Set ${j + 1} ${rpeMode ? "RPE" : "reps in reserve"}`} placeholder={ex.rir != null ? String(rpeMode ? 10 - ex.rir : ex.rir) : "-"} onChange={(v) => patchSet(i, j, { rir: v })} />
+                    <EffCell rir={s.rir} rpe={rpeMode} tone={rirClass} label={`Set ${j + 1} ${rpeMode ? "RPE" : "reps in reserve"}`} placeholder={ex.rir != null ? String(rpeMode ? 10 - ex.rir : ex.rir) : "-"} onChange={(v) => patchSet(i, j, { rir: v })} />
                     <button className={`disc ${rirClass}`} aria-pressed={!!s.done} aria-label={`Set ${j + 1} done`} onClick={() => toggleSet(id, i, j)}>
                       {s.done ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}
                     </button>
@@ -334,7 +334,7 @@ export function SessionView({ id }: { id: string }) {
                 );
               })}
             </div>
-            {prs.filter((p) => p.ex === i).map((p) => <div key={p.kind} className="pr"><span className="pill ok">{PR_LABEL[p.kind]}</span><span className="small">Set {p.set + 1}: {p.text}</span></div>)}
+            {prs.filter((p) => p.ex === i).map((p) => <div key={p.kind} className="pr"><span className="pill rec">{PR_LABEL[p.kind]}</span><span className="small">Set {p.set + 1}: {p.text}</span></div>)}
             <div className="addset">
               <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: [...e.sets, { weight: e.sets[e.sets.length - 1]?.weight ?? null, reps: null, myo: [] }] }))}><Plus size={16} /> Add set</button>
               {ex.sets.length > 1 && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}><Minus size={16} /> Remove set</button>}
@@ -484,15 +484,15 @@ function FinishSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const prs = sessionPrs(sess, sessions, bodyweight, { mesoStart: settings.mesoStart, split }, false);
   return (
     <Sheet title="Finish session" onClose={onClose}>
-      {prs.length > 0 && <div className="stack"><h3>Records this session</h3>{prs.map((p) => <div key={p.exercise + p.kind} className="row between wrap"><span><b>{p.exercise}</b><div className="faint xs">Set {p.set + 1}: {p.text}</div></span><span className="pill ok">{PR_LABEL[p.kind]}</span></div>)}</div>}
+      {prs.length > 0 && <div className="stack"><h3>Records this session</h3>{prs.map((p) => <div key={p.exercise + p.kind} className="row between wrap"><span><b>{p.exercise}</b><div className="faint xs">Set {p.set + 1}: {p.text}</div></span><span className="pill rec">{PR_LABEL[p.kind]}</span></div>)}</div>}
       {muscles.length > 0 && <Fold title="Pump and workload" hint={muscles.map((m) => `${m}: ${pumpLabels[fb[m].pump].toLowerCase()}`).join(", ")} open>
       <p className="dim small">Rate each muscle you trained. Soreness is asked next time you train it, then the app suggests set changes.</p>
       {muscles.map((m) => (
         <div className="fb-row" key={m}>
           <b>{m}</b>
           <div className="stack" style={{ gap: 8 }}>
-            <div className="field"><span>Pump</span><Seg full value={fb[m].pump} label={`${m} pump`} options={pumpLabels.map((l, v) => ({ v, label: l }))} onChange={(v) => setFb({ ...fb, [m]: { ...fb[m], pump: v } })} /></div>
-            <div className="field"><span>Workload</span><Seg full value={fb[m].workload} label={`${m} workload`} options={workloadLabels.map((l, v) => ({ v, label: l }))} onChange={(v) => setFb({ ...fb, [m]: { ...fb[m], workload: v } })} /></div>
+            <div className="field"><span>Pump</span><Seg full tone={(v) => (v === 0 ? "yel" : "grn")} value={fb[m].pump} label={`${m} pump`} options={pumpLabels.map((l, v) => ({ v, label: l }))} onChange={(v) => setFb({ ...fb, [m]: { ...fb[m], pump: v } })} /></div>
+            <div className="field"><span>Workload</span><Seg full tone={(v) => (v === 0 ? "blu" : v === 1 ? "grn" : "red")} value={fb[m].workload} label={`${m} workload`} options={workloadLabels.map((l, v) => ({ v, label: l }))} onChange={(v) => setFb({ ...fb, [m]: { ...fb[m], workload: v } })} /></div>
           </div>
         </div>
       ))}

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { muscleColor } from "../lib/groups";
 import { ChevronLeft, ChevronRight, Check, Plus } from "lucide-react";
 import { useStore } from "../store";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
@@ -96,14 +97,16 @@ export function Train() {
           const id = `${meso.id}w${week}-${p.name}`;
           const state = doneIds.has(id) ? "done" : activeIds.has(id) ? "active" : "todo";
           const sets = p.items.reduce((a, i) => a + i.sets, 0);
+          const mus = [...new Set(p.items.map((i) => muscleOf(i.exercise)))].slice(0, 4);
           return (
-            <button key={p.name} className="sess-row" onClick={() => startSession(week, p.name)}>
+            <button key={p.name} className="sess-row has-tile" onClick={() => startSession(week, p.name)}>
+              <span className="sess-tile" aria-hidden="true">{mus.map((m) => <i key={m} style={{ "--mc": muscleColor(m) } as CSSProperties} />)}</span>
               <div>
                 <div className="name">{p.name}</div>
                 <div className="dim small">{p.items.length} exercises, {sets} sets{emph(p.name) ? `, focus: ${emph(p.name)}` : ""}{dateOf(p.name) ? `, ${dateOf(p.name)}` : ""}</div>
               </div>
               <div className="row">
-                {isToday(p.name) && state !== "done" && <span className="pill acc">Today</span>}
+                {isToday(p.name) && state !== "done" && <span className="pill solid">Today</span>}
                 {p.name === markNext && state === "todo" && <span className="pill acc">Next up</span>}
                 {state !== "done" && replaced.has(p.name) ? <span className="pill">Replaced</span> : state === "done" ? <span className="pill ok"><Check size={14} /> Logged</span> : state === "active" ? <span className="pill acc">In progress</span> : <span className="sess-state" aria-label="Not started" />}
               </div>

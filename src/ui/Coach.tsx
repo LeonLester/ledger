@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { muscleColor } from "../lib/groups";
 import { isoDate } from "../lib/math";
 import { resultLine } from "../lib/cardio";
 import { watch } from "../live";
@@ -11,7 +12,8 @@ import { EXPERIENCE, type Intake } from "./Account";
 import { api } from "../api";
 import { HOME } from "../native";
 import { useStore } from "../store";
-import { mesoLabel } from "../lib/selectors";
+import { mesoLabel, setsLine } from "../lib/selectors";
+import { LIVE_MAX_MS } from "../lib/liveNotice";
 import { useSync } from "../sync";
 import { useViewing, type ClientView } from "../lib/view";
 import { sortSessions } from "../lib/selectors";
@@ -25,8 +27,13 @@ import { setsText } from "../lib/sheet";
 import { ProgramBuilder, evenSplit } from "./Builder";
 import { pumpLabels } from "../lib/progression";
 
-interface Row { id: string; name: string; email: string; sessions: number; lastSync: number | null; lastDone: number | null; week: number; archived: boolean; flags: { kind: "bad" | "warn" | "acc"; text: string }[]; attention: number }
+interface Row { id: string; name: string; email: string; sessions: number; lastSync: number | null; lastDone: number | null; week: number; archived: boolean; flags: { kind: "bad" | "warn" | "acc"; text: string }[]; attention: number; live?: boolean }
 const ago = (t: number | null) => { if (!t) return "never"; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+
+/** a steady colour per client, taken from the muscle palette so it matches the rest of the app */
+const AVATARS = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings"];
+const avatarColor = (id: string) => muscleColor(AVATARS[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AVATARS.length]);
+const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
 
 const OPEN_KEY = "ledger.coachOpen", TAB_KEY = "ledger.coachTab";
 type ClientTab = "log" | "progress" | "sheet" | "program" | "form" | "reminders" | "notes" | "profile" | "assign";
@@ -68,13 +75,14 @@ export function Coach() {
       {rows && rows.some((c) => c.attention > 0 && !c.archived) && <p className="faint xs" style={{ marginBottom: -12 }}>Clients who need you come first.</p>}
       <section className="panel list">
         {rows?.filter((c) => !c.archived).map((c) => (
-          <button key={c.id} className="sess-row" onClick={() => setOpen(c.id)}>
+          <button key={c.id} className="sess-row has-tile" onClick={() => setOpen(c.id)}>
+            <span className="avatar" style={{ "--mc": avatarColor(c.id) } as CSSProperties} aria-hidden="true">{initials(c.name)}</span>
             <div>
               <div className="name">{c.name}</div>
               <div className="dim small">{c.week} this week, {c.sessions} logged{c.lastDone ? `, last ${ago(c.lastDone)}` : ""}</div>
               {c.flags.length > 0 && <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>{c.flags.map((f) => <span key={f.text} className={`pill ${f.kind === "bad" ? "bad" : f.kind === "warn" ? "warn" : "acc"}`}>{f.text}</span>)}</div>}
             </div>
-            {c.flags.length === 0 && <span className="pill ok">On track</span>}
+            {c.live ? <span className="pill live"><i className="live-dot" aria-hidden="true" />Live</span> : c.flags.length === 0 ? <span className="pill ok">On track</span> : null}
           </button>
         ))}
         {rows && rows.filter((c) => !c.archived).length === 0 && <div className="empty">No clients yet. Share your coach code or invite link.</div>}
@@ -229,6 +237,9 @@ function LogEditor({ client, session, onClose, reload }: { client: ClientView; s
 function ClientLog({ client, reload }: { client: ClientView; reload: () => Promise<void> }) {
   const say = useStore((s) => s.say);
   const sessions = sortSessions(((client.data.sessions ?? []) as Session[]).filter((s) => s.status === "done")).reverse().slice(0, 30);
+  const [now, setNow] = useState(Date.now());
+  const live = ((client.data.sessions ?? []) as Session[]).filter((s) => s.status === "active" && s.started && now - s.started < LIVE_MAX_MS).sort((a, b) => (b.started ?? 0) - (a.started ?? 0));
+  useEffect(() => { if (!live.length) return; const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, [live.length]);
   const fb = (client.data.feedback ?? []) as { sessionId: string; muscle: string; pump: number; workload: number; soreness: number | null }[];
   const [text, setText] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<Session | null>(null);
@@ -260,8 +271,32 @@ function ClientLog({ client, reload }: { client: ClientView; reload: () => Promi
     </div>
   );
   const general = client.comments.filter((c) => !c.sessionId);
+  const mins = (from: number) => { const m = Math.max(0, Math.floor((now - from) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
   return (
     <div className="stack-lg">
+      {live.map((s) => {
+        const ex = s.exercises.filter((e) => !e.skipped), total = ex.reduce((a, e) => a + e.sets.length, 0), done = ex.reduce((a, e) => a + e.sets.filter((x) => x.done).length, 0);
+        const cur = ex.find((e) => e.sets.some((x) => !x.done)), curSet = cur ? cur.sets.findIndex((x) => !x.done) : -1;
+        return (
+          <section key={s.id} className="panel stack" style={{ padding: 16 }} aria-label={`${s.name}, in progress`}>
+            <div className="row between wrap"><h3>{s.name}</h3><span className="row" style={{ gap: 8 }}><span className="pill acc">Live</span><span className="pill">W{s.week}, {mins(s.started!)}</span></span></div>
+            {s.kind === "timed"
+              ? <p className="dim small">{(s.blocks ?? []).filter((b) => b.result).length} of {(s.blocks ?? []).length} blocks done</p>
+              : <>
+                <div className="dim small">{done} of {total} sets done{cur ? `. Now: ${cur.exercise}, set ${curSet + 1} of ${cur.sets.length}` : ". Every set is ticked"}</div>
+                <div className="vol-track" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="Sets done" style={{ height: 6, borderRadius: 3, background: "var(--s3)", overflow: "hidden" }}><div style={{ width: `${total ? (done / total) * 100 : 0}%`, height: "100%", background: "var(--accent)", transition: "width .3s" }} /></div>
+                <table className="t"><tbody>{s.exercises.map((e) => (
+                  <tr key={e.letter + e.exercise}>
+                    <td>{e.exercise}{e.uni ? <span className="faint xs"> one side at a time</span> : null}{e.note && <div className="faint xs">{e.note}</div>}</td>
+                    <td className="num">{e.skipped ? <span className="faint">Skipped</span> : <>{setsLine(e.sets) || <span className="faint">-</span>} <span className="faint xs">{e.sets.filter((x) => x.done).length}/{e.sets.length}</span></>}</td>
+                  </tr>
+                ))}</tbody></table>
+              </>}
+            {client.comments.filter((c) => c.sessionId === s.id).slice().reverse().map((c) => <div key={c.id} className={`msg ${c.fromClient ? "theirs" : "mine"}`}><div className="faint xs">{c.fromClient ? client.name : "You"}</div><div>{c.body}</div></div>)}
+            {box(s.id)}
+          </section>
+        );
+      })}
       <section className="panel stack" style={{ padding: 10 }}>
         <h3>General feedback</h3>
         {box(null)}

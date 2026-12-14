@@ -129,7 +129,7 @@ export function Records() {
           feed.map(({ s, prs }) => (
             <div key={s.id}>
               <div className="row between"><b>{s.name}</b><span className="faint xs">M{s.meso.slice(1)} W{s.week}{sessionDate(s, settings.mesoStart, split) ? `, ${sessionDate(s, settings.mesoStart, split)}` : ""}</span></div>
-              <div className="list">{prs.map((p, i) => <div key={i} className="row between wrap" style={{ padding: "8px 0" }}><span>{p.exercise}<div className="faint xs">{p.text}</div></span><span className="pill ok">{PR_LABEL[p.kind]}</span></div>)}</div>
+              <div className="list">{prs.map((p, i) => <div key={i} className="row between wrap" style={{ padding: "8px 0" }}><span>{p.exercise}<div className="faint xs">{p.text}</div></span><span className="pill rec">{PR_LABEL[p.kind]}</span></div>)}</div>
             </div>
           ))}
       </section>

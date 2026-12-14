@@ -16,6 +16,9 @@ colors:
   plate-red: "#ef5a4d"
   plate-yellow: "#f2c230"
   plate-green: "#3fbf78"
+  record-violet: "#a78bfa"
+  timed-teal: "#3cc8c0"
+  reminder-amber: "#f59e4b"
   page-light: "#e8ebef"
   field-light: "#f4f6f8"
   panel-light: "#ffffff"
@@ -170,13 +173,19 @@ A graphite ladder with chalk text, one blue accent, and three plate colours.
 - **Plate Yellow** (#f2c230): approaching the target or ceiling.
 - **Plate Green** (#3fbf78): on target, reserve left, a completed set.
 
+### Kinds
+Three small colours say what kind of thing something is, and are used for that and nothing else.
+- **Record Violet** (#a78bfa dark, #5b3dc4 light): personal records, in the logger, the finish sheet and the records lists.
+- **Timed Teal** (#3cc8c0 / #0b7771): timed and cardio sessions on the calendar.
+- **Reminder Amber** (#f59e4b / #a24f05): reminders from a coach. Coach events use Record Violet.
+
 ### Muscle swatches
-Push blue #6d9eeb, pull green #93c47d, quads red #e06666, hamstrings, glutes and erectors yellow #ffd966, everything else pink #d5a6bd. These come from the coach's own workbook and appear only as swatches and the letter badge tint.
+Push blue #6d9eeb, pull green #93c47d, quads red #e06666, hamstrings, glutes and erectors yellow #ffd966, everything else pink #d5a6bd. These come from the coach's own workbook, and the lifter can change the colour of any muscle group in the library. They identify a muscle: the swatch, the letter badge tint, the muscle name under an exercise, the bar and the chart line of that muscle, the tile of a session's muscles and a client's avatar. They never signal a state.
 
 ### Named Rules
 **The Plate Colour Rule.** Red, yellow and green mean load state and nothing else; they are never used for decoration or for muscle groups.
-**The One Accent Rule.** Plate blue is the only accent. A second accent colour is never introduced.
-**The Swatch Rule.** A muscle colour is a 9px square beside a name. It is never a border, a side bar or a tinted card background.
+**The One Accent Rule.** Plate blue is the only accent for actions. The three kind colours above are tags of what something is, never of what to press.
+**The Swatch Rule.** A muscle colour marks identity in small, defined places: a 9px square, a name, a bar or line of that muscle, a tile, an avatar. It is never a card border, a side bar or a tinted card background.
 
 ## Typography
 

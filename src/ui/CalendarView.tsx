@@ -134,7 +134,7 @@ export function CalendarView() {
   const item = (e: Entry, wide: boolean) => {
     const can = !e.sessionId;
     return (
-      <button key={e.key} className={wide ? "cal-item" : "cal-chip"} data-s={e.state} data-drag={can || undefined} data-lift={drag?.key === e.key || undefined}
+      <button key={e.key} className={wide ? "cal-item" : "cal-chip"} data-s={e.state} data-k={e.timed ? "timed" : undefined} data-drag={can || undefined} data-lift={drag?.key === e.key || undefined}
         onPointerDown={(ev) => { if (can) grab(ev, e.key, e.name, mins / 120 * HOUR); }} onContextMenu={(ev) => { if (can) ev.preventDefault(); }}
         aria-label={`${e.name}, ${STATE[e.state]}, ${dayLong(e.date)}`} onClick={(ev) => { ev.stopPropagation(); if (quiet.current) return; setSel(e.date); setOpen(e.key); }}>
         {wide ? <>
@@ -163,7 +163,7 @@ export function CalendarView() {
     const block = (e: Entry, l: { lane: number; n: number }) => {
       const s = toMin(at(e)!), len = Math.min(mins, 24 * 60 - s), can = !e.sessionId;
       return (
-        <button key={e.key} className="cal-block" data-s={e.state} data-drag={can || undefined} data-lift={drag?.key === e.key || undefined}
+        <button key={e.key} className="cal-block" data-s={e.state} data-k={e.timed ? "timed" : undefined} data-drag={can || undefined} data-lift={drag?.key === e.key || undefined}
           style={{ top: s / 60 * HOUR, height: Math.max(22, len / 60 * HOUR - 2), left: `calc(${l.lane / l.n * 100}% + 1px)`, width: `calc(${100 / l.n}% - 3px)` }}
           onPointerDown={(ev) => { if (can) grab(ev, e.key, e.name, ev.clientY - (ev.currentTarget as HTMLElement).getBoundingClientRect().top); }} onContextMenu={(ev) => { if (can) ev.preventDefault(); }}
           aria-label={`${e.name}, ${STATE[e.state]}, ${dayLong(e.date)} at ${at(e)}`} onClick={(ev) => { ev.stopPropagation(); if (quiet.current) return; setSel(e.date); setOpen(e.key); }}>

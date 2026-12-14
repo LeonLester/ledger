@@ -664,6 +664,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         FROM docs WHERE kind = 'sessions' AND deleted = 0 AND user_id IN (${ph}) GROUP BY user_id`).bind(weekAgo, ...ids).all<{ user_id: string; n: number; last: number | null; week: number; lastDone: number | null }>()).results.map((r) => [r.user_id, r]));
       const unseen = new Map((await db.prepare(`SELECT client_id, COUNT(*) AS n FROM comments WHERE coach_id = ? AND from_client = 1 AND unseen = 1 AND client_id IN (${ph}) GROUP BY client_id`).bind(me.id, ...ids).all<{ client_id: string; n: number }>()).results.map((r) => [r.client_id, r.n]));
       const waiting = new Map((await db.prepare(`SELECT client_id, MIN(created) AS since FROM assignments WHERE coach_id = ? AND state = 'sent' AND client_id IN (${ph}) GROUP BY client_id`).bind(me.id, ...ids).all<{ client_id: string; since: number }>()).results.map((r) => [r.client_id, r.since]));
+      const liveNow = new Set((await db.prepare(`SELECT DISTINCT user_id FROM docs WHERE kind = 'sessions' AND deleted = 0 AND json_extract(data, '$.status') = 'active' AND json_extract(data, '$.started') > ? AND user_id IN (${ph})`).bind(now - 8 * 36e5, ...ids).all<{ user_id: string }>()).results.map((r) => r.user_id));
       const pain = new Map((await db.prepare(`SELECT user_id, MAX(json_extract(data, '$.level')) AS lvl, GROUP_CONCAT(json_extract(data, '$.area'), ', ') AS areas FROM docs WHERE kind = 'pains' AND deleted = 0 AND json_extract(data, '$.resolved') IS NULL AND user_id IN (${ph}) GROUP BY user_id`).bind(...ids).all<{ user_id: string; lvl: number | null; areas: string | null }>()).results.map((r) => [r.user_id, r]));
       const out = clients.map((c) => {
         const st = stat.get(c.id);
@@ -676,7 +677,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
         else if (idle! >= 5) flags.push({ kind: "bad", text: `No session in ${idle} days` });
         if (waiting.has(c.id) && now - waiting.get(c.id)! > 3 * 864e5) flags.push({ kind: "warn", text: "Program not started" });
         const attention = (unseen.get(c.id) ? 3 : 0) + (flags.some((f) => f.kind === "bad") ? 4 : 0) + (flags.some((f) => f.kind === "warn") ? 2 : 0);
-        return { ...c, archived: !!c.archived, sessions: st?.n ?? 0, lastSync: st?.last ?? null, lastDone: st?.lastDone ?? null, week: st?.week ?? 0, flags, attention };
+        return { ...c, archived: !!c.archived, sessions: st?.n ?? 0, lastSync: st?.last ?? null, lastDone: st?.lastDone ?? null, week: st?.week ?? 0, flags, attention, live: liveNow.has(c.id) };
       }).sort((a, b) => b.attention - a.attention || a.name.localeCompare(b.name));
       return json({ clients: out });
     }

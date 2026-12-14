@@ -38,6 +38,10 @@ export function repsLabel(s: SetLog) {
   const a = { L: s.sides.l, R: s.sides.r }, order: ("L" | "R")[] = s.first === "R" ? ["R", "L"] : ["L", "R"];
   return order.map((k) => `${k}${a[k] ?? "-"}`).join(" ");
 }
+/** the sets logged so far for a coach watching: 60x8 60x7, one-sided sets as 20xL8/R9 */
+export function setsLine(sets: SetLog[]) {
+  return sets.filter((s) => s.reps != null && s.reps > 0).map((s) => `${fmtW(s.weight) || "bw"}x${s.sides ? `${s.sides.l ?? "-"}/${s.sides.r ?? "-"}` : repsText(s)}`).join(" ");
+}
 /** every set of an exercise in one line, same-weight sets share the weight: 12x12,10,7+3+2 or 60x8,8 62.5x6 */
 export function setsSummary(sets: SetLog[]) {
   if (!sets.some((s) => s.reps != null)) return "";

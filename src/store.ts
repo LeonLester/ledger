@@ -4,7 +4,7 @@ import { markAllDirty, resetRemote } from "./sync";
 import { setFormulas } from "./lib/formulas";
 import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify, setRestTone } from "./native";
-import { joinPrev, linkPrev, moveGroup, relabel, runs } from "./lib/groups";
+import { joinPrev, linkPrev, moveGroup, relabel, runs, setMuscleColors } from "./lib/groups";
 import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { activateProgram } from "./lib/activate";
 import { mergeBody, type BodyKey } from "./lib/body";
@@ -116,7 +116,7 @@ export const useStore = create<State>((set, get) => ({
   avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [],
   library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], schedule: EMPTY, openSession: null, update: null, updateNote: "", rest: null, toast: null,
 
-  clear() { set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [], library: {}, split: [], routines: [], schedule: EMPTY, openSession: null, rest: null }); },
+  clear() { setMuscleColors(undefined); set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [], library: {}, split: [], routines: [], schedule: EMPTY, openSession: null, rest: null }); },
   saveSplit(split) { set({ split }); void db.kv.put({ key: "split", value: split }); },
   addLibrary(names) {
     const lib = { ...get().library }; let n = 0;
@@ -195,6 +195,7 @@ export const useStore = create<State>((set, get) => ({
     const library = ensureCatalog(stored);
     if (Object.keys(library).length !== Object.keys(stored).length) void db.kv.put({ key: "library", value: library });
     setFormulas(settings.fx);
+    setMuscleColors(settings.muscleColors);
     set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], schedule: cleanSchedule(sc?.value), ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, body: body.sort((a, b) => a.date.localeCompare(b.date)), pains, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
   },
 
@@ -272,6 +273,7 @@ export const useStore = create<State>((set, get) => ({
   setSettings(p) {
     const settings = { ...get().settings, ...p };
     if ("fx" in p) setFormulas(settings.fx);
+    if ("muscleColors" in p) setMuscleColors(settings.muscleColors);
     set({ settings });
     void db.settings.put({ ...settings, key: "main" });
   },

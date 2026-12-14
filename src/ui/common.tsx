@@ -58,10 +58,12 @@ export function ActionMenu({ label, items }: { label: string; items: { label: st
   );
 }
 
-export function Seg<T extends string | number>({ value, options, onChange, full, accent, label }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; full?: boolean; accent?: boolean; label?: string }) {
+/** how a rating reads: the picked option takes this plate colour (blue is low or easy, green is right, yellow is a warning, red is too much) */
+export type Tone = "blu" | "grn" | "yel" | "red";
+export function Seg<T extends string | number>({ value, options, onChange, full, accent, label, tone }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void; full?: boolean; accent?: boolean; label?: string; tone?: (v: T) => Tone | undefined }) {
   return (
     <div className={`seg ${full ? "full" : ""} ${accent ? "accent" : ""}`} role="group" aria-label={label}>
-      {options.map((o) => <button key={String(o.v)} aria-pressed={o.v === value} onClick={() => onChange(o.v)}>{o.label}</button>)}
+      {options.map((o) => <button key={String(o.v)} className={tone && o.v === value && tone(o.v) ? `t-${tone(o.v)}` : undefined} aria-pressed={o.v === value} onClick={() => onChange(o.v)}>{o.label}</button>)}
     </div>
   );
 }

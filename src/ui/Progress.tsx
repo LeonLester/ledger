@@ -6,6 +6,7 @@ import type { Session } from "../types";
 import { bestE1rm, fmtW, topSet, workedSets } from "../lib/math";
 import { sessionDate, sortSessions } from "../lib/selectors";
 import { Seg, useView } from "./common";
+import { muscleColor } from "../lib/groups";
 import { COLORS, MultiChart, type Series } from "./charts";
 import { Volume } from "./Volume";
 import { useSync } from "../sync";
@@ -50,7 +51,7 @@ function LiftPicker({ options, value, onChange }: { options: [string, number][];
 const fmtDate = (t: number) => new Date(t * DAY).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "2-digit" });
 
 function Trends() {
-  const { sessions, settings, split } = useData();
+  const { sessions, settings, split, library } = useData();
   const done = useMemo(() => sortSessions(sessions.filter((s) => s.status === "done")), [sessions]);
   const counts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -70,6 +71,14 @@ function Trends() {
   const dayOf = (s: Session) => { const d = dates.get(s.id); return d ? Math.round(new Date(d + "T12:00:00").getTime() / DAY) : null; };
   const lastDay = Math.max(0, ...done.map((s) => dayOf(s) ?? 0));
   const cutoff = range ? (kind === "date" ? lastDay - range * 30 : done.length - range) : -Infinity;
+  /** a lift is drawn in its muscle's colour; a second lift of the same muscle gets a lighter or darker shade of it */
+  const lineColor = (name: string, i: number) => {
+    const m = library[name]?.muscle;
+    if (!m) return COLORS[i % COLORS.length];
+    const mc = muscleColor(m);
+    if (active.findIndex((n) => library[n]?.muscle === m) === i) return mc;
+    return `color-mix(in srgb, ${mc} 55%, ${i % 2 ? "white" : "black"})`;
+  };
   const series: Series[] = active.map((name, i) => {
     const raw: { x: number; y: number; label: string; unit: string }[] = [];
     done.forEach((s, idx) => {
@@ -81,7 +90,7 @@ function Trends() {
       raw.push({ x, y, label: kind === "date" ? fmtDate(x) : `M${s.meso.slice(1)} W${s.week}`, unit: e.unit === "pin" ? "pin" : e.unit === "lb" ? "lb" : "kg" });
     });
     const base = raw[0]?.y || 1;
-    return { name, color: COLORS[i % COLORS.length], unit: rel ? "%" : raw[0]?.unit ?? "kg", pts: raw.map((p) => ({ x: p.x, y: rel ? (p.y / base) * 100 : p.y, label: p.label })) };
+    return { name, color: lineColor(name, i), unit: rel ? "%" : raw[0]?.unit ?? "kg", pts: raw.map((p) => ({ x: p.x, y: rel ? (p.y / base) * 100 : p.y, label: p.label })) };
   });
   const xLabel = (x: number) => (kind === "date" ? fmtDate(x) : (() => { const s = done[Math.max(0, Math.min(done.length - 1, x))]; return s ? `M${s.meso.slice(1)} W${s.week}` : ""; })());
   const rows = useMemo(() => done.flatMap((s) => s.exercises.filter((e) => e.exercise === active[0] && workedSets(e).length).map((e) => ({ s, e }))), [done, active[0]]);
@@ -103,7 +112,7 @@ function Trends() {
       {active.length > 0 && <section className="panel stack" style={{ padding: 10 }}>
         <div className="row between wrap">
           <h2>{active.length === 1 ? active[0] : "Comparison"}</h2>
-          {series.length === 1 && series[0].pts.length > 0 && <span className="pill acc num">{series[0].pts[series[0].pts.length - 1].y.toFixed(1)} {series[0].unit}</span>}
+          {series.length === 1 && series[0].pts.length > 0 && <span className="row" style={{ gap: 8 }}>{series[0].pts.length > 1 && (() => { const d = series[0].pts[series[0].pts.length - 1].y - series[0].pts[0].y; return d === 0 ? null : <span className="num" style={{ color: d > 0 ? "var(--grn)" : "var(--red)", fontWeight: 700 }} aria-label={`${d > 0 ? "up" : "down"} ${Math.abs(d).toFixed(1)} ${series[0].unit} over this range`}>{d > 0 ? "\u25B2" : "\u25BC"} {Math.abs(d).toFixed(1)} {series[0].unit}</span>; })()}<span className="pill acc num">{series[0].pts[series[0].pts.length - 1].y.toFixed(1)} {series[0].unit}</span></span>}
         </div>
         <div className="row wrap">
           <Seg value={kind} onChange={(v) => { setXKind(v); setRange(0); }} label="X axis" options={([{ v: "date", label: "Date" }, { v: "session", label: "Session" }] as const).filter((o) => o.v === "session" || hasDates).map((o) => ({ v: o.v as "date" | "session", label: o.label }))} />

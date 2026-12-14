@@ -47,8 +47,8 @@ function RestBar() {
   if (!rest) return null;
   const adj = (d: number) => { const until = rest.until + d * 1000; useStore.setState({ rest: { ...rest, until, total: rest.total + d } }); void scheduleRest(until); };
   return (
-    <div className="restbar" role="timer" aria-label="Rest timer">
-      <div><div className="xs" style={{ opacity: .7 }}>{left === 0 ? "Rest over" : "Rest"}</div><div className="t">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</div></div>
+    <div className={`restbar ${left === 0 ? "go" : left <= 15 ? "low" : ""}`} role="timer" aria-label="Rest timer">
+      <div><div className="xs" style={{ opacity: .7 }}>{left === 0 ? "Go" : left <= 15 ? "Almost" : "Rest"}</div><div className="t">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</div></div>
       <button className="btn sm" onClick={() => adj(-15)} aria-label="Subtract 15 seconds">-15</button>
       <button className="btn sm" onClick={() => adj(15)} aria-label="Add 15 seconds">+15</button>
       <button className="btn sm" onClick={stopRest}>Skip</button>

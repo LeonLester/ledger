@@ -122,7 +122,11 @@ export function roundOrder(counts: number[]): { m: number; set: number; round: n
 }
 
 /** Colours follow the Log 4 legend in the training workbook: chest peach, back blue, shoulders yellow, biceps green, triceps lilac, forearms peach, quads teal, hamstrings and glutes pink, adductors grey. */
+let custom: Record<string, string> = {};
+/** the lifter's own colours per muscle group; they win over the built-in ones */
+export const setMuscleColors = (c?: Record<string, string>) => { custom = c ?? {}; };
 export function muscleColor(m: string): string {
+  if (custom[m]) return custom[m];
   if (/^Chest/.test(m)) return "#f4b183";
   if (/^(Mid Back|Back|Lats|Lumbar)/.test(m)) return "#9dc3e6";
   if (/^Shoulders/.test(m)) return "#ffd966";

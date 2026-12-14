@@ -27,7 +27,7 @@ export function DueReminders() {
     <section className="panel stack" style={{ padding: 10 }} aria-label="Reminders from your coach">
       {due.map((r) => (
         <div key={r.id} className="stack" style={{ gap: 6 }}>
-          <b>{r.title}</b>
+          <b><span className="kdot amber" aria-hidden="true" />{r.title}</b>
           {r.body && <div className="dim small" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.body}</div>}
           <div className="row wrap" style={{ gap: 8 }}>
             {r.link && <button className="btn sm" onClick={() => void openLink(r.link!)}><ExternalLink size={16} /> Open {hostOf(r.link)}</button>}
