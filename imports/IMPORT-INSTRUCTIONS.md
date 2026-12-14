@@ -8,8 +8,14 @@ Three files are ready to import to Radka's account:
 
 ## Option 1: Import from Node.js (recommended)
 
+**For your own account (athlete):**
 ```bash
 TOKEN=your_token node imports/import-radka-data.mjs
+```
+
+**For Radka's account (coach):**
+```bash
+TOKEN=your_token RADKA_ID=her_client_id node imports/import-radka-data.mjs
 ```
 
 **How to get your token:**
@@ -18,7 +24,14 @@ TOKEN=your_token node imports/import-radka-data.mjs
 2. Open DevTools: `F12` or `Cmd+Option+I`
 3. Go to **Application** tab → **Local Storage** → `https://ledger.coachleonidas.com`
 4. Find the key `token` and copy the full value
-5. Paste it into the command above
+
+**How to get Radka's client ID:**
+
+1. In Ledger, go to **Coach** view
+2. Open DevTools → **Network** tab
+3. Click on Radka in your clients list
+4. Look for any API response that shows her user ID
+5. Or check **Application** → **Local Storage** → look for her ID in the data
 
 ## Option 2: Import from browser console
 

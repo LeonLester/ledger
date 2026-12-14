@@ -769,6 +769,14 @@ async function handle(req: Request, env: Env): Promise<Response> {
       return fail(400, "Provide at least one of: program, sessions, or bodyLog");
     }
 
+    // If clientId provided, verify it's the coach's client
+    let targetUserId = me.id;
+    if (b.clientId) {
+      const client = await db.prepare("SELECT id FROM users WHERE id = ? AND coach_id = ?").bind(b.clientId, me.id).first<{ id: string }>();
+      if (!client) return fail(403, "Client not found or not your client");
+      targetUserId = b.clientId;
+    }
+
     const push: Array<{ kind: string; id: string; data: unknown; ts: number }> = [];
     const now = Date.now();
     let importedCount = 0;
@@ -822,12 +830,12 @@ async function handle(req: Request, env: Env): Promise<Response> {
         writes.push(
           db
             .prepare("INSERT INTO docs (user_id,kind,doc_id,data,ts,updated,deleted) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id,kind,doc_id) DO UPDATE SET data=excluded.data, ts=excluded.ts, updated=excluded.updated, deleted=excluded.deleted WHERE excluded.ts >= docs.ts")
-            .bind(me.id, d.kind, d.id, data, d.ts, now, 0)
+            .bind(targetUserId, d.kind, d.id, data, d.ts, now, 0)
         );
       }
       if (writes.length > 0) {
         await db.batch(writes);
-        await poke(env, me.id);
+        await poke(env, targetUserId);
       }
     }
 

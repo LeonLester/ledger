@@ -121,13 +121,15 @@ export class TransformClient {
   /**
    * Import program, sessions, and/or body log entries directly into an athlete's account.
    * Coach-only. All parameters optional — provide at least one.
+   * If clientId is provided, imports to that client; otherwise imports to the authenticated user.
    */
   static async importData(
     program?: Record<string, unknown>,
     sessions?: Array<{ id: string; [key: string]: unknown }>,
-    bodyLog?: Array<{ id: string; [key: string]: unknown }>
+    bodyLog?: Array<{ id: string; [key: string]: unknown }>,
+    clientId?: string
   ): Promise<{ ok: boolean; imported: number; summary: { program: number; sessions: number; bodyEntries: number } }> {
-    return api<any>("/import", { program, sessions, bodyLog: bodyLog });
+    return api<any>("/import", { program, sessions, bodyLog: bodyLog, clientId });
   }
 }
 
