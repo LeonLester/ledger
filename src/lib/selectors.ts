@@ -1,5 +1,6 @@
 import type { ExLog, Session } from "../types";
-import { setCredit, workedSets, type MyoCfg } from "./math";
+import type { SetLog } from "../types";
+import { fmtW, setCredit, workedSets, type MyoCfg } from "./math";
 
 const SPLIT = ["Upper 2", "Upper A (Mon)", "Upper 1 (Mon)", "Legs 1", "Lower 1", "Upper 3", "Legs 2", "Lower 2", "Upper 1", "Upper A", "Misc"];
 export const mesoNum = (id: string) => Number(id.replace(/\D/g, "")) || 0;
@@ -30,6 +31,23 @@ export function exHistory(exercise: string, sessions: Session[], before?: Sessio
 export function repsText(s: { reps: number | null; myo: number[] }) {
   if (s.reps == null) return "";
   return String(s.reps) + s.myo.filter((m) => m > 0).map((m) => "+" + m).join("");
+}
+/** reps as shown to the lifter: 10+3 for myo-reps, L10 R9 for a one-sided set, in the order the sides were done */
+export function repsLabel(s: SetLog) {
+  if (!s.sides) return repsText(s);
+  const a = { L: s.sides.l, R: s.sides.r }, order: ("L" | "R")[] = s.first === "R" ? ["R", "L"] : ["L", "R"];
+  return order.map((k) => `${k}${a[k] ?? "-"}`).join(" ");
+}
+/** every set of an exercise in one line, same-weight sets share the weight: 12x12,10,7+3+2 or 60x8,8 62.5x6 */
+export function setsSummary(sets: SetLog[]) {
+  if (!sets.some((s) => s.reps != null)) return "";
+  const groups: { w: number | null; reps: string[] }[] = [];
+  for (const s of sets) {
+    const t = s.reps == null ? "-" : s.sides ? `${s.sides.l ?? "-"}/${s.sides.r ?? "-"}` : repsText(s);
+    const g = groups[groups.length - 1];
+    if (g && g.w === s.weight) g.reps.push(t); else groups.push({ w: s.weight, reps: [t] });
+  }
+  return groups.map((g) => (g.w == null ? g.reps.join(",") : `${fmtW(g.w)}x${g.reps.join(",")}`)).join(" ");
 }
 export function parseReps(t: string): { reps: number | null; myo: number[] } | null {
   const v = t.trim();

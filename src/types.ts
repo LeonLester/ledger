@@ -25,11 +25,13 @@ export interface Meso {
   /** the date week 1 starts, which places the plan on the calendar */ start?: string;
 }
 
-export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; done?: boolean; tr?: number | null; amrap?: boolean }
+export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; done?: boolean; tr?: number | null; amrap?: boolean;
+  /** one-sided exercise: reps of the left and right side. `reps` then holds the weaker side, so records and volume stay safe */ sides?: { l: number | null; r: number | null }; /** which side was done first */ first?: "L" | "R" }
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
 export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[]; /** seconds of rest after each set, for this session only */ rest?: number;
   /** which machine variant of the exercise was used (id in the exercise's variants) */ variant?: string;
+  /** one side at a time (single-arm row, split squat): each set logs a left and a right rep count */ uni?: boolean; /** left out of today's session; it stays visible so the skip can be undone and is dropped when the session is saved */ skipped?: boolean;
   /** machine settings used in this session, for example seat height 4 */ setup?: SetupItem[] }
 /**
  * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
@@ -121,6 +123,7 @@ export interface ExerciseDef {
   /** lever geometry, used to show the effective load at the bottom and top */ lever?: LeverSpec;
   /** the machines this exercise can be done on, each with its own load maths and notes */ variants?: MachineVariant[];
   /** machine settings for the exercise when no variant is chosen: seat height, back pad */ setup?: SetupItem[];
+  /** done one side at a time: sessions log left and right reps for each set */ uni?: boolean;
 }
 
 export interface Settings {

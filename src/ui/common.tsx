@@ -15,9 +15,9 @@ export function useView<T extends string>(key: string, first: T, valid: readonly
 }
 
 /** A settings group that stays folded until you open it, with a line saying what is inside. */
-export function Fold({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+export function Fold({ title, hint, open, children }: { title: string; hint?: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="panel fold">
+    <details className="panel fold" open={open}>
       <summary><span><b>{title}</b>{hint && <span className="faint xs">{hint}</span>}</span><ChevronDown size={18} aria-hidden="true" /></summary>
       <div className="fold-body stack">{children}</div>
     </details>

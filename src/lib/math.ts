@@ -7,6 +7,8 @@ export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().to
 export const unitLabel = (u: Unit | null | undefined) => (u === "lb" ? "lb" : u === "pin" ? "pin" : "kg");
 export const defaultIncrement = (u: Unit) => (u === "lb" ? 5 : u === "pin" ? 0.5 : 2.5);
 
+/** reps that count for a one-sided set: the weaker side, or the only side entered */
+export const sidesReps = (x: { l: number | null; r: number | null }) => { const v = [x.l, x.r].filter((n): n is number => n != null); return v.length ? Math.min(...v) : null; };
 export const worked = (s: SetLog) => s.reps != null && s.reps > 0;
 
 /** A set with mini-sets (myo-reps, rest-pause), or one flagged as such before any mini-set is logged. */

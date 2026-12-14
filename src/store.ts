@@ -138,7 +138,7 @@ export const useStore = create<State>((set, get) => ({
     const has = base.exercises.some((e) => e.exercise === exercise);
     const plannedItem = planned?.items.find((i) => i.exercise === exercise);
     const exercises = has ? base.exercises.map((e) => (e.exercise === exercise ? { ...e, sets } : e))
-      : [...base.exercises, { letter: plannedItem?.letter ?? String.fromCharCode(65 + base.exercises.length), exercise, ...(plannedItem?.filler ? { filler: true } : {}), unit: library[exercise]?.unit ?? "kg", rir: plannedItem?.rir ?? null, note: null, sets, ...get().extrasOf(exercise) } as ExLog];
+      : [...base.exercises, { letter: plannedItem?.letter ?? String.fromCharCode(65 + base.exercises.length), exercise, ...(plannedItem?.filler ? { filler: true } : {}), ...(library[exercise]?.uni ? { uni: true } : {}), unit: library[exercise]?.unit ?? "kg", rir: plannedItem?.rir ?? null, note: null, sets, ...get().extrasOf(exercise) } as ExLog];
     const next: Session = { ...base, exercises: exercises.filter((e) => e.sets.length > 0 || e.exercise !== exercise) };
     set({ sessions: found ? sessions.map((s) => (s.id === id ? next : s)) : [...sessions, next] });
     persistSession(next);
@@ -339,7 +339,7 @@ export const useStore = create<State>((set, get) => ({
         sets = Array.from({ length: n }, (_, j) => ({ weight: tgt.perSet?.[j]?.weight ?? w, reps: null, myo: [], ...(tgt.amrapLast ? { tr: tgt.reps, amrap: j === n - 1 } : {}) }));
       }
       const variant = pickVariant(def, lastLog(it.exercise, sessions), settings.gym);
-      return { letter: it.letter, exercise: it.exercise, ...(it.filler ? { filler: true } : {}), ...(variant ? { variant } : {}), unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise, variant) };
+      return { letter: it.letter, exercise: it.exercise, ...(it.filler ? { filler: true } : {}), ...(def?.uni ? { uni: true } : {}), ...(variant ? { variant } : {}), unit: def?.unit ?? "kg", rir: it.rir, note: null, sets, ...get().extrasOf(it.exercise, variant) };
     });
     const s: Session = { id, athleteId: settings.athleteId, meso: settings.activeMeso, week, name, date: isoDate(new Date()), status: "active", exercises, started: Date.now() };
     set({ sessions: [...sessions, s], openSession: id });
@@ -437,7 +437,7 @@ export const useStore = create<State>((set, get) => ({
     const next = sessions.map((s) => {
       if (s.id !== sessionId) return s;
       const variant = pickVariant(library[name], lg, get().settings.gym);
-      const ex: ExLog = { letter: "~", exercise: name, ...(variant ? { variant } : {}), ...get().extrasOf(name, variant), unit: library[name]?.unit ?? "kg", rir: 2, note: null, sets: [{ weight: w, reps: null, myo: [] }, { weight: w, reps: null, myo: [] }] };
+      const ex: ExLog = { letter: "~", exercise: name, ...(library[name]?.uni ? { uni: true } : {}), ...(variant ? { variant } : {}), ...get().extrasOf(name, variant), unit: library[name]?.unit ?? "kg", rir: 2, note: null, sets: [{ weight: w, reps: null, myo: [] }, { weight: w, reps: null, myo: [] }] };
       const all = [...s.exercises, ex];
       const n = { ...s, exercises: link && s.exercises.length ? linkPrev(all, all.length - 1, true) : relabel(all) };
       persistSession(n);
@@ -452,7 +452,7 @@ export const useStore = create<State>((set, get) => ({
     const from = exIdx - (r?.pos ?? 0);
     const members = list.slice(from, from + (r?.size ?? 1));
     // the set closes its round when no member after it has a set in the same round; a member with fewer sets drops out of later rounds
-    const roundEnd = !members.some((m, k) => from + k > exIdx && m.sets.length > setIdx);
+    const roundEnd = !members.some((m, k) => from + k > exIdx && !m.skipped && m.sets.length > setIdx);
     get().updateEx(sessionId, exIdx, (e) => ({
       ...e, sets: e.sets.map((s, i) => {
         if (i !== setIdx) return s;
@@ -462,7 +462,7 @@ export const useStore = create<State>((set, get) => ({
     }));
     if (started && roundEnd) {
       const s = get().sessions.find((x) => x.id === sessionId);
-      const inRound = members.filter((m) => m.sets.length > setIdx);
+      const inRound = members.filter((m) => !m.skipped && m.sets.length > setIdx);
       // a superset rests once per round, for as long as its longest member asks
       get().startRest(inRound.length && s ? Math.max(...inRound.map((m) => restFor(s, m, get().library, get().settings.restSec))) : undefined);
     }
@@ -472,7 +472,7 @@ export const useStore = create<State>((set, get) => ({
     const { sessions, feedback, settings, adjustments } = get();
     const sess = sessions.find((s) => s.id === id)!;
     const cleaned: Session = { ...sess, status: "done", finished: Date.now(),
-      exercises: sess.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, done: s.done || worked(s) })) })).filter((e) => e.sets.some(worked)) };
+      exercises: sess.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, done: s.done || worked(s) })) })).filter((e) => !e.skipped && e.sets.some(worked)) };
     const rows: Feedback[] = Object.entries(fb).map(([muscle, v]) => ({
       id: `${id}:${muscle}`, athleteId: settings.athleteId, sessionId: id, meso: sess.meso, week: sess.week, muscle,
       pump: v.pump, workload: v.workload, soreness: null, delta: null, state: "pending" as const,

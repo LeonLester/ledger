@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
+import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ArrowUp, ArrowDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, MoreHorizontal, SkipForward, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { summarize } from "../lib/lever";
@@ -7,16 +7,16 @@ import { extraLoad, pickVariant, r1, resFit, trueRes, variantOf, variantText, we
 import { useStore } from "../store";
 import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
-import { bestE1rm, defaultIncrement, fmtW, isMyo, PLATE_COLORS, plateLoad, warmups, workedSets } from "../lib/math";
+import { bestE1rm, defaultIncrement, fmtW, isMyo, PLATE_COLORS, plateLoad, sidesReps, warmups, workedSets } from "../lib/math";
 import { effectiveSessions, feedbackDelta, pumpLabels, sorenessLabels, suggestTarget, workloadLabels } from "../lib/progression";
-import { exHistory, lastLog, parseReps, repsText, restFor, sortSessions } from "../lib/selectors";
+import { exHistory, lastLog, parseReps, repsLabel, repsText, restFor, setsSummary, sortSessions } from "../lib/selectors";
 import { clock as clockSec } from "../lib/timed";
 import { SessionComments } from "./CoachInbox";
 import { FormVideos } from "./FormVideos";
 import { FormBeforeSession } from "./Reminders";
 import { hostOf, openLink } from "../lib/links";
 import type { ExLog, SetLog } from "../types";
-import { IntBox, Seg, Sheet, TimeBox, lazyPart } from "./common";
+import { Fold, IntBox, Seg, Sheet, TimeBox, lazyPart } from "./common";
 import { openLearn } from "../lib/learnNav";
 import { useAllMuscles } from "./useAllMuscles";
 
@@ -54,13 +54,13 @@ function EffCell({ rir, rpe, placeholder, label, onChange }: { rir: number | nul
 
 /** Names the icon buttons on each exercise once, so a new user does not have to guess. Dismissed for good with one tap. */
 function ToolLegend() {
-  const [gone, setGone] = useState(() => { try { return localStorage.getItem("ledger.toolhint") === "1"; } catch { return false; } });
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem("ledger.toolhint2") === "1"; } catch { return false; } });
   if (gone) return null;
-  const items = [[Flame, "Warm-up sets"], [Disc3, "Plate calculator"], [Repeat, "Swap exercise"], [StickyNote, "Note"], [Timer, "Rest time"], [Trash2, "Remove from session"]] as const;
+  const items = [[Flame, "Warm-up sets"], [Disc3, "Plate calculator"], [Repeat, "Swap exercise"], [StickyNote, "Note"], [MoreHorizontal, "Skip, one side at a time, order, rest, machine, remove"]] as const;
   return (
     <div className="tool-legend" role="note">
       <ul>{items.map(([Icon, label]) => <li key={label}><Icon size={16} aria-hidden="true" />{label}</li>)}</ul>
-      <button className="btn sm ghost" onClick={() => { try { localStorage.setItem("ledger.toolhint", "1"); } catch { /* storage blocked */ } setGone(true); }}>Got it</button>
+      <button className="btn sm ghost" onClick={() => { try { localStorage.setItem("ledger.toolhint2", "1"); } catch { /* storage blocked */ } setGone(true); }}>Got it</button>
     </div>
   );
 }
@@ -70,7 +70,7 @@ export function SessionView({ id }: { id: string }) {
   const showAdv = useShowAdvanced(useSync((s) => s.user));
   const { sessions, settings, mesos, adjustments, library, feedback, muscleOf, closeSession, updateEx, toggleSet, bodyweight, split } = st;
   const sess = sessions.find((s) => s.id === id);
-  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" | "form" } | null>(null);
+  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" | "form" | "more" } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [linkNew, setLinkNew] = useState(false);
@@ -92,22 +92,22 @@ export function SessionView({ id }: { id: string }) {
   const prs = useMemo(() => (sess ? sessionPrs(sess, sessions, bodyweight, { mesoStart: settings.mesoStart, split }, sess.status === "active") : []), [sess, sessions, bodyweight]);
   if (!sess) return null;
   const rpeMode = settings.effort === "rpe";
-  const muscles = [...new Set(sess.exercises.map((e) => muscleOf(e.exercise)))];
+  const muscles = [...new Set(sess.exercises.filter((e) => !e.skipped).map((e) => muscleOf(e.exercise)))];
   const needSoreness = settings.mode === "sheet" ? [] : feedback.filter((f) => f.soreness == null && muscles.includes(f.muscle) && f.sessionId !== sess.id);
-  const total = sess.exercises.reduce((a, e) => a + e.sets.length, 0);
-  const done = sess.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
+  const total = sess.exercises.reduce((a, e) => a + (e.skipped ? 0 : e.sets.length), 0);
+  const done = sess.exercises.reduce((a, e) => a + (e.skipped ? 0 : e.sets.filter((s) => s.done).length), 0);
   const readOnly = sess.status === "done";
   const grp = runs(sess.exercises);
   // when the session opens, only the exercise you are on is open, and a finished session is all folded
-  if (!base.current) { const cur = sess.exercises.findIndex((e) => e.sets.some((s) => !s.done)); base.current = Object.fromEntries(sess.exercises.map((e, i) => [e.letter + e.exercise, readOnly || i !== cur])); }
+  if (!base.current) { const cur = sess.exercises.findIndex((e) => !e.skipped && e.sets.some((s) => !s.done)); base.current = Object.fromEntries(sess.exercises.map((e, i) => [e.letter + e.exercise, readOnly || i !== cur])); }
   const exKey = (e: ExLog) => e.letter + e.exercise;
-  const isShut = (e: ExLog) => fold[exKey(e)] ?? base.current![exKey(e)] ?? false;
+  const isShut = (e: ExLog) => !!e.skipped || (fold[exKey(e)] ?? base.current![exKey(e)] ?? false);
   const allShut = sess.exercises.every(isShut);
   const foldAll = (shut: boolean) => setFold(Object.fromEntries(sess.exercises.map((e) => [exKey(e), shut])));
   /** the order a superset is done in: its steps by round, and the first set not ticked yet */
   const flowOf = (gi: number) => {
     const from = gi - grp[gi].pos, mem = sess.exercises.slice(from, from + grp[gi].size);
-    const steps = roundOrder(mem.map((m) => m.sets.length)).map((o) => ({ ...o, ex: from + o.m }));
+    const steps = roundOrder(mem.map((m) => (m.skipped ? 0 : m.sets.length))).map((o) => ({ ...o, ex: from + o.m }));
     return { steps, next: steps.find((o) => !sess.exercises[o.ex].sets[o.set]?.done) ?? null, rounds: Math.max(...mem.map((m) => m.sets.length)) };
   };
 
@@ -122,7 +122,7 @@ export function SessionView({ id }: { id: string }) {
     // keep the same true resistance when either machine has its mechanical advantage set
     const match = converter(from, to, xOld, xNew, inc);
     const matched = (from || to) && sess.exercises[i].sets.some((s) => s.weight != null);
-    updateEx(id, i, (x) => ({ ...x, variant, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(name, variant), exercise: name, unit: d?.unit ?? x.unit, sets: x.sets.map((s) => ({ ...s, weight: matched ? match(s.weight) : lg ? lg.sets[0]?.weight ?? null : null, reps: null, myo: [], done: false })) }));
+    updateEx(id, i, (x) => ({ ...x, variant, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(name, variant), exercise: name, uni: d?.uni || undefined, unit: d?.unit ?? x.unit, sets: x.sets.map((s) => ({ ...s, weight: matched ? match(s.weight) : lg ? lg.sets[0]?.weight ?? null : null, reps: null, myo: [], sides: undefined, first: undefined, done: false })) }));
     if (matched) st.say("Weights matched to the same true resistance");
     setMenu(null); setQ("");
   };
@@ -137,6 +137,17 @@ export function SessionView({ id }: { id: string }) {
     updateEx(id, i, (x) => ({ ...x, variant: vid, setup: undefined, bwf: undefined, base: undefined, bw: undefined, ...st.extrasOf(ex.exercise, vid), sets: matched ? x.sets.map((s) => (s.done ? s : { ...s, weight: match(s.weight) })) : x.sets }));
     if (matched) st.say("Weights matched to the same true resistance");
   };
+  /** one side at a time: remembered for the exercise, so the next session starts that way */
+  const setUni = (i: number, on: boolean) => {
+    const name = sess.exercises[i].exercise;
+    updateEx(id, i, (x) => ({ ...x, uni: on || undefined, sets: x.sets.map((s) => (on ? s : { ...s, sides: undefined, first: undefined })) }));
+    st.setExercise(name, { uni: on || undefined });
+  };
+  const patchSide = (i: number, j: number, side: "l" | "r", n: number | null) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => {
+    if (k !== j) return s;
+    const sides = { l: s.sides?.l ?? null, r: s.sides?.r ?? null, [side]: n };
+    return { ...s, sides, reps: sidesReps(sides), myo: [], myoOn: false };
+  }) }));
   const patchSet = (i: number, j: number, p: Partial<SetLog>) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...p } : s)) }));
 
   return (
@@ -196,15 +207,14 @@ export function SessionView({ id }: { id: string }) {
       )}
 
       {needSoreness.length > 0 && (
-        <section className="panel stack" style={{ padding: 10, marginBottom: 16 }} aria-label="Soreness check">
-          <div><h3>How sore were these muscles after last time?</h3><p className="dim small">It tells the app whether to add or hold sets next week.</p></div>
+        <div style={{ marginBottom: 16 }}><Fold title="How sore were these muscles after last time?" hint={`${needSoreness.length} to rate. It tells the app whether to add or hold sets next week.`} open>
           {needSoreness.map((f) => (
             <div key={f.id} className="fb-row">
               <b>{f.muscle}</b>
               <Seg full value={-1} label={`${f.muscle} soreness`} options={sorenessLabels.map((l, v) => ({ v, label: l.replace("Healed just in time", "Just healed").replace("Never sore", "None").replace("Healed early", "Early") }))} onChange={(v) => st.setSoreness(f.id, v)} />
             </div>
           ))}
-        </section>
+        </Fold></div>
       )}
 
       {sess.exercises.map((ex, i) => {
@@ -225,7 +235,6 @@ export function SessionView({ id }: { id: string }) {
         const demo = item?.link;
         const shut = isShut(ex);
         const doneN = ex.sets.filter((s) => s.done).length;
-        const top = ex.sets.find((s) => s.done && s.weight != null) ?? ex.sets.find((s) => s.weight != null);
         return (
           <article className={`ex ${g.size > 1 ? `ss ${g.first ? "ss-first" : ""} ${g.last ? "ss-last" : ""}` : ""}`} key={ex.letter + ex.exercise + i} style={{ "--mc": col } as CSSProperties}>
             {g.size > 1 && g.first && <div className="ss-tag">{g.slots === g.size ? `Superset of ${g.size}: alternate, rest after the last` : g.slots === 1 ? `${g.size} exercises back to back: rest after each round` : `Superset of ${g.slots} sets, ${g.size} exercises: alternate, rest after each round`}</div>}
@@ -246,26 +255,21 @@ export function SessionView({ id }: { id: string }) {
               <button type="button" className="ex-toggle" aria-expanded={!shut} aria-label={`${shut ? "Open" : "Fold"} ${ex.exercise}`} onClick={() => setFold({ ...fold, [exKey(ex)]: !shut })}>
                 <span className="letter" style={{ background: `color-mix(in srgb, ${col} 55%, var(--s1))`, color: "#0b0d10", borderColor: col }}>{ex.letter}</span>
                 <span className="ex-name">{ex.exercise}</span>
-                {shut && <span className="ex-sum num dim xs">{doneN}/{ex.sets.length} sets{top ? `, ${fmtW(top.weight)} ${ex.unit ?? "kg"}${top.reps != null ? ` x ${repsText(top)}` : ""}` : ""}</span>}
+                {shut && <span className="ex-sum num dim xs">{ex.skipped ? "Skipped" : <>{setsSummary(ex.sets) || `${ex.sets.length} sets`}{doneN < ex.sets.length && doneN > 0 ? `, ${doneN}/${ex.sets.length} done` : ""}</>}</span>}
                 {shut ? <ChevronDown size={18} aria-hidden="true" /> : <ChevronUp size={18} aria-hidden="true" />}
               </button>
               {!shut && <div className="ex-sub dim xs"><span>{muscleOf(ex.exercise)}{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr ? `, ${variantText(vr)}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
-                {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-pressed={g.sub > 0} aria-label={g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above"} title={g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above: done back to back, A1.1 then A1.2"} onClick={() => st.joinExercise(id, i, g.sub === 0)}><Layers size={17} color={g.sub > 0 ? "var(--accent)" : undefined} /></button>}
-                {i > 0 && !readOnly && <button className="btn ghost icon sm" aria-label={g.pos > 0 ? "Remove from superset" : "Superset with the exercise above"} onClick={() => st.linkExercise(id, i, g.pos === 0)}>{g.pos > 0 ? <Unlink2 size={17} color="var(--accent)" /> : <Link2 size={17} />}</button>}
                 {(demo || reviews.length > 0) && <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color="var(--accent)" /></button>}
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Plate calculator" onClick={() => setMenu({ i, kind: "plates" })}><Disc3 size={17} /></button>
-                {(def?.variants?.length || def?.setup?.length || vr || !readOnly) && <button className="btn ghost icon sm" aria-label="Machine and settings" onClick={() => setMenu({ i, kind: "machine" })}><Cog size={17} color={vr || setupNow.length ? "var(--accent)" : undefined} /></button>}
                 <button className="btn ghost icon sm" aria-label="Swap exercise" onClick={() => setMenu({ i, kind: "swap" })}><Repeat size={17} /></button>
-                <button className="btn ghost icon sm" aria-label="Rest time" onClick={() => setMenu({ i, kind: "rest" })}><Timer size={17} color={ex.rest != null || def?.rest != null ? "var(--accent)" : undefined} /></button>
                 <button className="btn ghost icon sm" aria-label="Note" onClick={() => setMenu({ i, kind: "note" })}><StickyNote size={17} color={ex.note || def?.note ? "var(--accent)" : undefined} /></button>
-                {showAdv && <button className="btn ghost icon sm" aria-label="Machine mechanical advantage" onClick={() => setMenu({ i, kind: "lever" })}><Ruler size={17} color={def?.lever ? "var(--accent)" : undefined} /></button>}
-                {showAdv && <button className="btn ghost icon sm" aria-label="Technique and bar path" onClick={() => setMenu({ i, kind: "tech" })}><Video size={17} color={ex.tech || ex.paths?.length ? "var(--accent)" : undefined} /></button>}
-                {!readOnly && <button className="btn ghost icon sm act-remove" aria-label={`Remove ${ex.exercise} from this session`} onClick={() => { if (confirm(`Remove ${ex.exercise} from this session? Your program is not changed.`)) { st.removeFromSession(id, i); st.say(`${ex.exercise} removed from this session`); } }}><Trash2 size={17} /></button>}
+                <button className="btn ghost icon sm" aria-label="More for this exercise" onClick={() => setMenu({ i, kind: "more" })}><MoreHorizontal size={17} color={ex.uni || ex.rest != null || def?.rest != null || vr || setupNow.length || g.size > 1 ? "var(--accent)" : undefined} /></button>
               </div>
               </div>}
             </div>
+            {ex.skipped && !readOnly && <div className="row" style={{ gap: 8, margin: "0 0 8px 38px" }}><button className="btn sm" onClick={() => updateEx(id, i, (x) => ({ ...x, skipped: undefined }))}>Undo skip</button><span className="faint xs">Left out of this session when you finish.</span></div>}
             {!shut && <>
             {(vr?.note || setupNow.length > 0) && (
               <button className="note-line" onClick={() => setMenu({ i, kind: "machine" })} aria-label={`Machine settings for ${ex.exercise}`}>
@@ -295,17 +299,28 @@ export function SessionView({ id }: { id: string }) {
                 return (
                   <div key={j} className="set-block">
                   <div className={`set ${fit ? "tr" : ""} ${s.done ? "done" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
-                    <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`Set ${j + 1} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly}
+                    <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`Set ${j + 1} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly || !!ex.uni}
                       onClick={() => patchSet(i, j, isMyo(s) ? { myoOn: false, myo: [] } : { myoOn: true })}>{isMyo(s) ? "M" : j + 1}</button>
-                    <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${repsText(p)}` : "-"}</span>
+                    <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${p.sides ? `${p.sides.l ?? "-"}/${p.sides.r ?? "-"}` : repsText(p)}` : "-"}</span>
                     <WeightCell value={s.weight} text={!!ex.bwf || !!ex.base || s.weight != null && s.weight < 0} label={`Set ${j + 1} weight`} placeholder={fmtW(p?.weight ?? null) || "0"} onChange={(v) => patchSet(i, j, { weight: v })} />
                     {fit && <WeightCell value={s.weight == null ? null : r1(trueRes(fit, s.weight, xl))} text={false} label={`Set ${j + 1} true resistance`} placeholder="-" onChange={(v) => patchSet(i, j, { weight: v == null ? null : Math.round(weightFor(fit, v, xl) * 10) / 10 })} />}
-                    <RepsCell s={s} placeholder={s.tr ? `${s.tr}${s.amrap ? "+" : ""}` : item?.repLo ? String(item.repLo) : "0"} onChange={(v) => patchSet(i, j, v)} />
+                    {ex.uni ? <input className="cell num" readOnly aria-label={`Set ${j + 1} reps, both sides`} placeholder="L / R" value={s.sides ? repsLabel(s) : ""} />
+                    : <RepsCell s={s} placeholder={s.tr ? `${s.tr}${s.amrap ? "+" : ""}` : item?.repLo ? String(item.repLo) : "0"} onChange={(v) => patchSet(i, j, v)} />}
                     <EffCell rir={s.rir} rpe={rpeMode} label={`Set ${j + 1} ${rpeMode ? "RPE" : "reps in reserve"}`} placeholder={ex.rir != null ? String(rpeMode ? 10 - ex.rir : ex.rir) : "-"} onChange={(v) => patchSet(i, j, { rir: v })} />
                     <button className={`disc ${rirClass}`} aria-pressed={!!s.done} aria-label={`Set ${j + 1} done`} onClick={() => toggleSet(id, i, j)}>
                       {s.done ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}
                     </button>
                   </div>
+                  {ex.uni && (
+                    <div className="myo-strip uni-strip" aria-label={`Set ${j + 1} left and right`}>
+                      <span className="faint xs">Left</span>
+                      <IntBox empty min={0} max={200} label={`Set ${j + 1} left reps`} value={s.sides?.l ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "l", n)} />
+                      <span className="faint xs">Right</span>
+                      <IntBox empty min={0} max={200} label={`Set ${j + 1} right reps`} value={s.sides?.r ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "r", n)} />
+                      <span className="faint xs">First</span>
+                      <Seg value={s.first ?? "L"} label={`Set ${j + 1} first side`} options={[{ v: "L" as const, label: "L" }, { v: "R" as const, label: "R" }]} onChange={(v) => patchSet(i, j, { first: v })} />
+                    </div>
+                  )}
                   {isMyo(s) && (
                     <div className="myo-strip" aria-label={`Set ${j + 1} mini-sets`}>
                       <span className="faint xs">Mini-sets</span>
@@ -324,10 +339,36 @@ export function SessionView({ id }: { id: string }) {
               <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: [...e.sets, { weight: e.sets[e.sets.length - 1]?.weight ?? null, reps: null, myo: [] }] }))}><Plus size={16} /> Add set</button>
               {ex.sets.length > 1 && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}><Minus size={16} /> Remove set</button>}
               {!readOnly && <button className="btn sm ghost" aria-label="Myo-reps on the last set" onClick={() => { const k = ex.sets.length - 1; patchSet(i, k, isMyo(ex.sets[k]) ? { myoOn: false, myo: [] } : { myoOn: true }); }}><Zap size={16} /> Myo</button>}
-              {last && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => ({ ...s, weight: prevSets[k]?.weight ?? prevSets[prevSets.length - 1]?.weight ?? s.weight, reps: prevSets[k]?.reps ?? s.reps, myo: prevSets[k]?.myo ?? s.myo })) }))}>Copy last</button>}
+              {last && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => ({ ...s, weight: prevSets[k]?.weight ?? prevSets[prevSets.length - 1]?.weight ?? s.weight, reps: prevSets[k]?.reps ?? s.reps, myo: prevSets[k]?.myo ?? s.myo, ...(e.uni ? { sides: prevSets[k]?.sides ?? s.sides, first: prevSets[k]?.first ?? s.first } : {}) })) }))}>Copy last</button>}
             </div>
             </>}
 
+            {menu?.i === i && menu.kind === "more" && (() => {
+              const go = (fn: () => void) => () => { setMenu(null); fn(); };
+              const rows: { icon: typeof Flame; label: string; hint?: string; on?: boolean; show: boolean; off?: boolean; run: () => void }[] = [
+                { icon: SkipForward, label: "Skip today", hint: "Leaves it out of this session. You can undo it.", show: !readOnly, run: () => updateEx(id, i, (x) => ({ ...x, skipped: true })) },
+                { icon: ArrowLeftRight, label: ex.uni ? "Back to both sides together" : "One side at a time", hint: "Reps for the left and the right side, and which side went first.", on: !!ex.uni, show: !readOnly, run: () => setUni(i, !ex.uni) },
+                { icon: ArrowUp, label: "Move up", show: !readOnly && sess.exercises.length > 1, off: i === 0, run: () => st.moveGroup(id, i, -1) },
+                { icon: ArrowDown, label: "Move down", show: !readOnly && sess.exercises.length > 1, off: i + g.size >= sess.exercises.length, run: () => st.moveGroup(id, i, 1) },
+                { icon: Layers, label: g.sub > 0 ? "Separate from the set above" : "Same set as the exercise above", hint: "Done back to back, A1.1 then A1.2.", on: g.sub > 0, show: i > 0 && !readOnly, run: () => st.joinExercise(id, i, g.sub === 0) },
+                { icon: g.pos > 0 ? Unlink2 : Link2, label: g.pos > 0 ? "Remove from superset" : "Superset with the exercise above", on: g.pos > 0, show: i > 0 && !readOnly, run: () => st.linkExercise(id, i, g.pos === 0) },
+              ];
+              const more: { icon: typeof Flame; label: string; on?: boolean; show: boolean; kind: NonNullable<typeof menu>["kind"] }[] = [
+                { icon: Timer, label: "Rest time", on: ex.rest != null || def?.rest != null, show: true, kind: "rest" },
+                { icon: Cog, label: "Machine and settings", on: !!vr || setupNow.length > 0, show: !!(def?.variants?.length || def?.setup?.length || vr || !readOnly), kind: "machine" },
+                { icon: Ruler, label: "Machine mechanical advantage", on: !!def?.lever, show: showAdv, kind: "lever" },
+                { icon: Video, label: "Technique and bar path", on: !!(ex.tech || ex.paths?.length), show: showAdv, kind: "tech" },
+              ];
+              return (
+                <Sheet title={ex.exercise} onClose={() => setMenu(null)}>
+                  <div className="panel list">
+                    {rows.filter((r) => r.show).map((r) => <button key={r.label} className="tool-row" disabled={r.off} onClick={go(r.run)}><r.icon size={18} color={r.on ? "var(--accent)" : undefined} aria-hidden="true" /><span><b>{r.label}</b>{r.hint && <span className="faint xs">{r.hint}</span>}</span></button>)}
+                    {more.filter((r) => r.show).map((r) => <button key={r.label} className="tool-row" onClick={() => setMenu({ i, kind: r.kind })}><r.icon size={18} color={r.on ? "var(--accent)" : undefined} aria-hidden="true" /><span><b>{r.label}</b></span></button>)}
+                    {!readOnly && <button className="tool-row danger" onClick={() => { if (confirm(`Remove ${ex.exercise} from this session? Your program is not changed.`)) { setMenu(null); st.removeFromSession(id, i); st.say(`${ex.exercise} removed from this session`); } }}><Trash2 size={18} aria-hidden="true" /><span><b>Remove from this session</b><span className="faint xs">Your program is not changed.</span></span></button>}
+                  </div>
+                </Sheet>
+              );
+            })()}
             {menu?.i === i && menu.kind === "warm" && (
               <Sheet title={`Warm-up for ${ex.exercise}`} onClose={() => setMenu(null)}>
                 {first ? (
@@ -437,13 +478,14 @@ function PlateCalc({ start, unit }: { start: number | null; unit: string }) {
 function FinishSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { sessions, muscleOf, finishSession } = useStore();
   const sess = sessions.find((s) => s.id === id)!;
-  const muscles = [...new Set(sess.exercises.filter((e) => e.sets.some((s) => s.done || (s.reps ?? 0) > 0)).map((e) => muscleOf(e.exercise)))];
+  const muscles = [...new Set(sess.exercises.filter((e) => !e.skipped && e.sets.some((s) => s.done || (s.reps ?? 0) > 0)).map((e) => muscleOf(e.exercise)))];
   const [fb, setFb] = useState<Record<string, { pump: number; workload: number }>>(Object.fromEntries(muscles.map((m) => [m, { pump: 1, workload: 1 }])));
   const { bodyweight, settings, split } = useStore();
   const prs = sessionPrs(sess, sessions, bodyweight, { mesoStart: settings.mesoStart, split }, false);
   return (
     <Sheet title="Finish session" onClose={onClose}>
       {prs.length > 0 && <div className="stack"><h3>Records this session</h3>{prs.map((p) => <div key={p.exercise + p.kind} className="row between wrap"><span><b>{p.exercise}</b><div className="faint xs">Set {p.set + 1}: {p.text}</div></span><span className="pill ok">{PR_LABEL[p.kind]}</span></div>)}</div>}
+      {muscles.length > 0 && <Fold title="Pump and workload" hint={muscles.map((m) => `${m}: ${pumpLabels[fb[m].pump].toLowerCase()}`).join(", ")} open>
       <p className="dim small">Rate each muscle you trained. Soreness is asked next time you train it, then the app suggests set changes.</p>
       {muscles.map((m) => (
         <div className="fb-row" key={m}>
@@ -454,6 +496,7 @@ function FinishSheet({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
         </div>
       ))}
+      </Fold>}
       <button className="btn primary" onClick={() => finishSession(id, fb)}>Save session</button>
     </Sheet>
   );

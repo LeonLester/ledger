@@ -666,3 +666,14 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .btn.ghost.act-copy { color: var(--grn); }
 .btn.ghost.act-copy:hover { background: color-mix(in srgb, var(--grn) 14%, transparent); color: var(--grn); }
 .btn.ghost.act-move[disabled] { color: var(--faint); }
+
+/* one-sided sets: left, right and first side sit under the row like mini-sets */
+.uni-strip .seg { margin-left: 2px; }
+
+/* exercise tools: five icons fit any phone, the rest live in a labelled sheet */
+.ex-head .tools { flex-wrap: wrap; justify-content: flex-end; }
+.tool-row { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 52px; padding: 8px 16px; text-align: left; color: var(--text); }
+.tool-row:hover:not([disabled]) { background: var(--s2); }
+.tool-row[disabled] { opacity: .4; }
+.tool-row > span { display: grid; gap: 2px; min-width: 0; }
+.tool-row.danger { color: var(--red); }
