@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ArrowUp, ArrowDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, MoreHorizontal, SkipForward, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
+import { GripVertical, ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ArrowUp, ArrowDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, MoreHorizontal, SkipForward, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { summarize } from "../lib/lever";
@@ -9,7 +9,7 @@ import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
 import { bestE1rm, defaultIncrement, fmtW, isMyo, PLATE_COLORS, plateLoad, sidesReps, warmFirst, warmups, working, workedSets } from "../lib/math";
 import { effectiveSessions, feedbackDelta, pumpLabels, sorenessLabels, suggestTarget, workloadLabels } from "../lib/progression";
-import { exHistory, lastLog, parseReps, repsLabel, repsText, restFor, setsSummary, sortSessions } from "../lib/selectors";
+import { exHistory, lastLog, parseReps, repsText, restFor, setsSummary, sortSessions } from "../lib/selectors";
 import { clock as clockSec } from "../lib/timed";
 import { SessionComments } from "./CoachInbox";
 import { FormVideos } from "./FormVideos";
@@ -163,7 +163,9 @@ export function SessionView({ id }: { id: string }) {
       <header className="top">
         <button className="btn ghost icon" onClick={closeSession} aria-label="Back to sessions"><ArrowLeft /></button>
         <div><h2 style={{ lineHeight: 1 }}>{sess.name}</h2><div className="dim small">Week {sess.week}, {done} of {total} sets{sess.started ? <span className="num">, {clock((sess.status === "done" ? sess.finished ?? now : now) - sess.started)}</span> : null}</div></div>
-        {readOnly ? <button className="btn" onClick={() => st.reopenSession(id)}>Edit</button> : <button className="btn primary" onClick={() => (settings.mode === "sheet" ? st.finishSession(id, {}) : setFinishing(true))}>Finish</button>}
+        {readOnly ? <button className="btn" onClick={() => st.reopenSession(id)}>Edit</button> : <div className="row" style={{ gap: 6 }}>
+          {sess.status === "active" && <button className="btn ghost danger icon" aria-label="Discard session" title="Discard session" onClick={() => confirm("Discard this session?") && st.deleteSession(id)}><Trash2 size={18} /></button>}
+          <button className="btn primary" onClick={() => (settings.mode === "sheet" ? st.finishSession(id, {}) : setFinishing(true))}>Finish</button></div>}
       </header>
 
       {plan?.video && (
@@ -180,25 +182,7 @@ export function SessionView({ id }: { id: string }) {
         {!readOnly && <button className="btn sm ghost" onClick={() => setSessionRest(true)}><Timer size={16} /> Rest {clockSec(sess.rest ?? settings.restSec)}{sess.rest != null ? "" : ", default"}</button>}
       </div>
       {!readOnly && <ToolLegend />}
-      {ordering && (
-        <Sheet title="Exercise order" onClose={() => setOrdering(false)}>
-          <p className="dim small">Do a filler exercise while a machine is taken. Letters stay as planned, and a superset moves as one.</p>
-          <div className="panel list">
-            {sess.exercises.map((ex, i) => grp[i].first && (
-              <div key={ex.letter + ex.exercise + i} className="row between" style={{ padding: 8 }}>
-                <div style={{ minWidth: 0 }}>
-                  {sess.exercises.slice(i, i + grp[i].size).map((m) => <div key={m.letter} className="small"><b className="num">{m.letter}</b> {m.exercise}{m.filler ? <span className="faint"> (filler)</span> : null}{m.sets.some((s) => s.done) ? <span className="faint"> (started)</span> : null}</div>)}
-                </div>
-                <div className="row">
-                  <button className="btn ghost icon sm act-move" aria-label={`Move ${ex.exercise} up`} disabled={i === 0} onClick={() => st.moveGroup(id, i, -1)}><ChevronUp size={18} /></button>
-                  <button className="btn ghost icon sm act-move" aria-label={`Move ${ex.exercise} down`} disabled={i + grp[i].size >= sess.exercises.length} onClick={() => st.moveGroup(id, i, 1)}><ChevronDown size={18} /></button>
-                </div>
-              </div>
-            ))}
-          </div>
-          <button className="btn primary" onClick={() => setOrdering(false)}>Done</button>
-        </Sheet>
-      )}
+      {ordering && <OrderSheet id={id} exercises={sess.exercises} onClose={() => setOrdering(false)} />}
       {sessionRest && (
         <Sheet title="Rest for this session" onClose={() => setSessionRest(false)}>
           <label className="field"><span>Rest after each set (min:sec)</span><TimeBox label="Rest after each set" min={5} value={sess.rest ?? settings.restSec} onCommit={(s) => st.setSessionRest(id, s)} /></label>
@@ -304,14 +288,14 @@ export function SessionView({ id }: { id: string }) {
             )}
             {ex.variant && last && !lastSame && <p className="faint xs vnote">No {vr?.machine ?? "variation"} logged yet. Last is from {variantOf(def, last.variant)?.machine ?? "an earlier session"}.</p>}
             <div className="sets">
-              <div className={`set head ${fit ? "tr" : ""}`}><span /><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>
+              <div className={`set head ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""}`}><span /><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>
               {ex.sets.map((s, j) => {
                 const nw = working(ex.sets.slice(0, j + 1)).length, label = s.warm ? `Warm-up ${j + 1}` : `Set ${nw}`;
                 const p = s.warm ? undefined : prevSets[nw - 1] ?? prevSets[prevSets.length - 1];
                 const rirClass = s.rir == null ? "" : s.rir <= 0 ? "rir-1" : s.rir === 1 ? "rir-2" : s.rir === 2 ? "rir-3" : "rir-4";
                 return (
                   <div key={j} className="set-block">
-                  <div className={`set ${fit ? "tr" : ""} ${s.done ? "done" : ""} ${s.warm ? "warm" : ""} ${!readOnly && g.size === 1 && !ex.skipped && j === ex.sets.findIndex((q) => !q.done) ? "up" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
+                  <div className={`set ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""} ${s.done ? "done" : ""} ${s.warm ? "warm" : ""} ${!readOnly && g.size === 1 && !ex.skipped && j === ex.sets.findIndex((q) => !q.done) ? "up" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
                     {s.warm ? <span className="n num" aria-hidden="true">W</span>
                     : <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`${label} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly || !!ex.uni}
                       onClick={() => patchSet(i, j, isMyo(s) ? { myoOn: false, myo: [] } : { myoOn: true })}>{isMyo(s) ? "M" : nw}</button>}
@@ -319,7 +303,7 @@ export function SessionView({ id }: { id: string }) {
                     <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${p.sides ? `${p.sides.l ?? "-"}/${p.sides.r ?? "-"}` : repsText(p)}` : "-"}</span>
                     <WeightCell value={s.weight} text={!!ex.bwf || !!ex.base || s.weight != null && s.weight < 0} label={`${label} weight`} placeholder={fmtW(p?.weight ?? null) || "0"} onChange={(v) => patchSet(i, j, { weight: v })} />
                     {fit && <WeightCell value={s.weight == null ? null : r1(trueRes(fit, s.weight, xl))} text={false} label={`${label} true resistance`} placeholder="-" onChange={(v) => patchSet(i, j, { weight: v == null ? null : Math.round(weightFor(fit, v, xl) * 10) / 10 })} />}
-                    {ex.uni ? <input className="cell num" readOnly aria-label={`${label} reps, both sides`} placeholder="L / R" value={s.sides ? repsLabel(s) : ""} />
+                    {ex.uni ? <input className="cell num uni-reps" readOnly aria-label={`${label} reps, left and right`} placeholder="L / R" value={s.sides ? `${s.sides.l ?? "-"} / ${s.sides.r ?? "-"}` : ""} />
                     : <RepsCell s={s} placeholder={s.warm ? "0" : s.tr ? `${s.tr}${s.amrap ? "+" : ""}` : item?.repLo ? String(item.repLo) : "0"} onChange={(v) => patchSet(i, j, v)} />}
                     <EffCell rir={s.rir} rpe={rpeMode} tone={rirClass} label={`${label} ${rpeMode ? "RPE" : "reps in reserve"}`} placeholder={ex.rir != null && !s.warm ? String(rpeMode ? 10 - ex.rir : ex.rir) : "-"} onChange={(v) => patchSet(i, j, { rir: v })} />
                     <button className={`disc ${rirClass}`} aria-pressed={!!s.done} aria-label={`${label} done`} onClick={() => toggleSet(id, i, j)}>
@@ -328,12 +312,9 @@ export function SessionView({ id }: { id: string }) {
                   </div>
                   {ex.uni && (
                     <div className="myo-strip uni-strip" aria-label={`${label} left and right`}>
-                      <span className="faint xs">Left</span>
-                      <IntBox empty min={0} max={200} label={`${label} left reps`} value={s.sides?.l ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "l", n)} />
-                      <span className="faint xs">Right</span>
-                      <IntBox empty min={0} max={200} label={`${label} right reps`} value={s.sides?.r ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "r", n)} />
-                      <span className="faint xs">First</span>
-                      <Seg value={s.first ?? "L"} label={`${label} first side`} options={[{ v: "L" as const, label: "L" }, { v: "R" as const, label: "R" }]} onChange={(v) => patchSet(i, j, { first: v })} />
+                      <div className="uni-c"><span className="faint xs">Left</span><IntBox empty min={0} max={200} label={`${label} left reps`} value={s.sides?.l ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "l", n)} /></div>
+                      <div className="uni-c"><span className="faint xs">Right</span><IntBox empty min={0} max={200} label={`${label} right reps`} value={s.sides?.r ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "r", n)} /></div>
+                      <div className="uni-c"><span className="faint xs">First</span><Seg value={s.first ?? "L"} label={`${label} first side`} options={[{ v: "L" as const, label: "L" }, { v: "R" as const, label: "R" }]} onChange={(v) => patchSet(i, j, { first: v })} /></div>
                     </div>
                   )}
                   {isMyo(s) && (
@@ -446,9 +427,8 @@ export function SessionView({ id }: { id: string }) {
         );
       })}
 
-      <div className="row" style={{ margin: "20px 0", justifyContent: "space-between" }}>
+      <div className="row" style={{ margin: "20px 0" }}>
         <button className="btn" onClick={() => setAdding(true)}><Plus size={17} /> Add exercise</button>
-        {sess.status === "active" && <button className="btn ghost danger" onClick={() => confirm("Discard this session?") && st.deleteSession(id)}><Trash2 size={17} /> Discard</button>}
       </div>
 
       {adding && (
@@ -489,6 +469,74 @@ function PlateCalc({ start, unit }: { start: number | null; unit: string }) {
       </div>
       <p className="dim small">Per side on a {bar} {unit} bar: <b className="num" style={{ color: "var(--text)" }}>{out.length ? out.join(" + ") : "bar only"}</b>{rest > 0 ? `. ${rest} ${unit} per side cannot be loaded with your plates.` : ""}</p>
     </div>
+  );
+}
+
+/** The exercise order: drag a row by its handle, or use the arrows. A superset moves as one row. */
+function OrderSheet({ id, exercises, onClose }: { id: string; exercises: ExLog[]; onClose: () => void }) {
+  const st = useStore();
+  const grp = runs(exercises);
+  const groups = exercises.map((_, i) => i).filter((i) => grp[i].first).map((i) => ({ start: i, size: grp[i].size }));
+  const rows = useRef<(HTMLDivElement | null)[]>([]);
+  const [drag, setDrag] = useState<{ g: number; dy: number; to: number; h: number } | null>(null);
+  const run = useRef<{ y: number; mids: number[]; h: number } | null>(null);
+  const begin = (e: React.PointerEvent, g: number) => {
+    const rects = rows.current.map((r) => r?.getBoundingClientRect());
+    run.current = { y: e.clientY, mids: rects.map((r) => (r ? r.top + r.height / 2 : 0)), h: rects[g]?.height ?? 0 };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ g, dy: 0, to: g, h: run.current.h });
+  };
+  const move = (e: React.PointerEvent) => {
+    const r = run.current;
+    if (!r || !drag) return;
+    const dy = e.clientY - r.y, at = r.mids[drag.g] + dy;
+    let to = 0;
+    r.mids.forEach((m, k) => { if (k !== drag.g && m < at) to++; });
+    setDrag({ ...drag, dy, to });
+  };
+  const end = () => {
+    const d = drag;
+    run.current = null;
+    setDrag(null);
+    if (!d || d.to === d.g) return;
+    const order = groups.slice();
+    let cur = d.g;
+    const dir = d.to > d.g ? 1 : -1;
+    while (cur !== d.to) {
+      st.moveGroup(id, order.slice(0, cur).reduce((n, x) => n + x.size, 0), dir);
+      [order[cur], order[cur + dir]] = [order[cur + dir], order[cur]];
+      cur += dir;
+    }
+  };
+  const shift = (k: number) => {
+    if (!drag || k === drag.g) return 0;
+    if (drag.g < drag.to && k > drag.g && k <= drag.to) return -drag.h;
+    if (drag.g > drag.to && k < drag.g && k >= drag.to) return drag.h;
+    return 0;
+  };
+  return (
+    <Sheet title="Exercise order" onClose={onClose}>
+      <p className="dim small">Do a filler exercise while a machine is taken. Drag a row by its handle to move it. Letters stay as planned, and a superset moves as one.</p>
+      <div className="panel list order-list">
+        {groups.map(({ start: i, size }, g) => {
+          const ex = exercises[i], on = drag?.g === g;
+          return (
+            <div key={ex.letter + ex.exercise + i} ref={(el) => { rows.current[g] = el; }} className={`row between order-row ${on ? "dragging" : ""}`}
+              style={{ padding: 8, transform: on ? `translateY(${drag!.dy}px)` : shift(g) ? `translateY(${shift(g)}px)` : undefined }}>
+              <button type="button" className="btn ghost icon sm order-grip" aria-label={`Drag ${ex.exercise} to move it`} onPointerDown={(e) => begin(e, g)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}><GripVertical size={18} /></button>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                {exercises.slice(i, i + size).map((m) => <div key={m.letter} className="small"><b className="num">{m.letter}</b> {m.exercise}{m.filler ? <span className="faint"> (filler)</span> : null}{m.sets.some((x) => x.done) ? <span className="faint"> (started)</span> : null}</div>)}
+              </div>
+              <div className="row">
+                <button className="btn ghost icon sm act-move" aria-label={`Move ${ex.exercise} up`} disabled={i === 0} onClick={() => st.moveGroup(id, i, -1)}><ChevronUp size={18} /></button>
+                <button className="btn ghost icon sm act-move" aria-label={`Move ${ex.exercise} down`} disabled={i + size >= exercises.length} onClick={() => st.moveGroup(id, i, 1)}><ChevronDown size={18} /></button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <button className="btn primary" onClick={onClose}>Done</button>
+    </Sheet>
   );
 }
 
