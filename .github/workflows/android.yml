@@ -85,6 +85,16 @@ jobs:
           path: dist-apk/ledger.apk
           retention-days: 30
 
+      - name: Publish the APK on the Worker
+        run: |
+          echo '{"build":${{ github.run_number }}}' > dist-apk/meta.json
+          npx wrangler kv key put ledger.apk --binding APK --remote --path dist-apk/ledger.apk
+          npx wrangler kv key put meta --binding APK --remote --path dist-apk/meta.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # Kept so apps installed before this change, which still look here, can update once. Remove after everyone has the new build.
       - name: Publish the APK as a release
         env:
           GH_TOKEN: ${{ github.token }}

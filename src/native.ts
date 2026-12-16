@@ -4,11 +4,10 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { phoneWeekday } from "./lib/reminders";
 import type { LiveNotice } from "./lib/liveNotice";
 
-/** Where the Android build is published by .github/workflows/android.yml */
-const REPO = "LeonLester/ledger";
-const REL = `https://api.github.com/repos/${REPO}/releases/tags/android-latest`;
-export const APK_URL = `https://github.com/${REPO}/releases/download/android-latest/ledger.apk`;
+/** The Android build is published by .github/workflows/android.yml and served by the Worker, so the repo can be private. */
 export const HOME = "https://ledger.coachleonidas.com";
+const REL = `${HOME}/api/app/android.json`;
+export const APK_URL = `${HOME}/api/app/android.apk`;
 
 declare const __BUILD__: string;
 export const BUILD: string = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
@@ -25,17 +24,17 @@ const SessionNotice = registerPlugin<{
 
 export interface UpdateInfo { current: number; latest: number; available: boolean; url: string }
 
-/** The release notes carry "Build N". A newer N than the installed build means an update. */
+/** The published build number. A newer one than the installed build means an update. */
 export async function checkUpdate(force = false): Promise<UpdateInfo | null> {
   if (!canUpdate) return null;
   try { if (!force && Date.now() - Number(localStorage.getItem("ledger.upd.at") || 0) < 6 * 3600e3) return null; } catch { /* storage blocked */ }
   const cur = Number((await App.getInfo()).build) || 0;
-  const res = await fetch(REL, { headers: { accept: "application/vnd.github+json" } });
+  const res = await fetch(REL);
   if (!res.ok) throw new Error("release");
-  const m = /Build (\d+)/.exec(((await res.json()) as { body?: string }).body ?? "");
-  if (!m) throw new Error("notes");
+  const n = Number(((await res.json()) as { build?: number }).build);
+  if (!n) throw new Error("notes");
   try { localStorage.setItem("ledger.upd.at", String(Date.now())); } catch { /* storage blocked */ }
-  const latest = Number(m[1]);
+  const latest = n;
   return { current: cur, latest, available: latest > cur, url: APK_URL };
 }
 

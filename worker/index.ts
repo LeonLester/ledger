@@ -279,6 +279,16 @@ async function handle(req: Request, env: Env): Promise<Response> {
     return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=900", "content-disposition": 'inline; filename="coach.ics"' } });
   }
 
+  /** The Android app and its build number. They live in KV so the repo can stay private; the app checks the number and downloads the file from here. */
+  if (path === "/api/app/android.json" && req.method === "GET") {
+    const meta = await env.APK?.get("meta", "json");
+    return meta ? json(meta) : new Response("No Android build yet.", { status: 404 });
+  }
+  if (path === "/api/app/android.apk" && req.method === "GET") {
+    const file = await env.APK?.get("ledger.apk", "stream");
+    return file ? new Response(file, { headers: { "content-type": "application/vnd.android.package-archive", "content-disposition": 'attachment; filename="ledger.apk"', "cache-control": "no-cache" } }) : new Response("No Android build yet.", { status: 404 });
+  }
+
   if (path === "/api/config") return json({ google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), mail: !!env.EMAIL });
 
   /** Client errors land in the Worker logs (Cloudflare dashboard, Observability) so a crash is seen before the client reports it. */
