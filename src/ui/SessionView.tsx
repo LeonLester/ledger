@@ -312,8 +312,8 @@ export function SessionView({ id }: { id: string }) {
                   </div>
                   {ex.uni && (
                     <div className="myo-strip uni-strip" aria-label={`${label} left and right`}>
-                      <div className="uni-c"><span className="faint xs">Left</span><IntBox empty min={0} max={200} label={`${label} left reps`} value={s.sides?.l ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "l", n)} /></div>
-                      <div className="uni-c"><span className="faint xs">Right</span><IntBox empty min={0} max={200} label={`${label} right reps`} value={s.sides?.r ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "r", n)} /></div>
+                      <div className="uni-c"><span className="faint xs">L</span><IntBox empty min={0} max={200} label={`${label} left reps`} value={s.sides?.l ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "l", n)} /></div>
+                      <div className="uni-c"><span className="faint xs">R</span><IntBox empty min={0} max={200} label={`${label} right reps`} value={s.sides?.r ?? null} className="input num myo-in" onCommit={(n) => patchSide(i, j, "r", n)} /></div>
                       <div className="uni-c"><span className="faint xs">First</span><Seg value={s.first ?? "L"} label={`${label} first side`} options={[{ v: "L" as const, label: "L" }, { v: "R" as const, label: "R" }]} onChange={(v) => patchSet(i, j, { first: v })} /></div>
                     </div>
                   )}

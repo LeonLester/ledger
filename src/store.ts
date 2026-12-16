@@ -10,7 +10,7 @@ import { activateProgram } from "./lib/activate";
 import { mergeBody, type BodyKey } from "./lib/body";
 import { defaultIncrement, isoDate, uid, worked, working } from "./lib/math";
 import { coarse, guessMuscle, suggestContrib } from "./lib/muscles";
-import { effectiveSessions, feedbackDelta, mrvFor, suggestTarget, weekTarget } from "./lib/progression";
+import { effectiveSessions, feedbackDelta, gateByStrength, mrvFor, strengthTrend, suggestTarget, weekTarget } from "./lib/progression";
 import { exHistory, lastLog, mesoNum, restFor } from "./lib/selectors";
 import { pickVariant, withVariant } from "./lib/mech";
 import { mergeVariants, type MergePart, type MergeResult } from "./lib/variants";
@@ -526,6 +526,7 @@ export const useStore = create<State>((set, get) => ({
     const f = feedback.find((x) => x.id === fbId);
     if (!f) return;
     let delta = feedbackDelta(f.pump, soreness, f.workload);
+    delta = gateByStrength(delta, strengthTrend(sessions, f.muscle, sessions.find((x) => x.id === f.sessionId), get().muscleOf));
     const nextWeek = f.week + 1;
     const meso = get().mesos.find((m) => m.id === f.meso);
     if (!meso?.weeks.some((w) => w.week === nextWeek)) delta = 0;

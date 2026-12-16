@@ -678,9 +678,11 @@ dl.kv { display: grid; gap: 12px; margin: 0; } dl.kv dt { font-size: .76rem; col
 .btn.ghost.act-move[disabled] { color: var(--faint); }
 
 /* one-sided sets: left, right and first side sit under the row like mini-sets */
-.myo-strip.uni-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-left: 0; justify-items: center; align-items: end; }
-.uni-c { display: grid; justify-items: center; gap: 4px; }
-.uni-strip .seg { margin: 0; }
+.myo-strip.uni-strip { display: flex; flex-wrap: nowrap; justify-content: space-evenly; gap: 6px; margin-left: 0; padding: 4px 8px; }
+.uni-c { display: flex; align-items: center; gap: 6px; }
+.uni-strip .myo-in { width: 48px; min-height: 34px; }
+.uni-strip .seg { margin: 0; padding: 2px; }
+.uni-strip .seg button { min-height: 30px; padding: 0 10px; }
 
 /* exercise tools: five icons fit any phone, the rest live in a labelled sheet */
 .ex-head .tools { flex-wrap: wrap; justify-content: flex-end; }

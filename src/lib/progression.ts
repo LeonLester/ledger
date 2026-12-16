@@ -1,5 +1,5 @@
 import type { Adjustment, ExLog, ProgKind, ExerciseDef, Meso, PlanItem, PlanSession, Session } from "../types";
-import { defaultIncrement, topSet, workedSets } from "./math";
+import { bestE1rm, defaultIncrement, topSet, workedSets } from "./math";
 import { coarse } from "./muscles";
 
 export interface Target {
@@ -91,6 +91,29 @@ export function feedbackDelta(pump: number, soreness: number, workload: number):
   if (workload === 2) d = Math.min(d, 0);
   if (workload === 2 && soreness === 3) d = -2;
   return Math.max(-2, Math.min(3, d));
+}
+
+/** How much stronger the lifter got on a muscle: the average change in estimated 1RM between the last two logs of each of its exercises, up to and including the session the feedback came from. Null when no exercise has two logs to compare. */
+export function strengthTrend(sessions: Session[], muscle: string, upTo: Session | undefined, muscleOf: (ex: string) => string): { pct: number; n: number } | null {
+  const cut = upTo?.date ?? null;
+  const by = new Map<string, number[]>();
+  const done = sessions.filter((s) => s.status === "done" && s.date && (!cut || s.date <= cut)).sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : (a.started ?? 0) - (b.started ?? 0)));
+  for (const s of done) for (const e of s.exercises) {
+    if (e.skipped || muscleOf(e.exercise) !== muscle) continue;
+    const v = bestE1rm(e);
+    if (v != null) by.set(e.exercise, [...(by.get(e.exercise) ?? []), v]);
+  }
+  const ch: number[] = [];
+  for (const v of by.values()) if (v.length >= 2) ch.push(Math.max(-0.15, Math.min(0.15, v[v.length - 1] / v[v.length - 2] - 1)));
+  return ch.length ? { pct: ch.reduce((a, b) => a + b, 0) / ch.length, n: ch.length } : null;
+}
+
+/** Adding sets only pays when the lifter is getting stronger. Stronger (+1% or more) keeps the suggestion, flat allows one more set at most, weaker allows none. Without a comparison the feedback decides alone. */
+export function gateByStrength(delta: number, trend: { pct: number } | null): number {
+  if (delta <= 0 || !trend) return delta;
+  if (trend.pct >= 0.01) return delta;
+  if (trend.pct > -0.01) return Math.min(delta, 1);
+  return 0;
 }
 
 export const sorenessLabels = ["Never sore", "Healed early", "Healed just in time", "Still sore"];
