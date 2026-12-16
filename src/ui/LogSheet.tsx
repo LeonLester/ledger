@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useData } from "../lib/view";
 import { useStore } from "../store";
 import { parseSets, setsText } from "../lib/sheet";
@@ -9,6 +9,7 @@ export function LogSheet({ mesoId }: { mesoId: string }) {
   const { mesos, sessions, readOnly } = useData();
   const { sheetSets, say, addLibrary, muscleOf } = useStore();
   const meso = mesos.find((m) => m.id === mesoId);
+  const [shown, setShown] = useState(12);
   const tables = useMemo(() => {
     if (!meso) return [];
     const names: string[] = [];
@@ -21,13 +22,18 @@ export function LogSheet({ mesoId }: { mesoId: string }) {
     });
   }, [meso, sessions, mesoId]);
   if (!meso) return null;
-  const weeks = meso.weeks.map((w) => w.week);
-  const find = (week: number, name: string, ex: string) => sessions.find((s) => s.id === `${mesoId}w${week}-${name}`)?.exercises.find((e) => e.exercise === ex);
+  const all = meso.weeks.map((w) => w.week);
+  /** A long block has hundreds of weeks; render only the latest ones so the page stays responsive. */
+  const weeks = all.slice(Math.max(0, all.length - shown));
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const weekOf = new Map(meso.weeks.map((w) => [w.week, w]));
+  const find = (week: number, name: string, ex: string) => byId.get(`${mesoId}w${week}-${name}`)?.exercises.find((e) => e.exercise === ex);
   const letterOf = (name: string, ex: string) => { for (const w of meso.weeks) { const it = w.sessions.find((s) => s.name === name)?.items.find((i) => i.exercise === ex); if (it) return it.letter; } return ""; };
-  const plan = (week: number, name: string, ex: string) => meso.weeks.find((w) => w.week === week)?.sessions.find((s) => s.name === name)?.items.find((i) => i.exercise === ex);
+  const plan = (week: number, name: string, ex: string) => weekOf.get(week)?.sessions.find((s) => s.name === name)?.items.find((i) => i.exercise === ex);
   return (
     <div className="stack-lg">
       <p className="dim small">{readOnly ? "Read only." : "Click a cell and type sets as weight x reps, for example 100x8 100x8 95x9. Myo-reps work too: 60x12+4+3."}</p>
+      {weeks.length < all.length && <div className="row"><span className="dim small">Showing the last {weeks.length} of {all.length} weeks.</span><button className="btn sm" onClick={() => setShown(shown + 12)}>Show 12 earlier</button></div>}
       {tables.map(({ name, ex }) => (
         <section key={name} className="panel" style={{ padding: 0, overflow: "hidden" }}>
           <h3 style={{ padding: "12px 16px" }}>{name}</h3>

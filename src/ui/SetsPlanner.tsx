@@ -11,6 +11,9 @@ export function SetsPlanner({ meso }: { meso: Meso }) {
   const { weightsOf, saveMeso, say } = useStore();
   const [preview, setPreview] = useState<{ week: number; sessions: PlanSession[]; changes: ReturnType<typeof diffSets> }[] | null>(null);
   const weeks = meso.weeks.map((w) => w.week);
+  const [shown, setShown] = useState(12);
+  /** A long block has hundreds of weeks; render only the latest ones so the page stays responsive. */
+  const visible = weeks.slice(Math.max(0, weeks.length - shown));
   const deload = meso.deload !== false;
   const targets = meso.volTargets ?? {};
   const planned = useMemo(() => Object.fromEntries(meso.weeks.map((w) => [w.week, volumeOf(w.sessions, weightsOf)])), [meso, weightsOf]);
@@ -64,17 +67,18 @@ export function SetsPlanner({ meso }: { meso: Meso }) {
 
   return (
     <div className="stack-lg">
+      {visible.length < weeks.length && <div className="row"><span className="dim small">Showing the last {visible.length} of {weeks.length} weeks.</span><button className="btn sm" onClick={() => setShown(shown + 12)}>Show 12 earlier</button></div>}
       <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Weekly sets per muscle</h3>
           <p className="dim small">The big number is what your plan gives now, counting a secondary muscle by its share of each set. Type the sets you want underneath, or use Ramp to move a muscle in a straight line from week 1 to the last build week.</p></div>
         <div className="lib-scroll" tabIndex={0} aria-label="Weekly sets per muscle">
           <table className="lib sets-grid">
-            <thead><tr><th className="lib-n">Muscle</th>{weeks.map((w) => <th key={w}>W{w}</th>)}<th /></tr></thead>
+            <thead><tr><th className="lib-n">Muscle</th>{visible.map((w) => <th key={w}>W{w}</th>)}<th /></tr></thead>
             <tbody>
               {muscles.map((m) => (
                 <tr key={m}>
                   <td className="lib-n"><div className="lib-open" style={{ cursor: "default" }}>{m}</div></td>
-                  {weeks.map((w) => {
+                  {visible.map((w) => {
                     const p = planned[w]?.[m] ?? 0, t = targets[m]?.[w - 1] ?? null;
                     const off = t != null && Math.abs(p - t) >= 0.75;
                     return <td key={w} className="sg-cell"><div className="num" style={{ fontWeight: 700, color: off ? "var(--yel)" : undefined }}>{fmtSets(p)}</div>
@@ -101,10 +105,10 @@ export function SetsPlanner({ meso }: { meso: Meso }) {
             <h3 style={{ padding: "2px 4px 8px" }}>{s.name}</h3>
             <div className="lib-scroll" tabIndex={0} aria-label={`Sets for ${s.name}`}>
               <table className="lib sets-grid">
-                <thead><tr><th className="lib-n">Exercise</th>{weeks.map((w) => <th key={w}>W{w}</th>)}</tr></thead>
+                <thead><tr><th className="lib-n">Exercise</th>{visible.map((w) => <th key={w}>W{w}</th>)}</tr></thead>
                 <tbody>{s.exercises.map((e) => (
                   <tr key={e}><td className="lib-n"><div className="lib-open" style={{ cursor: "default" }}>{e}</div></td>
-                    {weeks.map((w) => { const it = cell(s.name, e, w); return <td key={w} className="sg-cell">{it ? (it.scheme || it.pct != null ? <span className="faint xs">{it.sets}</span> : <IntBox label={`${e} sets in week ${w}`} min={1} max={30} value={it.sets} style={{ width: 54, minHeight: 34, textAlign: "center", padding: "0 4px" }} onCommit={(n) => n != null && setSets(s.name, e, w, n)} />) : <span className="faint">-</span>}</td>; })}
+                    {visible.map((w) => { const it = cell(s.name, e, w); return <td key={w} className="sg-cell">{it ? (it.scheme || it.pct != null ? <span className="faint xs">{it.sets}</span> : <IntBox label={`${e} sets in week ${w}`} min={1} max={30} value={it.sets} style={{ width: 54, minHeight: 34, textAlign: "center", padding: "0 4px" }} onCommit={(n) => n != null && setSets(s.name, e, w, n)} />) : <span className="faint">-</span>}</td>; })}
                   </tr>))}</tbody>
               </table>
             </div>
