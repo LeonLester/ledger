@@ -98,6 +98,28 @@ export function Plan() {
     if (settings.activeMeso === meso.id && settings.week === nWeeks) setSettings({ week: nWeeks - 1 });
     say(`Week ${nWeeks} removed`);
   };
+  /** Stops the block after the current week (or the last week with logs): the unlogged weeks after it are cut. With `deload` a lighter week (half the sets, more reps in reserve) is added as the new final week. */
+  const stopHere = (deload: boolean) => {
+    const cur = mesoId === settings.activeMeso ? settings.week : week;
+    const logged = Math.max(0, ...sessions.filter((x) => x.meso === meso.id).map((x) => x.week), ...adjustments.filter((a) => a.meso === meso.id).map((a) => a.week), ...feedback.filter((f) => f.meso === meso.id).map((f) => f.week));
+    const keep = Math.min(nWeeks, Math.max(cur, logged));
+    const src = meso.weeks.find((w) => w.week === cur) ?? meso.weeks[keep - 1];
+    if (!src) return;
+    if (!deload && keep >= nWeeks) { say("Nothing to cut: this is already the last week"); return; }
+    if (!confirm(deload ? `Finish ${meso.name} after week ${keep} with a deload week? Unlogged weeks after it are removed.` : `End ${meso.name} after week ${keep}? Unlogged weeks after it are removed.`)) return;
+    const kept = meso.weeks.slice(0, keep);
+    let weeks = kept, total = keep;
+    if (deload) {
+      const light = { ...JSON.parse(JSON.stringify(src)), week: keep + 1 } as typeof src;
+      light.sessions = light.sessions.map((sn) => ({ ...sn, items: sn.items.map((it) => ({ ...it, sets: Math.max(1, Math.ceil(it.sets / 2)), rir: Math.max(it.rir ?? 0, 3) + 1 })) }));
+      weeks = [...kept, light]; total = keep + 1;
+    }
+    const volTargets = meso.volTargets ? Object.fromEntries(Object.entries(meso.volTargets).map(([m, v]) => { const a = v.slice(0, total); while (a.length < total) a.push(deload ? (v[(src.week - 1)] ?? null) : null); return [m, a]; })) : undefined;
+    saveMeso({ ...meso, weeks, deload: deload || meso.deload === false ? deload : meso.deload, ...(volTargets ? { volTargets } : {}) });
+    if (settings.activeMeso === meso.id && settings.week > total) setSettings({ week: total });
+    setWeek(Math.min(week, total));
+    say(deload ? `Deload added as week ${total}. The weeks after it are gone.` : `Block ends after week ${total}`);
+  };
   const rolling = isRolling(meso);
   /** Changes how many days a program week has and rewrites the layout to match: the order of the days stays, a longer week gets rest days at the end. */
   const setCycle = (v: string) => {
@@ -122,6 +144,8 @@ export function Plan() {
             ...(!meso.flexible ? [{ label: "Alternate weeks", icon: <Repeat size={16} />, onClick: () => setAlternating(true) }] : []),
             { label: "New program", icon: <FilePlus2 size={16} />, onClick: () => setPicking(true) },
             { label: "Import program", icon: <FileUp size={16} />, onClick: () => importFile.current?.click() },
+            { label: "Deload now", icon: <Repeat size={16} />, onClick: () => stopHere(true) },
+            { label: "End program here", icon: <Trash2 size={16} />, danger: true, onClick: () => stopHere(false) },
             ...(canDrop ? [{ label: `Remove week ${nWeeks}`, icon: <Trash2 size={16} />, danger: true, onClick: dropWeek }] : []),
           ]} />
           <input ref={importFile} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const id = await importProgram(parseProgramFile(await f.text())); setMesoId(id); setWeek(1); say("Program imported. Assign it from Coach."); } catch (err) { say((err as Error).message); } }} /></div></div>
