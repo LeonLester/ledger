@@ -157,7 +157,7 @@ export function Plan() {
           <input ref={importFile} type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { const id = await importProgram(parseProgramFile(await f.text())); setMesoId(id); setWeek(1); say("Program imported. Assign it from Coach."); } catch (err) { say((err as Error).message); } }} /></div></div>
       <CoachInbox />
       <Tabs value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "calendar", label: "Calendar" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
-      {view === "calendar" ? <Suspense fallback={<p className="dim small" role="status">Loading</p>}><CalendarView /></Suspense> : <>
+      {view === "calendar" ? <Suspense fallback={<p className="dim small" role="status">Loading</p>}><CalendarView onAlternate={meso.flexible ? undefined : () => setAlternating(true)} /></Suspense> : <>
       <div className="plan-bar">
         <WeekStrip weeks={meso.weeks.map((w) => w.week)} week={week} now={mesoId === settings.activeMeso ? settings.week : null} onPick={setWeek} onAdd={addWeek} />
       </div>

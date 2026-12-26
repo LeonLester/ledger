@@ -1,6 +1,6 @@
 import { HeartRateChip } from "./HeartRate";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { GripVertical, ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ArrowUp, ArrowDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, MoreHorizontal, SkipForward, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
+import { Equal, GripVertical, ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ArrowUp, ArrowDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, MoreHorizontal, SkipForward, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, roundOrder, runs } from "../lib/groups";
 import { PR_LABEL, sessionPrs } from "../lib/pr";
 import { summarize } from "../lib/lever";
@@ -340,6 +340,7 @@ export function SessionView({ id }: { id: string }) {
               {!readOnly && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: warmFirst([...e.sets, { weight: null, reps: null, myo: [], warm: true }]) }))}><Plus size={16} /> Warm-up</button>}
               {ex.sets.length > 1 && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}><Minus size={16} /> Remove set</button>}
               {!readOnly && <button className="btn sm ghost" aria-label="Myo-reps on the last set" onClick={() => { const k = ex.sets.length - 1; patchSet(i, k, isMyo(ex.sets[k]) ? { myoOn: false, myo: [] } : { myoOn: true }); }}><Zap size={16} /> Myo</button>}
+              {!readOnly && working(ex.sets).length > 1 && <button className="btn sm ghost" disabled={first == null || working(ex.sets).every((s) => s.done || s.weight === first)} title={first == null ? "Enter the weight of set 1 first" : `Set every set that is not done to ${fmtW(first)}`} onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s) => (s.warm || s.done ? s : { ...s, weight: first })) }))}><Equal size={16} /> Same weight</button>}
               {last && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => { if (s.warm) return s; const q = working(e.sets.slice(0, k)).length; return { ...s, weight: prevSets[q]?.weight ?? prevSets[prevSets.length - 1]?.weight ?? s.weight, reps: prevSets[q]?.reps ?? s.reps, myo: prevSets[q]?.myo ?? s.myo, ...(e.uni ? { sides: prevSets[q]?.sides ?? s.sides, first: prevSets[q]?.first ?? s.first } : {}) }; }) }))}>Copy last</button>}
             </div>
             </>}

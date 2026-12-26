@@ -88,7 +88,7 @@ const useWide = () => {
 };
 
 /** The plan, your logged sessions and anything you added, on a calendar. Planned workouts can be moved, and sent to Google Calendar. */
-export function CalendarView() {
+export function CalendarView({ onAlternate }: { onAlternate?: () => void } = {}) {
   const { mesos, sessions, split, schedule, settings, saveSchedule, saveMeso, say, startSession, addExtraSession } = useStore();
   const today = todayISO();
   const meso = mesos.find((m) => m.id === settings.activeMeso);
@@ -205,7 +205,7 @@ export function CalendarView() {
 
   return (
     <div className="stack">
-      {meso && <StartLine meso={meso} start={anchor!.date} set={anchor!.set} rolling={rolling} onEdit={() => setStarting(true)} onConfirm={() => { saveMeso({ ...meso, start: anchor!.date }); say("Start date saved"); }} />}
+      {meso && <StartLine meso={meso} start={anchor!.date} set={anchor!.set} rolling={rolling} onAlternate={onAlternate} onEdit={() => setStarting(true)} onConfirm={() => { saveMeso({ ...meso, start: anchor!.date }); say("Start date saved"); }} />}
       <div className="row between wrap">
         <div className="row" style={{ gap: 4 }}>
           <button className="btn icon" aria-label={view === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)}><ChevronLeft /></button>
@@ -239,7 +239,7 @@ export function CalendarView() {
   );
 }
 
-function StartLine({ meso, start, set, rolling, onEdit, onConfirm }: { meso: { name: string; flexible?: boolean }; start: string; set: boolean; rolling: boolean; onEdit: () => void; onConfirm: () => void }) {
+function StartLine({ meso, start, set, rolling, onAlternate, onEdit, onConfirm }: { meso: { name: string; flexible?: boolean }; start: string; set: boolean; rolling: boolean; onAlternate?: () => void; onEdit: () => void; onConfirm: () => void }) {
   if (meso.flexible) return <p className="dim small">{meso.name} has no fixed weekdays, so nothing is placed for you. Add each workout to the day you will train it.</p>;
   if (!set) return (
     <section className="panel item" style={{ padding: 12, gap: 8, borderColor: "var(--accent)" }} role="status">
@@ -247,7 +247,7 @@ function StartLine({ meso, start, set, rolling, onEdit, onConfirm }: { meso: { n
       <div className="row"><button className="btn sm" onClick={onEdit}>Pick another day</button><button className="btn sm primary" onClick={onConfirm}>Yes</button></div>
     </section>
   );
-  return <div className="item" style={{ gap: 8 }}><span className="dim small">{meso.name}, week 1 starts {dayShort(start)}.</span><button className="btn ghost sm" onClick={onEdit}>Change</button></div>;
+  return <div className="item" style={{ gap: 8 }}><span className="dim small">{meso.name}, week 1 starts {dayShort(start)}.</span><div className="row" style={{ gap: 4 }}><button className="btn ghost sm" onClick={onEdit}>Change</button>{onAlternate && <button className="btn sm" onClick={onAlternate}>Alternate weeks</button>}</div></div>;
 }
 
 function StartSheet({ start, onClose, onSave }: { start: string; onClose: () => void; onSave: (d: string) => void }) {
@@ -255,7 +255,11 @@ function StartSheet({ start, onClose, onSave }: { start: string; onClose: () => 
   return (
     <Sheet title="Week 1 starts on" onClose={onClose}>
       <p className="dim small">The plan is laid out from this day. Workouts you moved by hand stay where you put them.</p>
-      <label className="field"><span>Date</span><input className="input" type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
+      <div className="row wrap" style={{ gap: 6 }} role="group" aria-label="Recent days">
+        {Array.from({ length: 8 }, (_, i) => { const day = addDays(todayISO(), -i); return <button key={day} className="btn sm" aria-pressed={d === day} onClick={() => setD(day)}>{i === 0 ? "Today" : i === 1 ? "Yesterday" : dayShort(day)}</button>; })}
+      </div>
+      <label className="field"><span>Or pick a date</span><input className="input" type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
+      <p className="faint xs">{isDate(d) ? dayLong(d) : ""}</p>
       <button className="btn primary" disabled={!isDate(d)} onClick={() => onSave(d)}>Save</button>
     </Sheet>
   );
