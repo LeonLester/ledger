@@ -146,3 +146,6 @@ export interface Seed {
 
 /** A form review video a coach saved for one client and exercise. A client can have many per exercise. */
 export interface FormLink { id: string; exercise: string; url: string; title: string | null; note: string | null; created: number }
+
+/** A program saved to start new ones from: the plan without dates, logs or the block it came from. */
+export interface SavedTemplate { id: string; name: string; meso: Omit<Meso, "id" | "start">; split: Seed["split"]; /** muscle of each exercise, so a new account or library still places them */ muscles: Record<string, string>; saved: number }

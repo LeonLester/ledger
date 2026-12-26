@@ -780,3 +780,6 @@ body:has(.restbar) .main { padding-bottom: calc(var(--nav) + var(--sab) + 96px);
 .hr-chip b { font-size: 1.25rem; }
 .hr-chip.hr-off { color: var(--dim); font-weight: 600; font-size: .9rem; cursor: pointer; }
 .hr-chip.hr-off:hover { background: var(--s2); color: var(--text); }
+
+/* the week number box on Train: text centred both ways */
+.weekbar .wk { display: grid; place-items: center; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--s1); line-height: 1; }

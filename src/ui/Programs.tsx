@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CoachInbox } from "./CoachInbox";
 import { DueReminders } from "./Reminders";
-import { Upload } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { SamplePicker } from "./Samples";
 import { useStore } from "../store";
 import { LIFTS, LIFT_LABEL } from "../data/catalog";
@@ -67,15 +67,24 @@ function PlConfig({ p, onClose, onDone }: { p: Program; onClose: () => void; onD
 }
 
 export function ProgramPicker({ onDone }: { onDone: () => void }) {
-  const [tab, setTab] = useState<"split" | "pl" | "custom">(() => (hasLocalDraft("program") ? "custom" : "split"));
-  const { createProgram } = useStore();
+  const [tab, setTab] = useState<"split" | "pl" | "custom" | "mine">(() => (hasLocalDraft("program") ? "custom" : "split"));
+  const { createProgram, templates, saveTemplates, startFromTemplate } = useStore();
   useEffect(() => { let on = true; void draftSynced("program").then((h) => { if (on && h) setTab((cur) => (cur === "split" ? "custom" : cur)); }); return () => { on = false; }; }, []);
   const [t, setT] = useState<Template | null>(null);
   const [p, setP] = useState<Program | null>(null);
   return (
     <div className="stack">
-      <Seg full value={tab} onChange={setTab} options={[{ v: "split", label: "Splits" }, { v: "pl", label: "Powerlifting" }, { v: "custom", label: "Custom" }]} label="Program type" />
-      {tab === "custom" ? <ProgramBuilder draftKey="program" saveLabel="Start this program" onSave={async (g) => { await createProgram(g); onDone(); }} /> : <div className="panel list">
+      <Seg full value={tab} onChange={setTab} options={[{ v: "split", label: "Splits" }, { v: "pl", label: "Powerlifting" }, { v: "custom", label: "Custom" }, { v: "mine", label: templates.length ? `Mine (${templates.length})` : "Mine" }]} label="Program type" />
+      {tab === "mine" ? (templates.length === 0 ? <p className="dim small">No templates yet. Open a program in Plan, choose More, then Save as template. It appears here to start a new program from.</p> : <div className="panel list">
+        {[...templates].reverse().map((x) => {
+          const sessionsN = x.meso.weeks[0]?.sessions.length ?? 0;
+          return <div key={x.id} className="sess-row" style={{ gridTemplateColumns: "1fr auto auto" }}>
+            <div><div className="name">{x.name}</div><div className="dim small">{x.meso.weeks.length} weeks, {sessionsN} session{sessionsN === 1 ? "" : "s"} a week</div></div>
+            <button className="btn sm primary" onClick={async () => { await startFromTemplate(x.id); onDone(); }}>Start</button>
+            <button className="btn ghost icon sm" aria-label={`Delete template ${x.name}`} onClick={() => confirm(`Delete the template ${x.name}? Programs made from it stay.`) && saveTemplates(templates.filter((t) => t.id !== x.id))}><Trash2 size={16} /></button>
+          </div>;
+        })}
+      </div>) : tab === "custom" ? <ProgramBuilder draftKey="program" saveLabel="Start this program" onSave={async (g) => { await createProgram(g); onDone(); }} /> : <div className="panel list">
         {tab === "split" ? TEMPLATES.map((x) => (
           <button key={x.id} className="sess-row" onClick={() => setT(x)}><div><div className="name" style={{ fontSize: "1.3rem" }}>{x.name}</div><div className="dim small">{x.blurb}</div></div><span className="pill">{x.opts ? "Custom" : `${x.sessions} days`}</span></button>
         )) : PROGRAMS.map((x) => (

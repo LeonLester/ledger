@@ -1,0 +1,16 @@
+import { planOf, copyName, fromPlan, makeTemplate } from "../src/lib/clone.ts";
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const meso = { id: "m3", athleteId: "me", name: "Upper Lower", start: "2026-01-05", deload: true, weeks: [{ week: 1, sessions: [{ name: "Upper", items: [{ letter: "A", exercise: "Lat Pulldown", sets: 3, repLo: 8, repHi: 12, rir: 2 }] }] }] };
+const split = [{ day: "Monday", session: "Upper", emphasis: "Back" }];
+const p = planOf(meso);
+ok(!("id" in p) && !("start" in p) && !("athleteId" in p), "plan drops id, start and owner");
+ok(p.weeks[0].sessions[0].items[0].exercise === "Lat Pulldown" && p.deload === true, "plan keeps the content");
+p.weeks[0].sessions[0].items[0].sets = 9;
+ok(meso.weeks[0].sessions[0].items[0].sets === 3, "plan is a deep copy");
+ok(copyName("A") === "A (copy)" && copyName("A (copy)") === "A (copy)", "copy name");
+const t = makeTemplate(meso, "  ", split, () => "Mid Back", 1700000000000);
+ok(t.name === "Upper Lower" && t.muscles["Lat Pulldown"] === "Mid Back" && t.split[0].day === "Monday", "template defaults to the program name and records muscles");
+const g = fromPlan(t.meso, "m9", t.split, "New", t.muscles);
+ok(g.meso.id === "m9" && g.meso.name === "New" && g.meso.start === undefined, "new program gets its own id and no start date");
+if (fails) process.exit(1);

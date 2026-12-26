@@ -6,7 +6,7 @@ import { setFormulas } from "./lib/formulas";
 import baseJson from "./data/seed-base.json";
 import { cancelRest, primeAlarm, scheduleRest, setRestNotify, setRestTone } from "./native";
 import { joinPrev, linkPrev, moveGroup, relabel, runs, setMuscleColors } from "./lib/groups";
-import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
+import type { Adjustment, BodyLog, BodyWeight, ExerciseDef, Pain, ExLog, Feedback, Meso, Seed, Routine, SavedTemplate, Session, Settings, SetLog, TimedBlock, Unit } from "./types";
 import { activateProgram } from "./lib/activate";
 import { mergeBody, type BodyKey } from "./lib/body";
 import { defaultIncrement, isoDate, uid, worked, working } from "./lib/math";
@@ -19,6 +19,7 @@ import { CAT, LIFT_NAME } from "./data/catalog";
 import { sampleYear } from "./data/sampleYear";
 import { buildFitNotes, parseFitNotes, FN_MESO, FN_PREFIX, type FnSummary } from "./lib/fitnotes";
 import { TEMPLATES } from "./data/templates";
+import { copyName, fromPlan, makeTemplate } from "./lib/clone";
 import type { Generated } from "./data/templates";
 import { cleanSchedule, EMPTY, type Schedule } from "./lib/calendar";
 
@@ -79,6 +80,12 @@ interface State {
   addTimedSession(week: number, name: string, blocks: TimedBlock[], replaces?: string): string;
   setBlocks(sessionId: string, blocks: TimedBlock[]): void;
   saveRoutines(list: Routine[]): void;
+  templates: SavedTemplate[];
+  saveTemplates(list: SavedTemplate[]): void;
+  /** a new active program that is a copy of this one, with no logs */
+  duplicateProgram(mesoId: string): Promise<void>;
+  saveAsTemplate(mesoId: string, name: string): void;
+  startFromTemplate(templateId: string, name?: string): Promise<void>;
   saveSchedule(s: Schedule): void;
   closeSession(): void;
   updateEx(sessionId: string, idx: number, fn: (e: ExLog) => ExLog): void;
@@ -122,9 +129,9 @@ const persistSession = (s: Session) => void db.sessions.put(s);
 
 export const useStore = create<State>((set, get) => ({
   avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [],
-  library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], schedule: EMPTY, openSession: null, update: null, updateNote: "", rest: null, toast: null,
+  library: {}, targets: seed.targets, landmarks: seed.landmarks, split: [], routines: [], templates: [], schedule: EMPTY, openSession: null, update: null, updateNote: "", rest: null, toast: null,
 
-  clear() { setMuscleColors(undefined); set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [], library: {}, split: [], routines: [], schedule: EMPTY, openSession: null, rest: null }); },
+  clear() { setMuscleColors(undefined); set({ avatar: null, ready: false, settings: DEFAULTS, mesos: [], sessions: [], feedback: [], adjustments: [], bodyweight: [], body: [], pains: [], library: {}, split: [], routines: [], templates: [], schedule: EMPTY, openSession: null, rest: null }); },
   saveSplit(split) { set({ split }); void db.kv.put({ key: "split", value: split }); },
   addLibrary(names) {
     const lib = { ...get().library }; let n = 0;
@@ -188,6 +195,7 @@ export const useStore = create<State>((set, get) => ({
     ]);
     const av = await db.kv.get("avatar");
     const rt = await db.kv.get("routines");
+    const tp = await db.kv.get("templates");
     const sc = await db.kv.get("schedule");
     mesos.sort((a, b) => mesoNum(a.id) - mesoNum(b.id));
     const { key: _k, ...loaded } = st as Settings & { key: string };
@@ -204,7 +212,7 @@ export const useStore = create<State>((set, get) => ({
     if (Object.keys(library).length !== Object.keys(stored).length) void db.kv.put({ key: "library", value: library });
     setFormulas(settings.fx);
     setMuscleColors(settings.muscleColors);
-    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], schedule: cleanSchedule(sc?.value), ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, body: body.sort((a, b) => a.date.localeCompare(b.date)), pains, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
+    set({ avatar: typeof av?.value === "string" ? av.value : null, routines: Array.isArray(rt?.value) ? (rt.value as Routine[]) : [], templates: Array.isArray(tp?.value) ? (tp.value as SavedTemplate[]) : [], schedule: cleanSchedule(sc?.value), ready: true, settings, mesos, sessions, feedback, adjustments, bodyweight, body: body.sort((a, b) => a.date.localeCompare(b.date)), pains, library, split: (sp?.value as Seed["split"]) ?? (settings.onboarded && mesos.length ? seed.split : []) });
   },
 
   /** Three real mesocycles of logged training, for exploring the app. */
@@ -324,6 +332,28 @@ export const useStore = create<State>((set, get) => ({
     const sessions = get().sessions.map((s) => (s.id === sessionId ? { ...s, blocks } : s));
     set({ sessions });
     const s = sessions.find((x) => x.id === sessionId); if (s) persistSession(s);
+  },
+  saveTemplates(list) { set({ templates: list }); void db.kv.put({ key: "templates", value: list }); },
+  async duplicateProgram(mesoId) {
+    const { mesos, split, muscleOf, settings } = get();
+    const m = mesos.find((x) => x.id === mesoId);
+    if (!m) return;
+    const t = makeTemplate(m, copyName(m.name), m.id === settings.activeMeso ? split : (m.weeks[0]?.split ?? split), muscleOf, Date.now());
+    await get().createProgram((id) => fromPlan(t.meso, id, t.split, t.name, t.muscles));
+    get().say(`${t.name} is ready. Your logs stay with the original.`);
+  },
+  saveAsTemplate(mesoId, name) {
+    const { mesos, split, muscleOf, templates, settings } = get();
+    const m = mesos.find((x) => x.id === mesoId);
+    if (!m) return;
+    const t = makeTemplate(m, name, m.id === settings.activeMeso ? split : (m.weeks[0]?.split ?? split), muscleOf, Date.now());
+    get().saveTemplates([...templates, t]);
+    get().say(`Saved as a template: ${t.name}`);
+  },
+  async startFromTemplate(templateId, name) {
+    const t = get().templates.find((x) => x.id === templateId);
+    if (!t) return;
+    await get().createProgram((id) => fromPlan(t.meso, id, t.split, name?.trim() || t.name, t.muscles));
   },
   saveRoutines(list) { set({ routines: list }); void db.kv.put({ key: "routines", value: list }); },
   saveSchedule(s) { set({ schedule: s }); void db.kv.put({ key: "schedule", value: s }); },
