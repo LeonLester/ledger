@@ -17,6 +17,11 @@ export const CAT: Record<string, CatEntry> = {
   "Triceps Pushdown": { muscle: "Triceps (long head)" }, "Overhead Triceps Extension": { muscle: "Triceps (long head)" }, "Skull Crusher": { muscle: "Triceps (long head)" },
   "Incline Dumbbell Curl": { muscle: "Biceps", inc: 1 }, "Barbell Curl": { muscle: "Biceps" }, "Cable Curl": { muscle: "Biceps" }, "Preacher Curl": { muscle: "Biceps" }, "Hammer Curl": { muscle: "Brachioradialis", inc: 1 },
   "Cable Crunch": { muscle: "Abs" }, "Hanging Leg Raise": { muscle: "Abs" },
+  /* mobility: reps are reps or seconds held, load stays blank */
+  "90/90 Hip Switch": { muscle: "Hip Mobility", inc: 1 }, "Couch Stretch": { muscle: "Hip Mobility", inc: 1 }, "Deep Squat Hold": { muscle: "Hip Mobility", inc: 1 }, "World's Greatest Stretch": { muscle: "Hip Mobility", inc: 1 },
+  "Cat-Cow": { muscle: "Spine Mobility", inc: 1 }, "Thoracic Extension on Foam Roller": { muscle: "Spine Mobility", inc: 1 }, "Thread the Needle": { muscle: "Spine Mobility", inc: 1 }, "Cossack Squat": { muscle: "Hip Mobility", inc: 1 },
+  "Wall Slide": { muscle: "Shoulder Mobility", inc: 1 }, "Shoulder Dislocate": { muscle: "Shoulder Mobility", inc: 1 }, "Sleeper Stretch": { muscle: "Shoulder Mobility", inc: 1 }, "Dead Hang": { muscle: "Shoulder Mobility", inc: 1 },
+  "Ankle Rocks": { muscle: "Ankle Mobility", inc: 1 }, "Calf Stretch": { muscle: "Ankle Mobility", inc: 1 }, "Wrist Circles": { muscle: "Wrist Mobility", inc: 1 }, "Hamstring Stretch": { muscle: "Mobility", inc: 1 },
 };
 
 /** Ordered exercise pools. A slot names a pool, optionally "+n" to take a later entry so a second slot differs from the first. */

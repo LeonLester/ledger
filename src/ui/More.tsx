@@ -1,3 +1,4 @@
+import { HeartRateSettings } from "./HeartRate";
 import { useEffect, useRef, useState } from "react";
 import { Download, Plus, Trash2, Upload } from "lucide-react";
 import { DEFAULT_RIR_TYPES } from "../lib/rir";
@@ -219,6 +220,7 @@ export function More() {
           <span><span>Show all tools</span><div className="faint xs">Adds Volume and the Library (exercises, machines, rep max) with the experimental bar path, pose and scale tools. Off keeps the app to Train, Plan, Progress and More.{acct.user?.tools != null ? " Set for your account by the admin." : ""}</div></span>
         </label>
         <div className="field"><span>Theme</span><Seg full value={settings.theme} onChange={(theme) => { setSettings({ theme }); }} options={[{ v: "auto", label: "System" }, { v: "dark", label: "Dark" }, { v: "light", label: "Light" }]} /></div>
+        <div className="field"><span>Text size</span><Seg full value={settings.textSize ?? "m"} onChange={(textSize) => setSettings({ textSize })} options={[{ v: "s", label: "Small" }, { v: "m", label: "Normal" }, { v: "l", label: "Large" }, { v: "xl", label: "Larger" }]} label="Text size" /></div>
         <div className="field"><span>Language</span><Seg full value={getLang()} onChange={(l) => l !== getLang() && setLang(l)} options={[{ v: "en", label: "English" }, { v: "el", label: "Ελληνικά" }]} label="Language" /></div>
       </section>
 
@@ -265,6 +267,7 @@ export function More() {
         <button className="btn danger" style={{ justifySelf: "start" }} onClick={() => confirm("Erase all your data, on this device and in your account? Back up first if you want to keep it.") && st.resetAll()}>Erase all data</button>
       </section>
 
+      <Fold title="Heart rate sensor" hint="Live heart rate from a watch or strap"><HeartRateSettings /></Fold>
       <Fold title="Mealcost" hint="Read your weigh-ins from Mealcost"><MealcostLink /></Fold>
 
       <section className="panel stack" style={{ padding: 10 }}>

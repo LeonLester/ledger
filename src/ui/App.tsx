@@ -207,6 +207,10 @@ export function App() {
     const mq = window.matchMedia("(prefers-color-scheme: dark)"); const on = () => syncSystemBars(settings.theme); mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, [settings.theme]);
+  useEffect(() => {
+    const r = document.documentElement;
+    if (!settings.textSize || settings.textSize === "m") r.removeAttribute("data-text"); else r.setAttribute("data-text", settings.textSize);
+  }, [settings.textSize]);
   if (phase === "out") return <>{entry ? <Auth initialMode={entry} onBack={landingOk ? () => setEntry(null) : undefined} /> : <Suspense fallback={null}><Landing go={setEntry} /></Suspense>}{toast && <div className="toast" role="status">{toast}</div>}</>;
   if (phase === "booting" || !ready) return <div className="main"><h1>Ledger</h1><p className="sub">Loading your log</p></div>;
   if (needsConsent(user)) return <ConsentGate />;

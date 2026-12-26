@@ -7,6 +7,7 @@ export const MUSCLE_REGIONS: { region: string; muscles: string[] }[] = [
   { region: "Core", muscles: ["Abs", "Upper Abs", "Lower Abs", "Obliques", "Transverse Abdominis", "Serratus Anterior", "Hip Flexors"] },
   { region: "Legs", muscles: ["Quads", "Rectus Femoris", "Vastus Lateralis", "Vastus Medialis", "Hamstrings", "Biceps Femoris", "Semitendinosus", "Glutes", "Glute Max", "Glute Med", "Adductors", "Abductors", "Calves", "Gastrocnemius", "Soleus", "Tibialis Anterior"] },
   { region: "Neck", muscles: ["Neck Flexors", "Neck Extensors"] },
+  { region: "Mobility", muscles: ["Mobility", "Hip Mobility", "Spine Mobility", "Shoulder Mobility", "Ankle Mobility", "Wrist Mobility"] },
 ];
 export const REGION_NAMES = MUSCLE_REGIONS.map((r) => r.region);
 export const ALL_MUSCLES = MUSCLE_REGIONS.flatMap((r) => r.muscles);
@@ -15,7 +16,7 @@ const BY_NAME = new Map(MUSCLE_REGIONS.flatMap((r) => r.muscles.map((m) => [m.to
 const WORDS: [RegExp, string][] = [
   [/chest|pec/i, "Chest"], [/trap|rhomb|lat|back|lumbar|erector|teres/i, "Back"], [/shoulder|delt|rotator|cuff/i, "Shoulders"],
   [/bicep|tricep|brachi|forearm|wrist|grip/i, "Arms"], [/\babs?\b|oblique|core|serratus|transverse|hip flex/i, "Core"],
-  [/quad|ham|glute|adduct|abduct|calf|calves|gastro|soleus|tib|femor|vastus|leg/i, "Legs"], [/neck/i, "Neck"],
+  [/quad|ham|glute|adduct|abduct|calf|calves|gastro|soleus|tib|femor|vastus|leg/i, "Legs"], [/neck/i, "Neck"], [/mobility|stretch/i, "Mobility"],
 ];
 export function regionOf(m: string): string {
   const hit = BY_NAME.get(m.trim().toLowerCase());

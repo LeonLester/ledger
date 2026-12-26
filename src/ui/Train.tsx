@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
+import { ProgramSwitcher } from "./ProgramSwitcher";
 import { muscleColor } from "../lib/groups";
-import { ChevronLeft, ChevronRight, Check, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Check, Plus } from "lucide-react";
 import { useStore } from "../store";
 import { effectiveSessions, pumpLabels } from "../lib/progression";
 import { SessionView } from "./SessionView";
@@ -16,6 +17,7 @@ import { dayShort } from "../lib/calfmt";
 export function Train() {
   const { update, openSession, settings, mesos, sessions, adjustments, split, feedback, muscleOf, setSettings, startSession, resolveFeedback, addExtraSession, addTimedSession, routines, schedule } = useStore();
   const [adding, setAdding] = useState<{ name: string; replaces: string; kind: "sets" | "timed"; pick: string } | null>(null);
+  const [switching, setSwitching] = useState(false);
   if (openSession) return sessions.find((s) => s.id === openSession)?.kind === "timed" ? <TimedSession id={openSession} /> : <SessionView id={openSession} />;
   const meso = mesos.find((m) => m.id === settings.activeMeso);
   if (!meso) return null;
@@ -54,7 +56,7 @@ export function Train() {
   return (
     <div className="stack-lg">
       <div className="page-head">
-        <div><h1>{meso.name}</h1><p className="sub">Week {week} of {weeks.length}{meso.deload !== false && week === weeks[weeks.length - 1] ? ", deload" : ""}</p></div>
+        <div><h1>{meso.name}</h1><button className="prog-chip" aria-label="Switch program" onClick={() => setSwitching(true)}><span>Week {week} of {weeks.length}{meso.deload !== false && week === weeks[weeks.length - 1] ? ", deload" : ""}{mesos.length > 1 ? `, ${mesos.length} programs` : ""}</span><ChevronDown size={16} aria-hidden="true" /></button></div>
         <ModeMenu value={settings.mode} onChange={(mode) => setSettings({ mode })} />
       </div>
 
@@ -157,6 +159,7 @@ export function Train() {
         </Sheet>
       )}
       {flex && planned.length > 0 && !nextUp && week < weeks[weeks.length - 1] && <button className="btn primary" onClick={() => setSettings({ week: week + 1 })}>Week {week} is done. Go to week {week + 1}</button>}
+      {switching && <ProgramSwitcher viewing={meso.id} onView={() => {}} onClose={() => setSwitching(false)} />}
       {flex && <p className="faint xs">No fixed weekdays: train the sessions in order, whenever you can. The next one is marked.</p>}
     </div>
   );

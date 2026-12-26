@@ -9,6 +9,7 @@ import { ActionMenu, Fold, Sheet, Tabs, useView } from "./common";
 import { MesoEditor, SplitEditor, SwapPair, evenSplit } from "./Builder";
 import { alternateWeeks, baseLayout, sessionBases } from "../lib/expand";
 import type { Meso } from "../types";
+import { ProgramSwitcher } from "./ProgramSwitcher";
 import { LogSheet } from "./LogSheet";
 import { SetsPlanner } from "./SetsPlanner";
 import { muscleColor } from "../lib/groups";
@@ -66,6 +67,7 @@ export function Plan() {
   const importFile = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [alternating, setAlternating] = useState(false);
+  const [switching, setSwitching] = useState(false);
   useEffect(() => { setMesoId(settings.activeMeso); setWeek(settings.week); }, [settings.activeMeso]);
   const meso = mesos.find((m) => m.id === mesoId) ?? mesos[0];
   if (picking) return <div className="stack-lg"><div className="page-head"><div><h1>New program</h1><p className="sub">It becomes your active block. Earlier blocks and logs stay.</p></div><button className="btn ghost" onClick={() => setPicking(false)}>Cancel</button></div><ProgramPicker onDone={() => setPicking(false)} /></div>;
@@ -138,10 +140,11 @@ export function Plan() {
   const ledger = adjustments.filter((a) => a.meso === mesoId).sort((a, b) => a.week - b.week);
   return (
     <div className="stack-lg">
-      <div className="page-head plan-head"><div><h1>Plan</h1><p className="sub">{mesoLabel(meso.name)}, week {week} of {nWeeks}</p></div>
+      <div className="page-head plan-head"><div><h1>Plan</h1><button className="prog-chip" aria-label="Switch program" onClick={() => setSwitching(true)}><span>{mesoLabel(meso.name)}, week {week} of {nWeeks}</span><ChevronDown size={16} aria-hidden="true" /></button></div>
         <div className="row"><button className="btn" onClick={() => setEditing(true)}><Pencil size={16} /> Edit sessions</button>
           <ActionMenu label="More plan actions" items={[
             ...(!meso.flexible ? [{ label: "Alternate weeks", icon: <Repeat size={16} />, onClick: () => setAlternating(true) }] : []),
+            { label: "Switch program", icon: <Repeat size={16} />, onClick: () => setSwitching(true) },
             { label: "New program", icon: <FilePlus2 size={16} />, onClick: () => setPicking(true) },
             { label: "Import program", icon: <FileUp size={16} />, onClick: () => importFile.current?.click() },
             { label: "Deload now", icon: <Repeat size={16} />, onClick: () => stopHere(true) },
@@ -153,7 +156,6 @@ export function Plan() {
       <Tabs value={view} onChange={setView} options={[{ v: "plan", label: "Plan" }, { v: "calendar", label: "Calendar" }, { v: "sets", label: "Sets" }, { v: "sheet", label: "Log sheet" }]} label="View" />
       {view === "calendar" ? <Suspense fallback={<p className="dim small" role="status">Loading</p>}><CalendarView /></Suspense> : <>
       <div className="plan-bar">
-        {mesos.length > 1 && <select className="input plan-block" aria-label="Block" value={mesoId} onChange={(e) => { setMesoId(e.target.value); setWeek(1); }}>{mesos.map((m) => <option key={m.id} value={m.id}>{mesoLabel(m.name)}</option>)}</select>}
         <WeekStrip weeks={meso.weeks.map((w) => w.week)} week={week} now={mesoId === settings.activeMeso ? settings.week : null} onPick={setWeek} onAdd={addWeek} />
       </div>
       {mesoId !== settings.activeMeso && <div className="item"><span className="dim small">This is an earlier block.</span><button className="btn sm" onClick={() => setSettings({ activeMeso: mesoId, week })}>Make it active</button></div>}
@@ -217,6 +219,7 @@ export function Plan() {
           : <table className="t"><tbody>{split.map((d, k) => <tr key={`${d.day}-${k}`}><td>{split[k - 1]?.day === d.day ? "" : d.day}</td><td><b>{d.session}</b></td><td className="dim">{d.emphasis}</td></tr>)}</tbody></table>}
       </Fold>}
       </>}
+      {switching && <ProgramSwitcher viewing={mesoId} onView={(id, w) => { setMesoId(id); setWeek(w); }} onNew={() => setPicking(true)} onImport={() => importFile.current?.click()} onClose={() => setSwitching(false)} />}
       {alternating && <AlternateSheet meso={meso} fallback={globalSplit} logged={(w) => sessions.some((x) => x.meso === meso.id && x.week === w)} onClose={() => setAlternating(false)}
         onApply={(a, b, from) => {
           const r = alternateWeeks(meso.weeks, a, b, from, (w) => sessions.some((x) => x.meso === meso.id && x.week === w));

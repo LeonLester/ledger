@@ -1,3 +1,4 @@
+import { HeartRateChip } from "./HeartRate";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GripVertical, ArrowLeft, Disc3, Flame, Link2, Layers, Zap, Plus, Minus, Repeat, ArrowUpDown, ArrowUp, ArrowDown, ChevronUp, ChevronDown, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, MoreHorizontal, SkipForward, StickyNote, Ruler, Trash2, Unlink2, Video, Timer, Cog, PlayCircle } from "lucide-react";
 import { muscleColor, roundOrder, runs } from "../lib/groups";
@@ -168,6 +169,8 @@ export function SessionView({ id }: { id: string }) {
           <button className="btn primary" onClick={() => (settings.mode === "sheet" ? st.finishSession(id, {}) : setFinishing(true))}>Finish</button></div>}
       </header>
 
+      {!readOnly && <HeartRateChip />}
+      {readOnly && sess.hr && <p className="faint xs num" style={{ marginBottom: 8 }}>Heart rate: average {sess.hr.avg} bpm, peak {sess.hr.max} bpm</p>}
       {plan?.video && (
         <button className="btn" style={{ marginBottom: 16 }} onClick={() => void openLink(plan.video!)}><PlayCircle size={18} /> Follow along on {hostOf(plan.video)}</button>
       )}
@@ -227,6 +230,7 @@ export function SessionView({ id }: { id: string }) {
         const col = muscleColor(muscleOf(ex.exercise));
         const reviews = forms.filter((f) => f.exercise.trim().toLowerCase() === ex.exercise.trim().toLowerCase());
         const demo = item?.link;
+        const own = def?.link;
         const shut = isShut(ex);
         const wsets = working(ex.sets), doneN = wsets.filter((s) => s.done).length;
         return (
@@ -254,7 +258,7 @@ export function SessionView({ id }: { id: string }) {
               </button>
               {!shut && <div className="ex-sub dim xs"><span>{(vr || !readOnly) && <button type="button" className={`vchip ${vr ? "on" : ""}`} aria-label={`Variation of ${ex.exercise}: ${vr?.machine ?? "none"}`} onClick={() => setMenu({ i, kind: "machine" })}>{vr ? vr.machine : def?.variants?.length ? "Choose variation" : "Variation"}</button>}<span className="mus">{muscleOf(ex.exercise)}</span>{ex.filler ? ", filler" : ""}{ex.rir != null ? `, plan ${rpeMode ? "RPE" : "RIR"} ${rpeMode ? 10 - ex.rir : ex.rir}` : ""}{ex.bwf ? `, +${Math.round(ex.bwf * 100)}% bodyweight${ex.bw ? ` (${fmtW(ex.bw)} kg)` : ""}` : ""}{ex.base ? `, +${fmtW(ex.base)} kg base` : ""}{vr && [vr.brand, vr.gym, vr.label].some(Boolean) ? `, ${[vr.brand, vr.gym, vr.label].filter(Boolean).join(", ")}` : ""}{restFor(sess, ex, library, settings.restSec) !== settings.restSec ? `, rest ${clockSec(restFor(sess, ex, library, settings.restSec))}` : ""}</span>
               <div className="row tools">
-                {(demo || reviews.length > 0) && <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color="var(--accent)" /></button>}
+                <button className="btn ghost icon sm" aria-label={`Form videos for ${ex.exercise}`} onClick={() => setMenu({ i, kind: "form" })}><PlayCircle size={17} color={demo || own || reviews.length > 0 ? "var(--accent)" : undefined} /></button>
                 <button className="btn ghost icon sm" aria-label="Warm-up sets" onClick={() => setMenu({ i, kind: "warm" })}><Flame size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Plate calculator" onClick={() => setMenu({ i, kind: "plates" })}><Disc3 size={17} /></button>
                 <button className="btn ghost icon sm" aria-label="Swap exercise" onClick={() => setMenu({ i, kind: "swap" })}><Repeat size={17} /></button>
@@ -390,7 +394,7 @@ export function SessionView({ id }: { id: string }) {
                 <button className="btn primary" onClick={() => setMenu(null)}>Done</button>
               </Sheet>
             )}
-            {menu?.i === i && menu.kind === "form" && <FormVideos exercise={ex.exercise} demo={demo} reviews={reviews} onClose={() => setMenu(null)} />}
+            {menu?.i === i && menu.kind === "form" && <FormVideos exercise={ex.exercise} demo={demo} own={own} reviews={reviews} onClose={() => setMenu(null)} />}
             {menu?.i === i && menu.kind === "rest" && (
               <Sheet title={`Rest: ${ex.exercise}`} onClose={() => setMenu(null)}>
                 <label className="field"><span>Only this session (min:sec)</span>

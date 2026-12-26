@@ -64,9 +64,9 @@ typography:
     fontFeature: "tnum"
 rounded:
   swatch: "2px"
-  tag: "4px"
-  control: "6px"
-  panel: "18px"
+  tag: "7px"
+  control: "9px"
+  panel: "12px"
   sheet: "12px"
 spacing:
   xs: "4px"

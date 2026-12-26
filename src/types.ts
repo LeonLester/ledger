@@ -57,6 +57,7 @@ export interface Session {
   id: string; athleteId: string; meso: string; week: number; name: string;
   date: string | null; status: "done" | "active"; exercises: ExLog[]; started?: number; finished?: number; /** an out-of-program session, added by the lifter (travel, a different gym) */ extra?: boolean; /** name of the planned session this one stands in for */ replaces?: string; /** note for the whole session */ note?: string; /** seconds of rest after each set, for this whole session */ rest?: number;
   /** a timed session (cardio, mobility, intervals) has blocks on a clock instead of exercises with sets */ kind?: "timed"; blocks?: TimedBlock[];
+  /** heart rate over the session from a Bluetooth sensor: average and peak bpm */ hr?: { avg: number; max: number };
 }
 export interface Feedback {
   id: string; athleteId: string; sessionId: string; meso: string; week: number; muscle: string;
@@ -128,11 +129,13 @@ export interface ExerciseDef {
   /** the machines this exercise can be done on, each with its own load maths and notes */ variants?: MachineVariant[];
   /** machine settings for the exercise when no variant is chosen: seat height, back pad */ setup?: SetupItem[];
   /** done one side at a time: sessions log left and right reps for each set */ uni?: boolean;
+  /** a video of how to do it, usually YouTube; opened from the exercise while logging */
+  link?: string;
 }
 
 export interface Settings {
   athleteId: string; mode: Mode; unit: Unit; bar: number; plates: number[]; restSec: number;
-  restNotify?: boolean; /** the sound when the rest is over */ restTone?: "ringtone" | "notification" | "alarm"; /** show the running session in the notification bar */ liveNotify?: boolean; /** the gym you train in now: its machines are offered first */ gym?: string; theme: "auto" | "dark" | "light"; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
+  restNotify?: boolean; /** the sound when the rest is over */ restTone?: "ringtone" | "notification" | "alarm"; /** show the running session in the notification bar */ liveNotify?: boolean; /** the gym you train in now: its machines are offered first */ gym?: string; theme: "auto" | "dark" | "light"; /** text size across the app */ textSize?: "s" | "m" | "l" | "xl"; /** a Bluetooth heart rate sensor (the watch) used during sessions, remembered so it reconnects */ hrDevice?: string; rirTypes?: RirType[]; /** how many hard sets a myo-rep set counts as */ myoSet?: number; /** extra sets each mini-set adds to that */ myoMini?: number; /** seconds of rest between mini-sets */ myoRest?: number; mesoStart: string | null; activeMeso: string; week: number;
   fx?: import("./lib/formulas").Formulas; onboarded?: boolean; /** the Learn guide: read, or put off for later */ learn?: "read" | "later"; effort?: "rir" | "rpe"; /** your own colour for a muscle group, by primary muscle name, as #rrggbb */ muscleColors?: Record<string, string>; sex?: "m" | "f"; tms?: Partial<Record<LiftKey, number>>; liftMap?: Partial<Record<LiftKey, string>>;
 }
 export interface Seed {

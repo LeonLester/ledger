@@ -1,3 +1,4 @@
+import { resetHr, summarize, useHr } from "./lib/hr";
 import { create } from "zustand";
 import { db } from "./db";
 import { markAllDirty, resetRemote } from "./sync";
@@ -497,7 +498,8 @@ export const useStore = create<State>((set, get) => ({
   finishSession(id, fb) {
     const { sessions, feedback, settings, adjustments } = get();
     const sess = sessions.find((s) => s.id === id)!;
-    const cleaned: Session = { ...sess, status: "done", finished: Date.now(),
+    const hrNow = summarize(useHr.getState().samples);
+    const cleaned: Session = { ...sess, status: "done", finished: Date.now(), ...(hrNow && useHr.getState().samples.length >= 10 ? { hr: hrNow } : {}),
       exercises: sess.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, done: s.done || (s.reps ?? 0) > 0 })) })).filter((e) => !e.skipped && e.sets.some(worked)) };
     const rows: Feedback[] = Object.entries(fb).map(([muscle, v]) => ({
       id: `${id}:${muscle}`, athleteId: settings.athleteId, sessionId: id, meso: sess.meso, week: sess.week, muscle,
@@ -506,6 +508,7 @@ export const useStore = create<State>((set, get) => ({
     const keep = feedback.filter((f) => f.sessionId !== id);
     set({ sessions: sessions.map((s) => (s.id === id ? cleaned : s)), feedback: [...keep, ...rows], openSession: null });
     persistSession(cleaned);
+    resetHr();
     void db.feedback.bulkPut(rows);
     void adjustments;
   },
