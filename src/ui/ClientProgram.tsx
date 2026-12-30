@@ -38,6 +38,7 @@ function applyEdit(weeks: PlanWeek[], week: number, scope: Scope, name: string, 
         if (changed("mob")) { if (a.mob) next.mob = a.mob; else delete next.mob; }
         if (changed("hold")) { if (a.hold) next.hold = a.hold; else delete next.hold; }
         if (changed("filler")) { if (a.filler) next.filler = true; else delete next.filler; }
+        if (changed("uni")) { if (a.uni) next.uni = true; else delete next.uni; }
         if (JSON.stringify(a.timer ?? null) !== JSON.stringify(b.timer ?? null)) { if (a.timer) next.timer = a.timer; else delete next.timer; }
         return next;
       });

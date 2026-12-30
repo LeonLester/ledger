@@ -73,6 +73,7 @@ export function MobilityFields({ name, item, onPatch }: { name: string; item: Pl
     <div className="stack" style={{ gap: 8, gridColumn: "1 / -1", flex: "1 1 100%" }}>
       <Seg full value={mode} label={`How ${name || "this exercise"} is prescribed`} onChange={(v: MobMode) => onPatch({ mob: v })}
         options={[{ v: "hold" as const, label: "Duration" }, { v: "steps" as const, label: "Timed steps" }, { v: "reps" as const, label: "Reps and pause" }]} />
+      <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={!!item.uni} onChange={(e) => onPatch({ uni: e.target.checked || undefined })} />One side at a time (left and right)</label>
       {mode === "hold" && <label className="field" style={{ maxWidth: 160 }}><span className="xs">Hold each set (min:sec)</span><TimeBox label={`Hold time of ${name}`} min={1} value={item.hold ?? 30} onCommit={(hold) => onPatch({ hold })} /></label>}
       {mode === "steps" && <div><PlanTimer name={name} value={item.timer} onChange={(timer) => onPatch({ timer })} /></div>}
       {mode === "reps" && (

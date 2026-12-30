@@ -467,7 +467,14 @@ export function SessionView({ id }: { id: string }) {
                 setRunning(null);
                 updateEx(id, i, (x) => {
                   const sets = x.sets.slice(); const k = r.whole ? sets.findIndex((q) => !q.warm && !q.done) : -1;
-                  if (k >= 0) sets[k] = { ...sets[k], reps: mob && mmode === "hold" ? r.sec : r.rounds, done: true };
+                  const val = mob && mmode === "hold" ? r.sec : r.rounds;
+                  if (k >= 0 && x.uni) {
+                    // one side per run: the side that goes first, then the other; the set is done when both have a result
+                    const cur = sets[k], order: ("l" | "r")[] = cur.first === "R" ? ["r", "l"] : ["l", "r"];
+                    const side = order.find((q) => cur.sides?.[q] == null) ?? order[1];
+                    const sides = { l: cur.sides?.l ?? null, r: cur.sides?.r ?? null, [side]: val };
+                    sets[k] = { ...cur, sides, ...settleSides(sides, cur.sidesMyo ?? { l: [], r: [] }), done: sides.l != null && sides.r != null };
+                  } else if (k >= 0) sets[k] = { ...sets[k], reps: val, done: true };
                   return { ...x, sets, timerResult: { sec: r.sec, rounds: r.rounds, at: Date.now() } };
                 });
               }} />
