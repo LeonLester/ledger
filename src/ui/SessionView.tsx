@@ -249,7 +249,7 @@ export function SessionView({ id }: { id: string }) {
         const g = grp[i];
         const col = muscleColor(muscleOf(ex.exercise));
         const reviews = forms.filter((f) => f.exercise.trim().toLowerCase() === ex.exercise.trim().toLowerCase());
-        const timer = ex.timer ?? def?.timer;
+        const timer = ex.timer ?? item?.timer ?? def?.timer;
         const demo = item?.link;
         const own = def?.link;
         const shut = isShut(ex);

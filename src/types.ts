@@ -16,6 +16,8 @@ export interface PlanItem {
   lift?: LiftKey; pct?: number; scheme?: SetScheme[]; desc?: string;
   /** whole seconds to pause at the bottom of each rep, 1 to 30; absent when none */
   pause?: number;
+  /** timed steps for this exercise in this plan, for example a PNF stretch; the lifter starts it from the exercise */
+  timer?: ExTimer;
   /** a coach's form or demo video for this exercise, shown to the lifter on the exercise */
   link?: string;
   /** the variation of this exercise the session starts on (id in the exercise's variants), for example low bar; empty means the last one used */

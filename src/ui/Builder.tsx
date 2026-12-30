@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
 import { Combo, Fold, IntBox, lazyPart } from "./common";
+import { PlanTimer } from "./ExTimer";
 import { useAllMuscles } from "./useAllMuscles";
 
 const ExerciseEditor = lazyPart(() => import("./Library").then((m) => m.ExerciseEditor));
@@ -86,7 +87,7 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
                     ? <div className="field" style={{ width: 76 }}><span className="xs">{effort.toUpperCase()}</span><div className="input num rir-fixed" aria-label={`${effort.toUpperCase()} follows the type`}>{(() => { const t = types.find((x) => x.id === it.rirType)!; return effort === "rpe" ? `${10 - t.start} to ${10 - t.end}` : `${t.start} to ${t.end}`; })()}</div></div>
                     : <label className="field" style={{ width: 54 }}><span className="xs">{effort.toUpperCase()}</span><IntBox label={effort.toUpperCase()} empty min={0} max={20} value={it.rir} onCommit={(n) => setItem(i, j, { rir: n })} /></label>}
                   <div className="row" style={{ gap: 0, flexWrap: "nowrap", marginLeft: "auto" }}>
-                    <button className="btn ghost icon sm" aria-label="More options for this exercise" aria-expanded={more.has(`${i}-${j}`)} onClick={() => toggleMore(`${i}-${j}`)}><SlidersHorizontal size={16} color={linked || it.rirType || it.filler || it.variant ? "var(--accent)" : undefined} /></button>
+                    <button className="btn ghost icon sm" aria-label="More options for this exercise" aria-expanded={more.has(`${i}-${j}`)} onClick={() => toggleMore(`${i}-${j}`)}><SlidersHorizontal size={16} color={linked || it.rirType || it.filler || it.variant || it.timer ? "var(--accent)" : undefined} /></button>
                     <button className="btn ghost icon sm act-move" aria-label="Move up" disabled={j === 0} onClick={() => move(i, j, -1)}><ArrowUp size={16} /></button>
                     <button className="btn ghost icon sm act-move" aria-label="Move down" disabled={j === s.items.length - 1} onClick={() => move(i, j, 1)}><ArrowDown size={16} /></button>
                     <button className="btn ghost icon sm act-remove" aria-label="Remove exercise" onClick={() => setSess(i, (x) => ({ ...x, items: relabel(x.items.filter((_, k) => k !== j)) }))}><Trash2 size={16} /></button>
@@ -97,6 +98,7 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
                     <label className="row" style={{ gap: 8, flex: "1 1 100%" }}><input type="checkbox" checked={!!it.filler} onChange={(e) => setItem(i, j, { filler: e.target.checked || undefined })} /><span className="small"><b>Filler.</b> Can be done early while the planned equipment is taken.</span></label>
                     {j > 0 && <button className="btn sm" aria-pressed={linked} aria-label={linked ? "Remove from superset" : "Superset with the exercise above"} onClick={() => setSess(i, (x) => ({ ...x, items: linkPrev(x.items, j, !linked) }))}>{linked ? <Unlink2 size={16} color="var(--accent)" /> : <Link2 size={16} />}{linked ? "Unlink" : "Superset"}</button>}
                     {j > 0 && <button className="btn sm" aria-pressed={joined} title="Two exercises in one set of a superset, done back to back: A1.1 then A1.2" aria-label={joined ? "Separate from the set above" : "Same set as the exercise above"} onClick={() => setSess(i, (x) => ({ ...x, items: joinPrev(x.items, j, !joined) }))}><Layers size={16} color={joined ? "var(--accent)" : undefined} />{joined ? "Separate set" : "Same set"}</button>}
+                    <PlanTimer name={it.exercise} value={it.timer} onChange={(t) => setItem(i, j, { timer: t })} />
                     {!!library[it.exercise]?.variants?.length && (
                       <label className="field" style={{ flex: "1 1 100%" }}><span className="xs">Variation</span>
                         <select className="input" aria-label="Variation for this exercise" value={it.variant ?? ""} onChange={(e) => setItem(i, j, { variant: e.target.value || undefined })}>

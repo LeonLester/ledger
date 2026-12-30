@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Play } from "lucide-react";
+import { Play, Timer } from "lucide-react";
 import type { ExTimer } from "../types";
 import { newBlock, pnfSteps, spoken, stepsSec } from "../lib/timed";
 import { IntBox, Sheet, TimeBox } from "./common";
@@ -10,8 +10,8 @@ export const timerSec = (t: ExTimer) => t.prep + t.rounds * stepsSec(t.steps);
 export const startTimer = (): ExTimer => ({ prep: 5, rounds: 3, steps: pnfSteps() });
 
 /** Edit the timed steps of one exercise. It can be kept for this session or for every time the exercise is logged. */
-export function TimerSheet({ name, current, hasDefault, onSave, onRemove, onClose }: {
-  name: string; current: ExTimer | undefined; hasDefault: boolean;
+export function TimerSheet({ name, current, hasDefault, plan, onSave, onRemove, onClose }: {
+  name: string; current: ExTimer | undefined; hasDefault: boolean; /** editing the plan row: one Save button, no session choice */ plan?: boolean;
   onSave: (t: ExTimer, always: boolean) => void; onRemove: () => void; onClose: () => void;
 }) {
   const [t, setT] = useState<ExTimer>(current ?? startTimer());
@@ -24,8 +24,9 @@ export function TimerSheet({ name, current, hasDefault, onSave, onRemove, onClos
         <label className="field" style={{ flex: 1 }}><span>Get ready (min:sec)</span><TimeBox label="Get ready time" value={t.prep} onCommit={(prep) => setT({ ...t, prep })} /></label>
       </div>
       <p className="faint xs">{t.rounds} {t.rounds === 1 ? "round" : "rounds"} of {spoken(stepsSec(t.steps))}, {spoken(timerSec(t))} in all.</p>
-      <button className="btn primary" onClick={() => onSave(clean(), true)}>Use every time</button>
-      <button className="btn" onClick={() => onSave(clean(), false)}>Only this session</button>
+      {plan ? <button className="btn primary" onClick={() => onSave(clean(), false)}>Save</button> : <>
+        <button className="btn primary" onClick={() => onSave(clean(), true)}>Use every time</button>
+        <button className="btn" onClick={() => onSave(clean(), false)}>Only this session</button></>}
       {(current || hasDefault) && <button className="btn ghost act-remove" onClick={onRemove}>Remove the timer</button>}
     </Sheet>
   );
@@ -36,6 +37,17 @@ export function TimerRun({ name, timer, onEnd }: { name: string; timer: ExTimer;
   const blocks = useMemo(() => [newBlock({ name, prep: timer.prep, rounds: timer.rounds, steps: timer.steps })], [name, timer]);
   const which = useMemo(() => [0], []);
   return <Runner blocks={blocks} which={which} onEnd={(t, whole) => { const r = t.get(0); onEnd({ sec: Math.round(r?.sec ?? 0), rounds: r?.rounds ?? 0, whole }); }} />;
+}
+
+/** A button for the plan editors: sets or clears the timed steps of one plan row. */
+export function PlanTimer({ name, value, onChange }: { name: string; value: ExTimer | undefined; onChange: (t: ExTimer | undefined) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn sm" aria-pressed={!!value} onClick={() => setOpen(true)}><Timer size={16} /> {value ? `Timed steps: ${value.rounds} x ${value.steps.length}` : "Add timed steps"}</button>
+      {open && <TimerSheet plan name={name || "Exercise"} current={value} hasDefault={false} onClose={() => setOpen(false)} onSave={(t) => { onChange(t); setOpen(false); }} onRemove={() => { onChange(undefined); setOpen(false); }} />}
+    </>
+  );
 }
 
 export function TimerButton({ timer, onStart, onEdit }: { timer: ExTimer; onStart: () => void; onEdit: () => void }) {

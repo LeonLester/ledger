@@ -7,6 +7,7 @@ import { mesoLabel } from "../lib/selectors";
 import type { Meso, PlanItem, PlanSession, PlanWeek } from "../types";
 import type { ClientView } from "../lib/view";
 import { Combo, IntBox, Seg } from "./common";
+import { PlanTimer } from "./ExTimer";
 import { cleanUrl } from "../lib/links";
 
 type Scope = "this" | "onward" | "all";
@@ -137,6 +138,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
               <button className="btn ghost icon sm act-remove" aria-label={`Remove ${r.exercise}`} onClick={() => put(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
               <div className="row" style={{ gridColumn: "1 / -1", gap: 8, flexWrap: "nowrap" }}>
                 <label className="field" style={{ width: 64, flex: "none" }}><span className="xs">Pause (s)</span><IntBox label={`Pause in seconds of ${r.exercise}`} min={1} max={30} empty value={r.pause ?? null} onCommit={(n) => upd(i, { pause: n ?? undefined })} /></label>
+                <div style={{ alignSelf: "end", flex: "none" }}><PlanTimer name={r.exercise} value={r.timer} onChange={(t) => upd(i, { timer: t })} /></div>
                 <div style={{ flex: 1, alignSelf: "end" }}>
                 {linkOpen === i || r.link ? <input className="input" style={{ textAlign: "left" }} inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} aria-label={`Form video link for ${r.exercise || `exercise ${i + 1}`}`} placeholder="Form video link, for example https://youtu.be/..." value={r.link ?? ""} onChange={(e) => upd(i, { link: e.target.value })} />
                   : <button className="linkbtn" style={{ marginLeft: 0 }} onClick={() => setLinkOpen(i)}>Add form video link</button>}
