@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../db";
 import { Combo, Fold, IntBox, lazyPart } from "./common";
-import { PlanTimer } from "./ExTimer";
+import { KindSwitch, MobilityFields, PlanTimer } from "./ExTimer";
+import { isMobility } from "../lib/mobility";
 import { useAllMuscles } from "./useAllMuscles";
 
 const ExerciseEditor = lazyPart(() => import("./Library").then((m) => m.ExerciseEditor));
@@ -77,15 +78,18 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
                   <ExerciseInput names={names} value={it.exercise} onPick={(v) => { const d = library[v]; setItem(i, j, { exercise: v, variant: undefined, ...(d?.rirType && !it.rirType && types.some((t) => t.id === d.rirType) ? { rirType: d.rirType } : {}) }); }} />
                   <button className="btn sm" style={{ flex: "none" }} aria-label="Create a new exercise" onClick={() => setCreating({ i, j, name: it.exercise && !library[it.exercise] ? it.exercise : "" })}><Plus size={16} /></button>
                 </div>
+                <KindSwitch name={it.exercise} item={{ ...it, kind: it.kind ?? (isMobility(library[it.exercise], undefined) ? "mobility" : "strength") }} onPatch={(p) => setItem(i, j, p)} />
                 <div className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
                   <label className="field" style={{ width: 62 }}><span className="xs">{ramp ? "First wk" : "Sets"}</span><IntBox label="Sets" min={1} max={30} value={it.sets} onCommit={(n) => setItem(i, j, { sets: n ?? it.sets })} /></label>
                   {ramp && <label className="field" style={{ width: 62 }}><span className="xs">Last wk</span><IntBox label="Sets in the last week" empty min={1} max={30} value={it.setsEnd ?? null} onCommit={(n) => setItem(i, j, { setsEnd: n ?? undefined })} /></label>}
+                  {!(it.kind ? it.kind === "mobility" : isMobility(library[it.exercise], undefined)) && <>
                   <label className="field" style={{ width: 54 }}><span className="xs">Reps</span><IntBox label="Reps from" empty min={0} max={200} value={it.repLo} onCommit={(n) => setItem(i, j, { repLo: n })} /></label>
                   <label className="field" style={{ width: 54 }}><span className="xs">To</span><IntBox label="Reps to" empty min={0} max={200} value={it.repHi} onCommit={(n) => setItem(i, j, { repHi: n })} /></label>
                   <label className="field" style={{ width: 62 }}><span className="xs">Pause (s)</span><IntBox label="Pause in seconds" empty min={1} max={30} value={it.pause ?? null} onCommit={(n) => setItem(i, j, { pause: n ?? undefined })} /></label>
                   {it.rirType && types.find((t) => t.id === it.rirType)
                     ? <div className="field" style={{ width: 76 }}><span className="xs">{effort.toUpperCase()}</span><div className="input num rir-fixed" aria-label={`${effort.toUpperCase()} follows the type`}>{(() => { const t = types.find((x) => x.id === it.rirType)!; return effort === "rpe" ? `${10 - t.start} to ${10 - t.end}` : `${t.start} to ${t.end}`; })()}</div></div>
                     : <label className="field" style={{ width: 54 }}><span className="xs">{effort.toUpperCase()}</span><IntBox label={effort.toUpperCase()} empty min={0} max={20} value={it.rir} onCommit={(n) => setItem(i, j, { rir: n })} /></label>}
+                  </>}
                   <div className="row" style={{ gap: 0, flexWrap: "nowrap", marginLeft: "auto" }}>
                     <button className="btn ghost icon sm" aria-label="More options for this exercise" aria-expanded={more.has(`${i}-${j}`)} onClick={() => toggleMore(`${i}-${j}`)}><SlidersHorizontal size={16} color={linked || it.rirType || it.filler || it.variant || it.timer ? "var(--accent)" : undefined} /></button>
                     <button className="btn ghost icon sm act-move" aria-label="Move up" disabled={j === 0} onClick={() => move(i, j, -1)}><ArrowUp size={16} /></button>
@@ -93,6 +97,7 @@ export function SessionsEditor({ sessions, onChange, ramp = true }: { sessions: 
                     <button className="btn ghost icon sm act-remove" aria-label="Remove exercise" onClick={() => setSess(i, (x) => ({ ...x, items: relabel(x.items.filter((_, k) => k !== j)) }))}><Trash2 size={16} /></button>
                   </div>
                 </div>
+                {(it.kind ? it.kind === "mobility" : isMobility(library[it.exercise], undefined)) && <MobilityFields name={it.exercise} item={it} onPatch={(p) => setItem(i, j, p)} />}
                 {more.has(`${i}-${j}`) && (
                   <div className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
                     <label className="row" style={{ gap: 8, flex: "1 1 100%" }}><input type="checkbox" checked={!!it.filler} onChange={(e) => setItem(i, j, { filler: e.target.checked || undefined })} /><span className="small"><b>Filler.</b> Can be done early while the planned equipment is taken.</span></label>

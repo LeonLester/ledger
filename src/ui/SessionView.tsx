@@ -19,6 +19,7 @@ import { hostOf, openLink } from "../lib/links";
 import type { ExLog, SetLog } from "../types";
 import { Fold, IntBox, Seg, Sheet, TimeBox, lazyPart } from "./common";
 import { openLearn } from "../lib/learnNav";
+import { isMobility, mobLine, mobMode, mobTimer } from "../lib/mobility";
 import { useAllMuscles } from "./useAllMuscles";
 
 const TechSheet = lazyPart(() => import("./Technique").then((m) => m.TechSheet));
@@ -249,7 +250,8 @@ export function SessionView({ id }: { id: string }) {
         const g = grp[i];
         const col = muscleColor(muscleOf(ex.exercise));
         const reviews = forms.filter((f) => f.exercise.trim().toLowerCase() === ex.exercise.trim().toLowerCase());
-        const timer = ex.timer ?? item?.timer ?? def?.timer;
+        const mob = isMobility(def, item), mmode = mobMode(item, def?.timer);
+        const timer = mob ? mobTimer(mmode, item, ex.timer, def?.timer) : ex.timer ?? item?.timer ?? def?.timer;
         const demo = item?.link;
         const own = def?.link;
         const shut = isShut(ex);
@@ -304,7 +306,8 @@ export function SessionView({ id }: { id: string }) {
             )}
             {def?.lever && (() => { const w = first ?? tgt?.weight ?? null; if (!w) return null; const e = summarize(def.lever, w); return e.bottom == null || e.top == null ? null : <div className="target"><span>Effective load at {fmtW(w)} {unit} on the arm: <b className="num">{fmtW(Math.round(e.bottom * 10) / 10)} kg</b> at the bottom, <b className="num">{fmtW(Math.round(e.top * 10) / 10)} kg</b> at the top</span></div>; })()}
             {item?.desc && <div className="target"><span>Prescribed <b>{item.desc}</b></span></div>}
-            {item?.pause && <div className="target"><span>Pause <b className="num">{item.pause} s</b> at the bottom</span></div>}
+            {mob && mobLine(mmode, item, timer) && <div className="target"><span>Prescribed <b>{mobLine(mmode, item, timer)}</b></span></div>}
+            {!mob && item?.pause && <div className="target"><span>Pause <b className="num">{item.pause} s</b> at the bottom</span></div>}
             {tgt && !item?.scheme && !(item?.pct != null && item.lift && settings.tms?.[item.lift]) && (
               <div className="target">
                 {tgt.perSet ? <span>Aim <b className="num">{tgt.perSet.map((q) => `${fmtW(q.weight)}x${q.reps}`).join(", ")}</b></span> : tgt.weight != null ? <span>Aim <b className="num">{fmtW(tgt.weight)} {unit}</b>{fit ? <> (true <b className="num">{fmtW(r1(trueRes(fit, tgt.weight, xl)))}</b>)</> : null} for <b>{item?.repLo}{item && item.repHi !== item.repLo ? `-${item.repHi}` : ""}</b> reps</span> : <span>Aim for <b>{item?.repLo}{item && item.repHi !== item.repLo ? `-${item.repHi}` : ""}</b> reps{tgt.amrapLast ? ", last set to failure" : ""}</span>}
@@ -315,24 +318,28 @@ export function SessionView({ id }: { id: string }) {
             {timer && !readOnly && <TimerButton timer={timer} onStart={() => setRunning(i)} onEdit={() => setMenu({ i, kind: "timer" })} />}
             {ex.timerResult && <p className="faint xs">Last timer run: {ex.timerResult.rounds} {ex.timerResult.rounds === 1 ? "round" : "rounds"}, {clockSec(ex.timerResult.sec)}</p>}
             <div className="sets">
-              <div className={`set head ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""}`}><span /><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>
+              {mob ? <div className="set head mob"><span /><span>Last</span><span style={{ textAlign: "center" }}>{mmode === "hold" ? "Seconds" : mmode === "steps" ? "Rounds" : "Reps"}</span><span /></div> : <div className={`set head ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""}`}><span /><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>}
               {ex.sets.map((s, j) => {
                 const nw = working(ex.sets.slice(0, j + 1)).length, label = s.warm ? `Warm-up ${j + 1}` : `Set ${nw}`;
                 const p = s.warm ? undefined : prevSets[nw - 1] ?? prevSets[prevSets.length - 1];
                 const rirClass = s.rir == null ? "" : s.rir <= 0 ? "rir-1" : s.rir === 1 ? "rir-2" : s.rir === 2 ? "rir-3" : "rir-4";
                 return (
                   <div key={j} className="set-block">
-                  <div className={`set ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""} ${s.done ? "done" : ""} ${s.warm ? "warm" : ""} ${!readOnly && g.size === 1 && !ex.skipped && j === ex.sets.findIndex((q) => !q.done) ? "up" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
+                  <div className={`set ${mob ? "mob" : fit ? "tr" : ""} ${ex.uni ? "uni" : ""} ${s.done ? "done" : ""} ${s.warm ? "warm" : ""} ${!readOnly && g.size === 1 && !ex.skipped && j === ex.sets.findIndex((q) => !q.done) ? "up" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
+                    {mob ? <span className="n num" aria-hidden="true">{nw}</span> : <>
                     {s.warm ? <span className="n num" aria-hidden="true">W</span>
                     : <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`${label} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly}
                       onClick={() => toggleMyo(i, j)}>{isMyo(s) ? "M" : nw}</button>}
                     <button className={`warm-toggle ${s.warm ? "on" : ""}`} aria-pressed={!!s.warm} aria-label={`${label} is a warm-up`} title="Warm-up: kept in the log, not counted as training" disabled={readOnly} onClick={() => setWarm(i, j, !s.warm)}>W</button>
+                    </>}
                     <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${p.sides ? `${p.sides.l ?? "-"}/${p.sides.r ?? "-"}` : repsText(p)}` : "-"}</span>
+                    {!mob && <>
                     <WeightCell value={s.weight} text={!!ex.bwf || !!ex.base || s.weight != null && s.weight < 0} label={`${label} weight`} placeholder={fmtW(p?.weight ?? null) || "0"} onChange={(v) => patchSet(i, j, { weight: v })} />
                     {fit && <WeightCell value={s.weight == null ? null : r1(trueRes(fit, s.weight, xl))} text={false} label={`${label} true resistance`} placeholder="-" onChange={(v) => patchSet(i, j, { weight: v == null ? null : Math.round(weightFor(fit, v, xl) * 10) / 10 })} />}
+</>}
                     {ex.uni ? <input className="cell num uni-reps" readOnly aria-label={`${label} reps, left and right`} placeholder="L / R" value={s.sides ? `${s.sides.l ?? "-"} / ${s.sides.r ?? "-"}` : ""} />
                     : <RepsCell s={s} placeholder={s.warm ? "0" : s.tr ? `${s.tr}${s.amrap ? "+" : ""}` : item?.repLo ? String(item.repLo) : "0"} onChange={(v) => patchSet(i, j, v)} />}
-                    <EffCell rir={s.rir} rpe={rpeMode} tone={rirClass} label={`${label} ${rpeMode ? "RPE" : "reps in reserve"}`} placeholder={ex.rir != null && !s.warm ? String(rpeMode ? 10 - ex.rir : ex.rir) : "-"} onChange={(v) => patchSet(i, j, { rir: v })} />
+                    {!mob && <EffCell rir={s.rir} rpe={rpeMode} tone={rirClass} label={`${label} ${rpeMode ? "RPE" : "reps in reserve"}`} placeholder={ex.rir != null && !s.warm ? String(rpeMode ? 10 - ex.rir : ex.rir) : "-"} onChange={(v) => patchSet(i, j, { rir: v })} />}
                     <button className={`disc ${rirClass}`} aria-pressed={!!s.done} aria-label={`${label} done`} onClick={() => toggleSet(id, i, j)}>
                       {s.done ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}
                     </button>
@@ -460,7 +467,7 @@ export function SessionView({ id }: { id: string }) {
                 setRunning(null);
                 updateEx(id, i, (x) => {
                   const sets = x.sets.slice(); const k = r.whole ? sets.findIndex((q) => !q.warm && !q.done) : -1;
-                  if (k >= 0) sets[k] = { ...sets[k], reps: r.rounds, done: true };
+                  if (k >= 0) sets[k] = { ...sets[k], reps: mob && mmode === "hold" ? r.sec : r.rounds, done: true };
                   return { ...x, sets, timerResult: { sec: r.sec, rounds: r.rounds, at: Date.now() } };
                 });
               }} />

@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Play, Timer } from "lucide-react";
-import type { ExTimer } from "../types";
+import type { ExTimer, PlanItem } from "../types";
+import type { MobMode } from "../lib/mobility";
 import { newBlock, pnfSteps, spoken, stepsSec } from "../lib/timed";
-import { IntBox, Sheet, TimeBox } from "./common";
+import { IntBox, Seg, Sheet, TimeBox } from "./common";
 import { Runner, StepsEditor, tally } from "./TimedSession";
 
 /** Whole length of one run: get ready, then every round of every step. */
@@ -55,6 +56,31 @@ export function TimerButton({ timer, onStart, onEdit }: { timer: ExTimer; onStar
     <div className="target row between" style={{ flexWrap: "nowrap", gap: 8 }}>
       <button className="btn sm ghost" style={{ textAlign: "left" }} onClick={onEdit} aria-label="Edit timed steps"><span className="faint">{timer.rounds} x {timer.steps.map((s) => s.sec).join("/")} s, {timer.steps.map((s) => s.label).join(", ")}</span></button>
       <button className="btn sm primary" onClick={onStart}><Play size={16} /> Start timer</button>
+    </div>
+  );
+}
+
+/** Strength or mobility for one plan row. */
+export function KindSwitch({ name, item, onPatch }: { name: string; item: PlanItem; onPatch: (p: Partial<PlanItem>) => void }) {
+  return <Seg value={item.kind === "mobility" ? "mobility" : "strength"} label={`Type of ${name || "exercise"}`} onChange={(v) => onPatch(v === "mobility" ? { kind: "mobility", mob: item.mob ?? (item.timer ? "steps" : "reps"), rir: null, rirType: undefined } : { kind: "strength", mob: undefined, hold: undefined })}
+    options={[{ v: "strength" as const, label: "Strength" }, { v: "mobility" as const, label: "Mobility" }]} />;
+}
+
+/** How a mobility row is prescribed: a hold, timed steps, or reps with a pause at the end. No load, no effort rating. */
+export function MobilityFields({ name, item, onPatch }: { name: string; item: PlanItem; onPatch: (p: Partial<PlanItem>) => void }) {
+  const mode: MobMode = item.mob ?? (item.timer ? "steps" : item.hold ? "hold" : "reps");
+  return (
+    <div className="stack" style={{ gap: 8, gridColumn: "1 / -1", flex: "1 1 100%" }}>
+      <Seg full value={mode} label={`How ${name || "this exercise"} is prescribed`} onChange={(v: MobMode) => onPatch({ mob: v })}
+        options={[{ v: "hold" as const, label: "Duration" }, { v: "steps" as const, label: "Timed steps" }, { v: "reps" as const, label: "Reps and pause" }]} />
+      {mode === "hold" && <label className="field" style={{ maxWidth: 160 }}><span className="xs">Hold each set (min:sec)</span><TimeBox label={`Hold time of ${name}`} min={1} value={item.hold ?? 30} onCommit={(hold) => onPatch({ hold })} /></label>}
+      {mode === "steps" && <div><PlanTimer name={name} value={item.timer} onChange={(timer) => onPatch({ timer })} /></div>}
+      {mode === "reps" && (
+        <div className="row" style={{ gap: 8, alignItems: "end", flexWrap: "wrap" }}>
+          <label className="field" style={{ width: 54 }}><span className="xs">Reps</span><IntBox label={`Reps of ${name}`} empty min={0} max={200} value={item.repLo} onCommit={(n) => onPatch({ repLo: n, repHi: n })} /></label>
+          <label className="field" style={{ width: 90 }}><span className="xs">Pause at the end (s)</span><IntBox label={`Pause in seconds of ${name}`} empty min={1} max={30} value={item.pause ?? null} onCommit={(n) => onPatch({ pause: n ?? undefined })} /></label>
+        </div>
+      )}
     </div>
   );
 }

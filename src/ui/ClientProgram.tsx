@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Layers, Link2, Plus, Trash2, Unlink2 } from "lucide-react";
 import { api } from "../api";
 import { useStore } from "../store";
-import { relabel } from "../lib/groups";
+import { joinPrev, linkPrev, prefix, relabel, runs } from "../lib/groups";
 import { mesoLabel } from "../lib/selectors";
 import type { Meso, PlanItem, PlanSession, PlanWeek } from "../types";
 import type { ClientView } from "../lib/view";
 import { Combo, IntBox, Seg } from "./common";
-import { PlanTimer } from "./ExTimer";
+import { KindSwitch, MobilityFields, PlanTimer } from "./ExTimer";
 import { cleanUrl } from "../lib/links";
 
 type Scope = "this" | "onward" | "all";
@@ -34,9 +34,24 @@ function applyEdit(weeks: PlanWeek[], week: number, scope: Scope, name: string, 
         if (changed("rir")) next.rir = a.rir;
         if (changed("pause")) { if (a.pause) next.pause = a.pause; else delete next.pause; }
         if (changed("link")) { if (a.link) next.link = a.link; else delete next.link; }
+        if (changed("kind")) { if (a.kind) next.kind = a.kind; else delete next.kind; }
+        if (changed("mob")) { if (a.mob) next.mob = a.mob; else delete next.mob; }
+        if (changed("hold")) { if (a.hold) next.hold = a.hold; else delete next.hold; }
+        if (changed("filler")) { if (a.filler) next.filler = true; else delete next.filler; }
+        if (JSON.stringify(a.timer ?? null) !== JSON.stringify(b.timer ?? null)) { if (a.timer) next.timer = a.timer; else delete next.timer; }
         return next;
       });
-      for (const a of after.filter((x) => !x.was)) items.push({ letter: "", exercise: a.exercise, sets: a.sets, repLo: a.repLo, repHi: a.repHi, rir: a.rir, ...(a.pause ? { pause: a.pause } : {}), ...(a.link ? { link: a.link } : {}) });
+      for (const a of after.filter((x) => !x.was)) { const { was: _w, ...rest } = a; void _w; items.push({ ...rest, letter: "" }); }
+      // a changed order or changed lettering (superset, same set) follows the draft
+      const mine = after.filter((a) => a.exercise.trim());
+      const rank = (n: string) => { const k = mine.findIndex((x) => x.exercise === n); return k < 0 ? 1e6 : k; };
+      const keep = before.map((b) => b.exercise).filter((n) => mine.some((a) => a.was === n));
+      const sameOrder = [...keep, ...mine.filter((a) => !a.was).map((a) => `+${a.exercise}`)].join("\n") === mine.map((a) => a.was ?? `+${a.exercise}`).join("\n");
+      const lettersChanged = after.some((a) => a.was && a.letter !== before.find((b) => b.exercise === a.was)?.letter);
+      if (!sameOrder || lettersChanged) {
+        items = items.map((it, k) => ({ it, k })).sort((x, y) => rank(x.it.exercise) - rank(y.it.exercise) || x.k - y.k).map(({ it }) => it);
+        items = items.map((it) => { const a = mine.find((x) => x.exercise === it.exercise); return a?.was ? { ...it, letter: a.letter } : it; });
+      }
       return { ...s, items: relabel(items) };
     }) };
   });
@@ -77,6 +92,8 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
   const rows = draft[key] ?? cur.items.map((i) => ({ ...i, was: i.exercise }));
   const dirty = Object.keys(draft).length > 0 || Object.keys(vid).length > 0;
   const put = (next: typeof rows) => setDraft({ ...draft, [key]: next });
+  const lay = runs(rows);
+  const move = (i: number, d: number) => { const t = i + d; if (t < 0 || t >= rows.length) return; const a = [...rows]; [a[i], a[t]] = [a[t], a[i]]; put(relabel(a)); };
   const upd = (i: number, p: Partial<PlanItem>) => put(rows.map((r, k) => (k === i ? { ...r, ...p } : r)));
 
   const save = async () => {
@@ -130,15 +147,28 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
             <div key={i} className="pe-row">
               <Combo names={library} label={`Exercise ${i + 1}`} value={r.exercise} onPick={(v) => upd(i, { exercise: v })} />
               <IntBox label={`Sets of ${r.exercise}`} min={0} max={30} value={r.sets} onCommit={(n) => n != null && upd(i, { sets: n })} />
+              {r.kind === "mobility" ? <><span /><span /></> : <>
               <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
                 <IntBox label={`Lowest reps of ${r.exercise}`} min={1} max={100} empty value={r.repLo} onCommit={(n) => upd(i, { repLo: n })} />
                 <IntBox label={`Highest reps of ${r.exercise}`} min={1} max={100} empty value={r.repHi} onCommit={(n) => upd(i, { repHi: n })} />
               </div>
               <IntBox label={`RIR of ${r.exercise}`} min={0} max={20} empty value={r.rir} onCommit={(n) => upd(i, { rir: n })} />
+              </>}
               <button className="btn ghost icon sm act-remove" aria-label={`Remove ${r.exercise}`} onClick={() => put(rows.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
+              <div className="row" style={{ gridColumn: "1 / -1", gap: 4, flexWrap: "wrap" }}>
+                <span className="letter" aria-hidden="true">{r.letter || "+"}</span>
+                <button className="btn ghost icon sm act-move" aria-label={`Move ${r.exercise || "exercise"} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
+                <button className="btn ghost icon sm act-move" aria-label={`Move ${r.exercise || "exercise"} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
+                {i > 0 && (() => { const linked = prefix(r.letter) !== "" && lay[i].pos > 0, joined = linked && lay[i].sub > 0; return <>
+                  <button className="btn sm" aria-pressed={linked} onClick={() => put(linkPrev(rows, i, !linked))}>{linked ? <Unlink2 size={16} color="var(--accent)" /> : <Link2 size={16} />}{linked ? "Unlink" : "Superset"}</button>
+                  <button className="btn sm" aria-pressed={joined} title="Two exercises in one set of a superset, done back to back: A1.1 then A1.2" onClick={() => put(joinPrev(rows, i, !joined))}><Layers size={16} color={joined ? "var(--accent)" : undefined} />{joined ? "Separate set" : "Same set"}</button></>; })()}
+                <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={!!r.filler} onChange={(e) => upd(i, { filler: e.target.checked || undefined })} />Filler</label>
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}><KindSwitch name={r.exercise} item={r} onPatch={(p) => upd(i, p)} /></div>
+              {r.kind === "mobility" && <MobilityFields name={r.exercise} item={r} onPatch={(p) => upd(i, p)} />}
               <div className="row" style={{ gridColumn: "1 / -1", gap: 8, flexWrap: "nowrap" }}>
-                <label className="field" style={{ width: 64, flex: "none" }}><span className="xs">Pause (s)</span><IntBox label={`Pause in seconds of ${r.exercise}`} min={1} max={30} empty value={r.pause ?? null} onCommit={(n) => upd(i, { pause: n ?? undefined })} /></label>
-                <div style={{ alignSelf: "end", flex: "none" }}><PlanTimer name={r.exercise} value={r.timer} onChange={(t) => upd(i, { timer: t })} /></div>
+                {!(r.kind === "mobility") && <label className="field" style={{ width: 64, flex: "none" }}><span className="xs">Pause (s)</span><IntBox label={`Pause in seconds of ${r.exercise}`} min={1} max={30} empty value={r.pause ?? null} onCommit={(n) => upd(i, { pause: n ?? undefined })} /></label>}
+                {r.kind !== "mobility" && <div style={{ alignSelf: "end", flex: "none" }}><PlanTimer name={r.exercise} value={r.timer} onChange={(t) => upd(i, { timer: t })} /></div>}
                 <div style={{ flex: 1, alignSelf: "end" }}>
                 {linkOpen === i || r.link ? <input className="input" style={{ textAlign: "left" }} inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} aria-label={`Form video link for ${r.exercise || `exercise ${i + 1}`}`} placeholder="Form video link, for example https://youtu.be/..." value={r.link ?? ""} onChange={(e) => upd(i, { link: e.target.value })} />
                   : <button className="linkbtn" style={{ marginLeft: 0 }} onClick={() => setLinkOpen(i)}>Add form video link</button>}

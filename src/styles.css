@@ -812,3 +812,5 @@ body:has(.restbar) .main { padding-bottom: calc(var(--nav) + var(--sab) + 96px);
 .run.focus .run-clock { font-size: clamp(6.5rem, 40vw, 15rem); }
 .run.focus .run-phase { font-size: clamp(2rem, 9vw, 3.4rem); }
 .run-exit { position: absolute; top: calc(var(--sat) + 10px); right: 12px; z-index: 1; opacity: .7; }
+
+.set.mob { grid-template-columns: 26px minmax(52px, .9fr) 1fr 48px; }

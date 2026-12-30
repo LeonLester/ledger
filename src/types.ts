@@ -18,6 +18,8 @@ export interface PlanItem {
   pause?: number;
   /** timed steps for this exercise in this plan, for example a PNF stretch; the lifter starts it from the exercise */
   timer?: ExTimer;
+  /** mobility has no load and no effort rating; it is prescribed as a hold, timed steps or reps with a pause */
+  kind?: "strength" | "mobility"; mob?: "hold" | "steps" | "reps"; /** seconds of one hold, when mob is hold */ hold?: number;
   /** a coach's form or demo video for this exercise, shown to the lifter on the exercise */
   link?: string;
   /** the variation of this exercise the session starts on (id in the exercise's variants), for example low bar; empty means the last one used */
