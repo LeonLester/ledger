@@ -65,6 +65,30 @@ export function sessionBases(sessions: PlanSession[]): { items: Map<string, Plan
   return { items, baseOf };
 }
 
+/**
+ * Keeps twin sessions ("Upper 1 1" and "Upper 1 2") the same after an edit. `original` is the week as it was, `edited` the same sessions in the same order after the
+ * lifter changed them. When exactly one twin of a group differs from the original, its exercises are copied onto the others. When the twins were edited in different
+ * ways, or sessions were added or removed, nothing is copied, so a deliberate difference is never overwritten.
+ */
+export function syncTwins(original: PlanSession[], edited: PlanSession[]): { sessions: PlanSession[]; synced: string[] } {
+  if (original.length !== edited.length) return { sessions: edited, synced: [] };
+  const { baseOf } = sessionBases(original);
+  const groups = new Map<string, number[]>();
+  original.forEach((s, i) => { const b = baseOf.get(s.name); if (b && b !== s.name) groups.set(b, [...(groups.get(b) ?? []), i]); });
+  const same = (a: PlanSession["items"], b: PlanSession["items"]) => JSON.stringify(a) === JSON.stringify(b);
+  const out = edited.map((s) => ({ ...s }));
+  const synced: string[] = [];
+  for (const [base, idx] of groups) {
+    if (idx.length < 2) continue;
+    const changed = idx.filter((i) => !same(original[i].items, edited[i].items));
+    if (changed.length !== 1) continue;
+    const src = edited[changed[0]].items;
+    for (const i of idx) if (i !== changed[0]) { out[i] = { ...out[i], items: JSON.parse(JSON.stringify(src)) }; synced.push(edited[i].name); }
+    void base;
+  }
+  return { sessions: out, synced };
+}
+
 /** A week's layout with each session given by its group name ("U1 2" becomes "U1"), the form the layout editor and `alternateWeeks` work in. */
 export function baseLayout(rows: Row[], sessions: PlanSession[]): Row[] {
   const { baseOf } = sessionBases(sessions);

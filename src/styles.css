@@ -783,3 +783,9 @@ body:has(.restbar) .main { padding-bottom: calc(var(--nav) + var(--sab) + 96px);
 
 /* the week number box on Train: text centred both ways */
 .weekbar .wk { display: grid; place-items: center; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--s1); line-height: 1; }
+
+/* one-sided myo mini-sets: a row per side, wrapping on a narrow phone */
+.myo-strip.uni-mini { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 4px 0; }
+.uni-mini-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.uni-mini-row > span { width: 14px; }
+.uni-mini .uni-mini-h { margin-bottom: -2px; }

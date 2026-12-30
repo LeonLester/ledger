@@ -8,7 +8,7 @@ import { extraLoad, pickVariant, r1, resFit, trueRes, variantOf, weightFor, with
 import { useStore } from "../store";
 import { useSync } from "../sync";
 import { useShowAdvanced } from "../lib/mode";
-import { bestE1rm, defaultIncrement, fmtW, isMyo, PLATE_COLORS, plateLoad, sidesReps, warmFirst, warmups, working, workedSets } from "../lib/math";
+import { bestE1rm, defaultIncrement, fmtW, isMyo, PLATE_COLORS, plateLoad, settleSides, warmFirst, warmups, working, workedSets } from "../lib/math";
 import { effectiveSessions, feedbackDelta, pumpLabels, sorenessLabels, suggestTarget, workloadLabels } from "../lib/progression";
 import { exHistory, lastLog, parseReps, repsText, restFor, setsSummary, sortSessions } from "../lib/selectors";
 import { clock as clockSec } from "../lib/timed";
@@ -153,7 +153,23 @@ export function SessionView({ id }: { id: string }) {
   const patchSide = (i: number, j: number, side: "l" | "r", n: number | null) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => {
     if (k !== j) return s;
     const sides = { l: s.sides?.l ?? null, r: s.sides?.r ?? null, [side]: n };
-    return { ...s, sides, reps: sidesReps(sides), myo: [], myoOn: false };
+    return { ...s, sides, ...settleSides(sides, s.sidesMyo ?? { l: [], r: [] }) };
+  }) }));
+  /** myo on or off for a set; a one-sided set goes back to counting its weaker side when it is switched off */
+  const toggleMyo = (i: number, j: number) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => {
+    if (k !== j) return s;
+    if (!isMyo(s)) return { ...s, myoOn: true };
+    return { ...s, myoOn: false, myo: [], sidesMyo: undefined, ...(e.uni && s.sides ? settleSides(s.sides, { l: [], r: [] }) : {}) };
+  }) }));
+  /** the mini-sets of one side of a one-sided myo set; a mini-set is added to or removed from both sides together */
+  const patchMini = (i: number, j: number, p: { side?: "l" | "r"; at?: number; n?: number | null; add?: boolean; drop?: boolean }) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => {
+    if (k !== j) return s;
+    let m = { l: (s.sidesMyo?.l ?? []).slice(), r: (s.sidesMyo?.r ?? []).slice() };
+    if (p.add) m = { l: [...m.l, 0], r: [...m.r, 0] };
+    else if (p.drop) m = { l: m.l.slice(0, -1), r: m.r.slice(0, -1) };
+    else if (p.side && p.at != null) m[p.side][p.at] = p.n ?? 0;
+    const sides = { l: s.sides?.l ?? null, r: s.sides?.r ?? null };
+    return { ...s, sidesMyo: m, ...settleSides(sides, m) };
   }) }));
   const patchSet = (i: number, j: number, p: Partial<SetLog>) => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...p } : s)) }));
   /** mark a set as a warm-up or back as a working set; warm-ups move to the front, so working sets stay numbered 1, 2, 3 */
@@ -301,8 +317,8 @@ export function SessionView({ id }: { id: string }) {
                   <div key={j} className="set-block">
                   <div className={`set ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""} ${s.done ? "done" : ""} ${s.warm ? "warm" : ""} ${!readOnly && g.size === 1 && !ex.skipped && j === ex.sets.findIndex((q) => !q.done) ? "up" : ""} ${g.size > 1 && flowOf(i - g.pos).next?.ex === i && flowOf(i - g.pos).next?.set === j ? "next" : ""}`}>
                     {s.warm ? <span className="n num" aria-hidden="true">W</span>
-                    : <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`${label} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly || !!ex.uni}
-                      onClick={() => patchSet(i, j, isMyo(s) ? { myoOn: false, myo: [] } : { myoOn: true })}>{isMyo(s) ? "M" : nw}</button>}
+                    : <button className={`n num myo-toggle ${isMyo(s) ? "on" : ""}`} aria-pressed={isMyo(s)} aria-label={`${label} myo-reps`} title="Tap to make this a myo-rep set" disabled={readOnly}
+                      onClick={() => toggleMyo(i, j)}>{isMyo(s) ? "M" : nw}</button>}
                     <button className={`warm-toggle ${s.warm ? "on" : ""}`} aria-pressed={!!s.warm} aria-label={`${label} is a warm-up`} title="Warm-up: kept in the log, not counted as training" disabled={readOnly} onClick={() => setWarm(i, j, !s.warm)}>W</button>
                     <span className="prev num">{p && p.reps != null ? `${fmtW(p.weight) || "-"}x${p.sides ? `${p.sides.l ?? "-"}/${p.sides.r ?? "-"}` : repsText(p)}` : "-"}</span>
                     <WeightCell value={s.weight} text={!!ex.bwf || !!ex.base || s.weight != null && s.weight < 0} label={`${label} weight`} placeholder={fmtW(p?.weight ?? null) || "0"} onChange={(v) => patchSet(i, j, { weight: v })} />
@@ -321,7 +337,21 @@ export function SessionView({ id }: { id: string }) {
                       <div className="uni-c"><span className="faint xs">First</span><Seg value={s.first ?? "L"} label={`${label} first side`} options={[{ v: "L" as const, label: "L" }, { v: "R" as const, label: "R" }]} onChange={(v) => patchSet(i, j, { first: v })} /></div>
                     </div>
                   )}
-                  {isMyo(s) && (
+                  {isMyo(s) && ex.uni && (
+                    <div className="myo-strip uni-mini" aria-label={`${label} mini-sets, left and right`}>
+                      <span className="faint xs uni-mini-h">Mini-sets, each side</span>
+                      {(["l", "r"] as const).map((side) => (
+                        <div key={side} className="uni-mini-row"><span className="faint xs">{side.toUpperCase()}</span>
+                          {(s.sidesMyo?.[side] ?? []).map((m, k) => <IntBox key={k} empty min={0} max={60} label={`${label} ${side === "l" ? "left" : "right"} mini-set ${k + 1} reps`} value={m || null} className="input num myo-in" onCommit={(n) => patchMini(i, j, { side, at: k, n })} />)}
+                        </div>
+                      ))}
+                      {!readOnly && <div className="row" style={{ gap: 6 }}>
+                        <button className="btn sm" onClick={() => { patchMini(i, j, { add: true }); st.startRest(settings.myoRest ?? 15); }}>+ Mini-set, rest {settings.myoRest ?? 15} s</button>
+                        {(s.sidesMyo?.l.length ?? 0) > 0 && <button className="btn ghost icon sm" aria-label="Remove the last mini-set" onClick={() => patchMini(i, j, { drop: true })}><Minus size={16} /></button>}
+                      </div>}
+                    </div>
+                  )}
+                  {isMyo(s) && !ex.uni && (
                     <div className="myo-strip" aria-label={`${label} mini-sets`}>
                       <span className="faint xs">Mini-sets</span>
                       {s.myo.map((m, k) => <IntBox key={k} empty min={0} max={60} label={`${label} mini-set ${k + 1} reps`} value={m || null} className="input num myo-in"
@@ -339,7 +369,7 @@ export function SessionView({ id }: { id: string }) {
               <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: [...e.sets, { weight: working(e.sets).slice(-1)[0]?.weight ?? null, reps: null, myo: [] }] }))}><Plus size={16} /> Add set</button>
               {!readOnly && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: warmFirst([...e.sets, { weight: null, reps: null, myo: [], warm: true }]) }))}><Plus size={16} /> Warm-up</button>}
               {ex.sets.length > 1 && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}><Minus size={16} /> Remove set</button>}
-              {!readOnly && <button className="btn sm ghost" aria-label="Myo-reps on the last set" onClick={() => { const k = ex.sets.length - 1; patchSet(i, k, isMyo(ex.sets[k]) ? { myoOn: false, myo: [] } : { myoOn: true }); }}><Zap size={16} /> Myo</button>}
+              {!readOnly && <button className="btn sm ghost" aria-label="Myo-reps on the last set" onClick={() => toggleMyo(i, ex.sets.length - 1)}><Zap size={16} /> Myo</button>}
               {!readOnly && working(ex.sets).length > 1 && <button className="btn sm ghost" disabled={first == null || working(ex.sets).every((s) => s.done || s.weight === first)} title={first == null ? "Enter the weight of set 1 first" : `Set every set that is not done to ${fmtW(first)}`} onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s) => (s.warm || s.done ? s : { ...s, weight: first })) }))}><Equal size={16} /> Same weight</button>}
               {last && <button className="btn sm ghost" onClick={() => updateEx(id, i, (e) => ({ ...e, sets: e.sets.map((s, k) => { if (s.warm) return s; const q = working(e.sets.slice(0, k)).length; return { ...s, weight: prevSets[q]?.weight ?? prevSets[prevSets.length - 1]?.weight ?? s.weight, reps: prevSets[q]?.reps ?? s.reps, myo: prevSets[q]?.myo ?? s.myo, ...(e.uni ? { sides: prevSets[q]?.sides ?? s.sides, first: prevSets[q]?.first ?? s.first } : {}) }; }) }))}>Copy last</button>}
             </div>

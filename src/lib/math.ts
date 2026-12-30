@@ -9,6 +9,17 @@ export const defaultIncrement = (u: Unit) => (u === "lb" ? 5 : u === "pin" ? 0.5
 
 /** reps that count for a one-sided set: the weaker side, or the only side entered */
 export const sidesReps = (x: { l: number | null; r: number | null }) => { const v = [x.l, x.r].filter((n): n is number => n != null); return v.length ? Math.min(...v) : null; };
+/**
+ * One-sided set with myo mini-sets: the side with the lower total (first reps plus its mini-sets) decides what counts, as the weaker side does without mini-sets.
+ * Returns the `reps` and `myo` to store on the set.
+ */
+export function settleSides(sides: { l: number | null; r: number | null }, mini: { l: number[]; r: number[] }): { reps: number | null; myo: number[] } {
+  const sum = (a: number[]) => a.reduce((x, y) => x + (y > 0 ? y : 0), 0);
+  const have = ([["l", sides.l], ["r", sides.r]] as const).filter((x): x is readonly ["l" | "r", number] => x[1] != null);
+  if (!have.length) return { reps: null, myo: [] };
+  const weaker = have.reduce((a, b) => (b[1] + sum(mini[b[0]]) < a[1] + sum(mini[a[0]]) ? b : a));
+  return { reps: weaker[1], myo: mini[weaker[0]].slice() };
+}
 export const worked = (s: SetLog) => !s.warm && s.reps != null && s.reps > 0;
 /** the sets that count as training: everything except warm-ups. Warm-ups stay in the log, so use this for any calculation over sets. */
 export const working = (sets: SetLog[]) => sets.filter((s) => !s.warm);

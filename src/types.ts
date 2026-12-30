@@ -30,7 +30,8 @@ export interface Meso {
 }
 
 export interface SetLog { weight: number | null; reps: number | null; /** reps of each mini-set after the first (myo-reps or rest-pause) */ myo: number[]; /** this set is a myo-rep set even before any mini-set is logged */ myoOn?: boolean; rir?: number | null; /** a warm-up set: it is kept in the log but never counts as volume, a record, an estimate or a basis for progression */ warm?: boolean; done?: boolean; tr?: number | null; amrap?: boolean;
-  /** one-sided exercise: reps of the left and right side. `reps` then holds the weaker side, so records and volume stay safe */ sides?: { l: number | null; r: number | null }; /** which side was done first */ first?: "L" | "R" }
+  /** one-sided exercise: reps of the left and right side. `reps` then holds the weaker side, so records and volume stay safe */ sides?: { l: number | null; r: number | null }; /** which side was done first */ first?: "L" | "R";
+  /** one-sided myo-reps: the mini-sets of each side. `reps` and `myo` then hold the side with the lower total, so records and volume stay safe */ sidesMyo?: { l: number[]; r: number[] } }
 export interface RepMetric { rom: number; mcv: number; pv: number; dev: number; tUp: number }
 export interface BarPathRec { set: number; at: number; fps: number; pts: [number, number][]; reps: RepMetric[] }
 export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[]; /** seconds of rest after each set, for this session only */ rest?: number;

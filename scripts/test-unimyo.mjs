@@ -1,0 +1,15 @@
+import { settleSides } from "../src/lib/math.ts";
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const none = { l: [], r: [] };
+ok(settleSides({ l: 10, r: 8 }, none).reps === 8 && settleSides({ l: 10, r: 8 }, none).myo.length === 0, "no mini-sets: the weaker side counts");
+const a = settleSides({ l: 10, r: 8 }, { l: [3], r: [5] });
+ok(a.reps === 10 && a.myo.length === 1 && a.myo[0] === 3, "10+3 = 13 vs 8+5 = 13: tie goes left, total 13");
+const b = settleSides({ l: 10, r: 8 }, { l: [2], r: [6] });
+ok(b.reps === 10 && b.myo[0] === 2, "12 left against 14 right: left is weaker");
+const c = settleSides({ l: 10, r: 8 }, { l: [5], r: [1] });
+ok(c.reps === 8 && c.myo[0] === 1, "15 left against 9 right: right is weaker");
+ok(settleSides({ l: 10, r: null }, { l: [4], r: [] }).reps === 10, "one side only counts that side");
+ok(settleSides({ l: null, r: null }, none).reps === null, "nothing entered");
+const d = settleSides({ l: 10, r: 8 }, { l: [], r: [] }); ok(d.reps + d.myo.reduce((x, y) => x + y, 0) === 8, "total reps equals the weaker total");
+if (fails) process.exit(1);

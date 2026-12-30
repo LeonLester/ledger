@@ -10,7 +10,7 @@ import { DEFAULT_RIR_TYPES, rirForType } from "../lib/rir";
 import { setsForWeek } from "../lib/volplan";
 import { useStore } from "../store";
 import { buildSplit, TEMPLATES, WEEKDAYS, type Generated, type SplitRow } from "../data/templates";
-import { expand, expandLayouts, relabel } from "../lib/expand";
+import { expand, expandLayouts, relabel, sessionBases, syncTwins } from "../lib/expand";
 import { convertLayout, layoutDays } from "../lib/calendar";
 import type { Meso, PlanItem, PlanSession } from "../types";
 
@@ -310,8 +310,12 @@ export function MesoEditor({ meso, week, onClose }: { meso: Meso; week: number; 
   const original = meso.weeks.find((w) => w.week === week)?.sessions.map((s) => s.name) ?? [];
   const [sessions, setSessions] = useState<PlanSession[]>(() => JSON.parse(JSON.stringify(meso.weeks.find((w) => w.week === week)?.sessions ?? [])));
   const [scope, setScope] = useState<"week" | "from" | "all">("from");
+  const original0 = meso.weeks.find((w) => w.week === week)?.sessions ?? [];
+  const hasTwins = useMemo(() => { const { baseOf } = sessionBases(original0); return original0.some((s) => baseOf.get(s.name) !== s.name); }, [meso, week]);
+  const [keepTwins, setKeepTwins] = useState(true);
   const apply = () => {
-    const clean = sessions.map((s) => ({ ...s, name: s.name.trim() || "Session", items: relabel(s.items.filter((i) => i.exercise.trim())) }));
+    const twinned = keepTwins && hasTwins ? syncTwins(original0, sessions) : { sessions, synced: [] as string[] };
+    const clean = twinned.sessions.map((s) => ({ ...s, name: s.name.trim() || "Session", items: relabel(s.items.filter((i) => i.exercise.trim())) }));
     const types = useStore.getState().settings.rirTypes ?? DEFAULT_RIR_TYPES;
     const total = meso.weeks.length, hasDeload = meso.deload !== false;
     const typedRir = <T extends PlanItem>(it: T, wk: number): T => { const t = it.rirType ? types.find((x) => x.id === it.rirType) : undefined; return t ? { ...it, rir: rirForType(t, wk, total, hasDeload) } : it; };
@@ -330,6 +334,7 @@ export function MesoEditor({ meso, week, onClose }: { meso: Meso; week: number; 
     });
     addLibrary(clean.flatMap((s) => s.items.map((i) => i.exercise)));
     saveMeso({ ...meso, weeks });
+    if (twinned.synced.length) useStore.getState().say(`Also updated ${twinned.synced.join(", ")}, the same session`);
     const ren = new Map(original.map((o, i) => [o, clean[i]?.name]).filter(([o, n]) => n && o !== n) as [string, string][]);
     if (ren.size && meso.id === useStore.getState().settings.activeMeso) saveSplit(split.map((r) => (ren.has(r.session) ? { ...r, session: ren.get(r.session)! } : r)));
     onClose();
@@ -342,6 +347,7 @@ export function MesoEditor({ meso, week, onClose }: { meso: Meso; week: number; 
           {([["week", `Week ${week} only`], ["from", `Week ${week} onward`], ["all", "All weeks"]] as const).map(([v, l]) => <button key={v} aria-pressed={scope === v} onClick={() => setScope(v)}>{l}</button>)}
         </div></div>
       <p className="dim small">To ramp an exercise, give it sets for the first of the weeks you are changing and different sets in the last box. The weeks in between are filled in, and a deload week gets half.</p>
+      {hasTwins && <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="checkbox" style={{ marginTop: 4 }} checked={keepTwins} onChange={(e) => setKeepTwins(e.target.checked)} /><span className="small"><b>Keep repeated sessions the same.</b> A session on two days, such as Upper 1 1 and Upper 1 2, gets the change you make to one of them. Untick it to edit them apart.</span></label>}
       <SessionsEditor sessions={sessions} onChange={setSessions} />
       <div className="row"><button className="btn primary" onClick={apply}>Save changes</button><button className="btn ghost" onClick={onClose}>Cancel</button></div>
     </div>
