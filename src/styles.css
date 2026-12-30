@@ -816,3 +816,21 @@ body:has(.restbar) .main { padding-bottom: calc(var(--nav) + var(--sab) + 96px);
 .set.mob { grid-template-columns: 26px minmax(52px, .9fr) 1fr 48px; }
 
 .set.mob.uni { grid-template-columns: 26px minmax(44px, .8fr) 1.6fr 48px; }
+
+/* client program editor: one compact card per exercise, the rest under Options */
+.pe-card { display: grid; gap: 2px; padding: 6px 0 4px; border-bottom: 1px solid var(--line); }
+.pe-main { display: grid; grid-template-columns: 26px minmax(0, 1fr) 50px 104px 50px; gap: 6px; align-items: center; }
+.pe-main .input { min-height: 40px; padding: 0 6px; text-align: center; }
+.pe-main input[list], .pe-main .pe-name input { text-align: left; padding: 0 10px; }
+.pe-main .pe-span { grid-column: 4 / 6; }
+.pe-tools { min-height: 32px; padding-left: 32px; }
+.pe-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pe-opts { padding: 8px 0 6px 32px; }
+@media (max-width: 620px) {
+  .pe-head { display: none; }
+  .pe-main { grid-template-columns: 26px 50px 1fr 1fr; }
+  .pe-main .pe-name { grid-column: 2 / -1; }
+  .pe-main .pe-name + * { grid-column: 2; }
+  .pe-main .pe-span { grid-column: 3 / -1; }
+  .pe-tools, .pe-opts { padding-left: 0; }
+}

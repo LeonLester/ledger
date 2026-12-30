@@ -192,6 +192,7 @@ export function SessionView({ id }: { id: string }) {
 
       {!readOnly && <HeartRateChip />}
       {readOnly && sess.hr && <p className="faint xs num" style={{ marginBottom: 8 }}>Heart rate: average {sess.hr.avg} bpm, peak {sess.hr.max} bpm</p>}
+      {plan?.note && <p className="target" style={{ marginBottom: 12 }}><span><b>Coach:</b> {plan.note}</span></p>}
       {plan?.video && (
         <button className="btn" style={{ marginBottom: 16 }} onClick={() => void openLink(plan.video!)}><PlayCircle size={18} /> Follow along on {hostOf(plan.video)}</button>
       )}
@@ -305,6 +306,7 @@ export function SessionView({ id }: { id: string }) {
               </button>
             )}
             {def?.lever && (() => { const w = first ?? tgt?.weight ?? null; if (!w) return null; const e = summarize(def.lever, w); return e.bottom == null || e.top == null ? null : <div className="target"><span>Effective load at {fmtW(w)} {unit} on the arm: <b className="num">{fmtW(Math.round(e.bottom * 10) / 10)} kg</b> at the bottom, <b className="num">{fmtW(Math.round(e.top * 10) / 10)} kg</b> at the top</span></div>; })()}
+            {item?.note && <div className="target"><span><b>Coach:</b> {item.note}</span></div>}
             {item?.desc && <div className="target"><span>Prescribed <b>{item.desc}</b></span></div>}
             {mob && mobLine(mmode, item, timer) && <div className="target"><span>Prescribed <b>{mobLine(mmode, item, timer)}</b></span></div>}
             {!mob && item?.pause && <div className="target"><span>Pause <b className="num">{item.pause} s</b> at the bottom</span></div>}

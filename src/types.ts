@@ -20,12 +20,13 @@ export interface PlanItem {
   timer?: ExTimer;
   /** mobility has no load and no effort rating; it is prescribed as a hold, timed steps or reps with a pause */
   kind?: "strength" | "mobility"; mob?: "hold" | "steps" | "reps"; /** seconds of one hold, when mob is hold */ hold?: number; /** one side at a time: each set logs a left and a right result */ uni?: boolean;
+  /** a coach's note for this exercise, shown to the lifter on it */ note?: string;
   /** a coach's form or demo video for this exercise, shown to the lifter on the exercise */
   link?: string;
   /** the variation of this exercise the session starts on (id in the exercise's variants), for example low bar; empty means the last one used */
   variant?: string;
 }
-export interface PlanSession { name: string; items: PlanItem[]; /** a follow-along video for the whole session, set by the coach */ video?: string }
+export interface PlanSession { name: string; items: PlanItem[]; /** a follow-along video for the whole session, set by the coach */ video?: string; /** a coach's note for the whole session, shown at the top of it */ note?: string }
 export interface PlanWeek { week: number; sessions: PlanSession[]; /** set when the weekday layout differs from week to week */ split?: { day: string; session: string; emphasis: string }[] }
 export interface Meso {
   id: string; name: string; weeks: PlanWeek[]; deload?: boolean; /** no fixed weekdays: sessions run in order, whenever the lifter can train */ flexible?: boolean; /** weekly hard-set targets per muscle, one value per week (null = none) */ volTargets?: Record<string, (number | null)[]>;
