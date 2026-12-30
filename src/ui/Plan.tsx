@@ -10,6 +10,7 @@ import { MesoEditor, SplitEditor, SwapPair, evenSplit } from "./Builder";
 import { alternateWeeks, baseLayout, sessionBases } from "../lib/expand";
 import type { Meso } from "../types";
 import { ProgramSwitcher } from "./ProgramSwitcher";
+import { ProgramSettings } from "./ProgramSettings";
 import { LogSheet } from "./LogSheet";
 import { SetsPlanner } from "./SetsPlanner";
 import { muscleColor } from "../lib/groups";
@@ -195,6 +196,8 @@ export function Plan() {
           </section>
         );
       })}</div>}
+
+      {view === "plan" && <Fold title="Program settings" hint="Progression, start date, RIR types, myo-reps"><ProgramSettings /></Fold>}
 
       {view === "plan" && <Fold title="Feedback ledger" hint={ledger.length ? `${ledger.length} set change${ledger.length === 1 ? "" : "s"}` : "No set changes yet"}>
         {ledger.length === 0 ? <p className="dim">No set changes yet. Finish a session, rate pump and workload, then rate soreness next time you train the muscle.</p> :

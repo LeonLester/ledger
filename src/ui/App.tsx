@@ -223,8 +223,8 @@ export function App() {
           <div className="brand"><span className="brand-full">Ledger</span>{collapsed && "L"}</div>
           <button className="nav-toggle" aria-label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button>
         </div>
-        {TABS.filter((t) => (t.id !== "coach" || user?.role === "coach") && (adv || SIMPLE_TABS.has(t.id) || t.id === "coach")).map(({ id, label, Icon }) => (
-          <button key={id} aria-current={tab === id ? "page" : undefined} title={collapsed ? label : undefined} onClick={() => { setTab(id as TabId); if (id !== "train") useStore.getState().closeSession(); }}><span className="ico"><Icon size={22} strokeWidth={2.2} />{dots[id] > 0 && <i className="dot" aria-label={`${dots[id]} new from your coach`} />}</span><span className="nav-label">{label}</span></button>
+        {TABS.filter((t) => (t.id !== "coach" || user?.role === "coach") && (adv || SIMPLE_TABS.has(t.id) || t.id === "coach") && (t.id !== "learn" && t.id !== "library" || !!settings.navTabs?.includes(t.id))).map(({ id, label, Icon }) => (
+          <button key={id} aria-current={tab === id || (id === "more" && (tab === "learn" || tab === "library") && !settings.navTabs?.includes(tab)) ? "page" : undefined} title={collapsed ? label : undefined} onClick={() => { setTab(id as TabId); if (id !== "train") useStore.getState().closeSession(); }}><span className="ico"><Icon size={22} strokeWidth={2.2} />{dots[id] > 0 && <i className="dot" aria-label={`${dots[id]} new from your coach`} />}</span><span className="nav-label">{label}</span></button>
         ))}
         {user && (
           <div className="nav-extra nav-account">

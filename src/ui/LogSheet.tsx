@@ -39,11 +39,12 @@ export function LogSheet({ mesoId }: { mesoId: string }) {
           <h3 style={{ padding: "12px 16px" }}>{name}</h3>
           <div style={{ overflowX: "auto" }}>
             <table className="t sheet-grid">
-              <thead><tr><th className="sheet-ex">Exercise</th>{weeks.map((w) => <th key={w}>W{w}</th>)}</tr></thead>
+              <thead><tr><th className="sheet-let" aria-label="Letter">#</th><th className="sheet-ex">Exercise</th>{weeks.map((w) => <th key={w}>W{w}</th>)}</tr></thead>
               <tbody>
                 {ex.map((n) => (
                   <tr key={n}>
-                    <td className="sheet-ex" title={n} style={{ "--mc": muscleColor(muscleOf(n)) } as CSSProperties}><b>{letterOf(name, n)}</b> {n}</td>
+                    <td className="sheet-let num">{letterOf(name, n)}</td>
+                    <td className="sheet-ex" title={n} style={{ "--mc": muscleColor(muscleOf(n)) } as CSSProperties}>{n}</td>
                     {weeks.map((w) => {
                       const e = find(w, name, n), p = plan(w, name, n);
                       const cur = setsText(e);

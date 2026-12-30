@@ -67,11 +67,14 @@ export function Coach() {
   return (
     <div className="stack-lg">
       <div className="page-head"><div><h1>Clients</h1><p className="sub">Athletes registered under you. Their logs sync to you automatically.</p></div></div>
-      <section className="panel item" style={{ padding: 10 }}>
-        <div><div className="faint xs">Your coach code</div><div className="name num" style={{ fontSize: "1.8rem", letterSpacing: ".12em" }}>{user?.invite}</div>
-          <div className="dim small">Clients enter it when they sign up, or under More, Coach.</div></div>
-        <div className="row"><button className="btn" onClick={() => { void navigator.clipboard?.writeText(user?.invite ?? ""); say("Code copied"); }}><Copy size={18} /> Code</button>
-          <button className="btn" onClick={() => { void navigator.clipboard?.writeText(`${HOME}/#coach=${user?.invite ?? ""}`); say("Invite link copied"); }}><Copy size={18} /> Invite link</button></div>
+      <section className="panel coach-code">
+        <div className="faint xs">Your coach code</div>
+        <div className="coach-code-val num">{user?.invite}</div>
+        <div className="dim small">Clients enter it when they sign up, or under More, Coach.</div>
+        <div className="coach-code-actions">
+          <button className="btn" onClick={() => { void navigator.clipboard?.writeText(user?.invite ?? ""); say("Code copied"); }}><Copy size={16} /> Copy code</button>
+          <button className="btn" onClick={() => { void navigator.clipboard?.writeText(`${HOME}/#coach=${user?.invite ?? ""}`); say("Invite link copied"); }}><Copy size={16} /> Copy invite link</button>
+        </div>
       </section>
       {rows && rows.some((c) => c.attention > 0 && !c.archived) && <p className="faint xs" style={{ marginBottom: -12 }}>Clients who need you come first.</p>}
       <section className="panel list">
