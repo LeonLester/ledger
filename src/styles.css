@@ -798,3 +798,17 @@ body:has(.restbar) .main { padding-bottom: calc(var(--nav) + var(--sab) + 96px);
 .coach-code-val { font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.1; letter-spacing: .12em; overflow-wrap: anywhere; }
 .coach-code-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .coach-code-actions .btn { padding: 0 8px; white-space: nowrap; }
+
+/* timed blocks with their own steps */
+.step-card { display: grid; gap: 8px; padding: 10px; }
+.run-steps { list-style: none; margin: 0 auto 4px; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; max-width: 36ch; }
+.run-steps li { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--dim); opacity: .7; }
+.run-steps li i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; flex: none; }
+.run-steps li.done { opacity: .55; } .run-steps li.done i { background: currentColor; }
+.run-steps li.now { opacity: 1; color: var(--text); font-weight: 700; } .run-steps li.now i { background: var(--text); }
+.run-cue { max-width: 26ch; margin: 10px auto 0; font-size: clamp(1.15rem, 4.6vw, 1.6rem); line-height: 1.3; font-weight: 500; }
+.run.focus .run-top, .run.focus .run-next, .run.focus .run-bar, .run.focus .run-left { display: none; }
+.run.focus { padding-top: calc(var(--sat) + 28px); }
+.run.focus .run-clock { font-size: clamp(6.5rem, 40vw, 15rem); }
+.run.focus .run-phase { font-size: clamp(2rem, 9vw, 3.4rem); }
+.run-exit { position: absolute; top: calc(var(--sat) + 10px); right: 12px; z-index: 1; opacity: .7; }

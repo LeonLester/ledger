@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Copy, Pause, Pencil, Play, Plus, SkipForward, Square, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, Maximize2, Minimize2, Pause, Pencil, Play, Plus, SkipForward, Square, Trash2 } from "lucide-react";
 import { useStore } from "../store";
-import type { TimedBlock } from "../types";
+import type { TimedBlock, TimedStep } from "../types";
 import { beep, buzz, primeAlarm, ringNow } from "../native";
-import { blockSec, clock, newBlock, phaseAt, phases, spoken } from "../lib/timed";
+import { blockSec, clock, newBlock, phaseAt, phases, pnfSteps, spoken, stepsSec } from "../lib/timed";
 import { ALL_METRICS, CARDIO_MODES, METRICS, lastResult, modeOf, paceOf, resultLine, speedOf, type BlockResult, type MetricKey } from "../lib/cardio";
-import { DecBox, IntBox, Sheet, TimeBox } from "./common";
+import { DecBox, IntBox, Seg, Sheet, TimeBox } from "./common";
 
 type Tally = Map<number, { sec: number; rounds: number }>;
 
@@ -17,10 +17,41 @@ function tally(list: ReturnType<typeof phases>, elapsed: number): Tally {
     const done = Math.min(Math.max(elapsed - p.at, 0), p.sec);
     if (done <= 0) continue;
     const t = m.get(p.block) ?? { sec: 0, rounds: 0 };
-    t.sec += done; if (p.kind === "work" && elapsed >= p.at + p.sec) t.rounds++;
+    t.sec += done; if (p.endsRound && elapsed >= p.at + p.sec) t.rounds++;
     m.set(p.block, t);
   }
   return m;
+}
+
+/** The steps of one round, in order. Each has a name, a length, a hint about what to do and whether it is an effort or a pause. */
+function StepsEditor({ steps, onChange }: { steps: TimedStep[]; onChange: (s: TimedStep[]) => void }) {
+  const set = (i: number, p: Partial<TimedStep>) => onChange(steps.map((s, k) => (k === i ? { ...s, ...p } : s)));
+  const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= steps.length) return; const a = steps.slice(); [a[i], a[j]] = [a[j], a[i]]; onChange(a); };
+  return (
+    <div className="stack" style={{ gap: 8 }} aria-label="Steps of one round">
+      <p className="dim small">Each round goes through these steps in order. Name what the person does, how long, and a short hint that shows while it runs.</p>
+      {steps.map((s, i) => (
+        <div key={i} className="panel step-card">
+          <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
+            <span className="letter" aria-hidden="true">{i + 1}</span>
+            <input className="input" aria-label={`Step ${i + 1} name`} value={s.label} placeholder="Push against the stretch" onChange={(e) => set(i, { label: e.target.value })} />
+            <div style={{ width: 84, flex: "none" }}><TimeBox label={`Step ${i + 1} length`} min={1} value={s.sec} onCommit={(sec) => set(i, { sec })} /></div>
+          </div>
+          <input className="input" aria-label={`Step ${i + 1} hint`} value={s.cue ?? ""} placeholder="What to do: press into the wall, keep breathing" onChange={(e) => set(i, { cue: e.target.value })} />
+          <div className="row between" style={{ flexWrap: "nowrap" }}>
+            <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={!!s.rest} onChange={(e) => set(i, { rest: e.target.checked || undefined })} />A pause (calm colour)</label>
+            <span className="row" style={{ gap: 2 }}>
+              <button className="btn ghost icon sm" aria-label={`Move step ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
+              <button className="btn ghost icon sm" aria-label={`Move step ${i + 1} down`} disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
+              <button className="btn ghost icon sm act-remove" aria-label={`Remove step ${i + 1}`} disabled={steps.length <= 1} onClick={() => onChange(steps.filter((_, k) => k !== i))}><Trash2 size={16} /></button>
+            </span>
+          </div>
+        </div>
+      ))}
+      <div className="row wrap"><button className="btn sm" onClick={() => onChange([...steps, { label: "", sec: 10 }])}><Plus size={16} /> Add step</button>
+        <button className="btn ghost sm" onClick={() => onChange(pnfSteps())}>Reset to PNF</button></div>
+    </div>
+  );
 }
 
 function BlockEditor({ block, onSave, onClose }: { block: TimedBlock; onSave: (b: TimedBlock) => void; onClose: () => void }) {
@@ -36,21 +67,29 @@ function BlockEditor({ block, onSave, onClose }: { block: TimedBlock; onSave: (b
         </select>
         <span className="faint xs">Cardio types offer speed, incline, watts, heart rate and RPE when you log the result.</span>
       </label>
+      <div className="field"><span>Each round is</span>
+        <Seg full label="Round type" value={b.steps ? "steps" : "simple"} onChange={(v) => put(v === "steps" ? { steps: b.steps?.length ? b.steps : pnfSteps() } : { steps: undefined })}
+          options={[{ v: "simple" as const, label: "Work and rest" }, { v: "steps" as const, label: "My own steps" }]} />
+      </div>
+      {b.steps ? <StepsEditor steps={b.steps} onChange={(steps) => put({ steps })} /> : (
       <div className="row" style={{ flexWrap: "nowrap", alignItems: "end" }}>
         <label className="field" style={{ flex: 1 }}><span>Work (min:sec)</span><TimeBox label="Work time" min={1} value={b.work} onCommit={(work) => put({ work })} /></label>
         <label className="field" style={{ flex: 1 }}><span>Rest (min:sec)</span><TimeBox label="Rest time" value={b.rest} onCommit={(rest) => put({ rest })} /></label>
       </div>
+      )}
       <div className="row" style={{ flexWrap: "nowrap", alignItems: "end" }}>
         <label className="field" style={{ flex: 1 }}><span>Rounds</span><IntBox label="Rounds" min={1} max={99} value={b.rounds} onCommit={(n) => n != null && put({ rounds: n })} /></label>
         <label className="field" style={{ flex: 1 }}><span>Get ready (min:sec)</span><TimeBox label="Get ready time" value={b.prep} onCommit={(prep) => put({ prep })} /></label>
       </div>
+      {!b.steps && (
       <div className="row" style={{ flexWrap: "nowrap" }}>
         <label className="field" style={{ flex: 1 }}><span>Work is called</span><input className="input" value={b.workLabel ?? ""} placeholder="Work" onChange={(e) => put({ workLabel: e.target.value })} /></label>
         <label className="field" style={{ flex: 1 }}><span>Rest is called</span><input className="input" value={b.restLabel ?? ""} placeholder="Rest" onChange={(e) => put({ restLabel: e.target.value })} /></label>
       </div>
+      )}
       <label className="field"><span>Note</span><input className="input" value={b.note ?? ""} placeholder="Push the heel down, breathe out on the relax" onChange={(e) => put({ note: e.target.value })} /></label>
-      <p className="faint xs">This block takes {spoken(blockSec(b))}: {b.rounds} {b.rounds === 1 ? "round" : "rounds"} of {spoken(b.work)}{b.rest && b.rounds > 1 ? `, ${spoken(b.rest)} between` : ""}.</p>
-      <button className="btn primary" onClick={() => { onSave({ ...b, name: b.name.trim() || "Block", workLabel: b.workLabel?.trim() || undefined, restLabel: b.restLabel?.trim() || undefined, note: b.note?.trim() || undefined }); onClose(); }}>Save block</button>
+      <p className="faint xs">This block takes {spoken(blockSec(b))}: {b.rounds} {b.rounds === 1 ? "round" : "rounds"} of {b.steps?.length ? `${b.steps.length} steps, ${spoken(stepsSec(b.steps))}` : spoken(b.work)}{!b.steps && b.rest && b.rounds > 1 ? `, ${spoken(b.rest)} between` : ""}.</p>
+      <button className="btn primary" onClick={() => { onSave({ ...b, steps: b.steps?.filter((s) => s.sec > 0).map((s) => ({ ...s, label: s.label.trim() || "Step", cue: s.cue?.trim() || undefined })), name: b.name.trim() || "Block", workLabel: b.workLabel?.trim() || undefined, restLabel: b.restLabel?.trim() || undefined, note: b.note?.trim() || undefined }); onClose(); }}>Save block</button>
     </Sheet>
   );
 }
@@ -63,6 +102,13 @@ function Runner({ blocks, which, onEnd }: { blocks: TimedBlock[]; which: number[
   const [pauseAt, setPauseAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const ended = useRef(false);
+  /** focus: only the step, the clock and the hint; the browser bars go too when the screen allows it */
+  const [focus, setFocus] = useState(false);
+  const setFocusOn = (on: boolean) => {
+    setFocus(on);
+    try { if (on) void document.documentElement.requestFullscreen?.(); else if (document.fullscreenElement) void document.exitFullscreen(); } catch { /* not allowed here */ }
+  };
+  useEffect(() => { const h = () => { if (!document.fullscreenElement) setFocus(false); }; document.addEventListener("fullscreenchange", h); return () => { document.removeEventListener("fullscreenchange", h); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }; }, []);
   useEffect(() => { void primeAlarm(); const t = setInterval(() => setNow(Date.now()), 200); return () => clearInterval(t); }, []);
   useEffect(() => {
     let lock: { release(): Promise<void> } | null = null;
@@ -107,13 +153,19 @@ function Runner({ blocks, which, onEnd }: { blocks: TimedBlock[]; which: number[
   };
   const stop = () => { ended.current = true; onEnd(tally(list, elapsed), false); };
   return (
-    <div className={`run ${p.kind}`} role="dialog" aria-modal="true" aria-label="Timer">
+    <div className={`run ${p.kind} ${focus ? "focus" : ""}`} role="dialog" aria-modal="true" aria-label="Timer">
       <div className="run-top"><div><div className="run-block">{b.name}</div><div className="run-meta">{p.kind === "prep" ? "Starting soon" : `Round ${p.round} of ${p.rounds}`}{which.length > 1 ? `, block ${which.indexOf(p.block) + 1} of ${which.length}` : ""}</div></div>
-        <button className="btn" onClick={stop}><Square size={16} /> End</button></div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" aria-label="Focus on the timer, full screen" onClick={() => setFocusOn(true)}><Maximize2 size={16} /> Focus</button>
+          <button className="btn" onClick={stop}><Square size={16} /> End</button></div></div>
+      {focus && <button className="btn ghost icon run-exit" aria-label="Leave focus" onClick={() => setFocusOn(false)}><Minimize2 size={20} /></button>}
       <div className="run-mid" role="timer" aria-live="off">
+        {p.names && p.kind !== "prep" && <ol className="run-steps" aria-label={`Step ${p.step} of ${p.steps}`}>{p.names.map((n, k) => <li key={k} className={k + 1 < (p.step ?? 0) ? "done" : k + 1 === p.step ? "now" : ""}><i aria-hidden="true" /><span>{n}</span></li>)}</ol>}
+        {p.step && p.kind !== "prep" && <div className="run-meta">Step {p.step} of {p.steps}{focus ? `, round ${p.round} of ${p.rounds}` : ""}</div>}
         <div className="run-phase">{p.label}</div>
         <div className="run-clock num">{clock(cur.left)}</div>
-        {b.note && p.kind !== "prep" && <div className="run-note">{b.note}</div>}
+        {p.cue && <div className="run-cue">{p.cue}</div>}
+        {b.note && p.kind !== "prep" && !p.cue && <div className="run-note">{b.note}</div>}
       </div>
       <div className="run-bot">
         <div className="run-next">{nextP ? <>Next: {nextP.kind === "prep" ? `${blocks[nextP.block].name}, get ready` : nextP.label} for {spoken(nextP.sec)}</> : "Last one"}</div>
@@ -189,7 +241,7 @@ export function TimedSession({ id }: { id: string }) {
   };
   const patchResult = (i: number, p: Partial<BlockResult>) => put(blocks.map((b, k) => (k === i && b.result ? { ...b, result: { ...b.result, ...p } } : b)));
   const mark = (i: number) => put(blocks.map((b, k) => (k === i ? { ...b, result: b.result ? undefined : { sec: blockSec(b) - b.prep, rounds: b.rounds, at: Date.now() } } : b)));
-  const describe = (b: TimedBlock) => b.rounds === 1 && !b.rest ? spoken(b.work) : `${spoken(b.work)}${b.workLabel ? ` ${b.workLabel.toLowerCase()}` : ""}${b.rest ? `, ${spoken(b.rest)}${b.restLabel ? ` ${b.restLabel.toLowerCase()}` : " rest"}` : ""}, ${b.rounds} ${b.rounds === 1 ? "round" : "rounds"}`;
+  const describe = (b: TimedBlock) => b.steps?.length ? `${b.steps.map((s) => `${s.label || "Step"} ${spoken(s.sec)}`).join(", ")}, ${b.rounds} ${b.rounds === 1 ? "round" : "rounds"}` : b.rounds === 1 && !b.rest ? spoken(b.work) : `${spoken(b.work)}${b.workLabel ? ` ${b.workLabel.toLowerCase()}` : ""}${b.rest ? `, ${spoken(b.rest)}${b.restLabel ? ` ${b.restLabel.toLowerCase()}` : " rest"}` : ""}, ${b.rounds} ${b.rounds === 1 ? "round" : "rounds"}`;
 
   return (
     <div>

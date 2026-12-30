@@ -1,4 +1,4 @@
-import { blockSec, parseClock, phaseAt, phases, clock, spoken, newBlock, PRESETS } from "../src/lib/timed.ts";
+import { blockSec, parseClock, phaseAt, phases, clock, spoken, newBlock, PRESETS, pnfSteps, stepsSec } from "../src/lib/timed.ts";
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
 const pnf = newBlock({ prep: 5, work: 10, rest: 5, rounds: 3 });
@@ -18,4 +18,19 @@ ok(phases([newBlock({ prep: 0, work: 30, rest: 0, rounds: 3 })]).length === 3, "
 ok(parseClock("1:30") === 90 && parseClock("90") === 90 && parseClock("2m") === 120 && parseClock("1m30") === 90 && parseClock("x") === null && parseClock("") === null, "parseClock");
 ok(clock(90) === "1:30" && clock(5) === "0:05" && clock(3600) === "60:00" && spoken(90) === "1 min 30 s" && spoken(45) === "45 s" && spoken(1800) === "30 min", "clock and spoken");
 ok(PRESETS.every((p) => p.blocks().length > 0 && p.blocks().every((b) => b.rounds >= 1 && b.work > 0)), "presets are valid");
+
+// own steps: push against 10, push into 10, relax 10, three rounds, 10 s to get ready
+const own = newBlock({ prep: 10, rounds: 3, steps: pnfSteps() });
+ok(stepsSec(own.steps) === 30 && blockSec(own) === 10 + 90, "PNF steps: 30 s a round, 100 s with get ready");
+const op = phases([own]);
+ok(op.length === 10 && op[0].kind === "prep", "prep plus 9 steps");
+ok(op.slice(1, 4).map((p) => p.label).join("|") === "Push against the stretch|Push into the stretch|Relax", "steps run in order");
+ok(op[3].kind === "rest" && op[1].kind === "work" && op[2].kind === "work", "relax is a pause, the pushes are efforts");
+ok(op[1].step === 1 && op[1].steps === 3 && op[3].round === 1 && op[4].round === 2 && op[9].round === 3, "step and round numbers");
+ok(op.filter((p) => p.endsRound).length === 3 && op[3].endsRound && !op[1].endsRound, "a round ends on its last step");
+ok(op[1].cue && op[1].names.length === 3, "hint and step names travel with the phase");
+ok(op.reduce((a, p) => a + p.sec, 0) === blockSec(own), "step phases add up to the block length");
+ok(phaseAt(op, 35).p.label === "Relax" && phaseAt(op, 35).p.round === 1 && phaseAt(op, 40).p.label === "Push against the stretch" && phaseAt(op, 40).p.round === 2, "still relaxing at 35 s, round 2 starts at 40 s");
+ok(phases([newBlock({ prep: 0, rounds: 1, steps: [{ label: "x", sec: 0 }, { label: "y", sec: 5 }] })]).length === 1, "zero second steps are skipped");
+ok(phases([pnf]).filter((p) => p.endsRound).length === 3, "simple blocks end a round on each work phase");
 if (fails) { console.log(fails + " failed"); process.exit(1); } else console.log("timed tests ok");

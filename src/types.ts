@@ -42,12 +42,16 @@ export interface ExLog { letter: string; exercise: string; /** planned as a fill
  * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
  * is intervals, one 1800 s round with no rest is steady cardio. Seconds everywhere.
  */
+/** One step of a round in a custom timed block, for example "Push against the stretch" for 10 s. */
+export interface TimedStep { label: string; sec: number; /** a pause rather than an effort: shown in the calm colour and counted as rest */ rest?: boolean; /** what to do, shown under the step name while it runs */ cue?: string }
 export interface TimedBlock {
   id: string; name: string;
   /** seconds to get ready before the first round */ prep: number;
   work: number; rest: number; rounds: number;
   /** what to call each part on the clock, for example Contract and Relax */ workLabel?: string; restLabel?: string;
   note?: string;
+  /** your own steps for each round, in order. When present they replace work and rest: PNF is push against 10 s, push into the stretch 10 s, relax 10 s */
+  steps?: TimedStep[];
   /** the kind of cardio: treadmill, bike, rower and so on. It decides which numbers are offered */ mode?: string;
   /** what happened when it was run. Everything after `at` is typed in by the lifter. */
   result?: { sec: number; rounds: number; at: number; km?: number; bpm?: number; maxBpm?: number; rpe?: number; speed?: number; incline?: number; watts?: number; rpm?: number; kcal?: number; level?: number };
