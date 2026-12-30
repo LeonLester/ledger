@@ -10,7 +10,7 @@ import { DecBox, IntBox, Seg, Sheet, TimeBox } from "./common";
 type Tally = Map<number, { sec: number; rounds: number }>;
 
 /** Seconds and rounds done in each block after `elapsed` seconds of the run. Getting ready does not count. */
-function tally(list: ReturnType<typeof phases>, elapsed: number): Tally {
+export function tally(list: ReturnType<typeof phases>, elapsed: number): Tally {
   const m: Tally = new Map();
   for (const p of list) {
     if (p.kind === "prep") continue;
@@ -24,7 +24,7 @@ function tally(list: ReturnType<typeof phases>, elapsed: number): Tally {
 }
 
 /** The steps of one round, in order. Each has a name, a length, a hint about what to do and whether it is an effort or a pause. */
-function StepsEditor({ steps, onChange }: { steps: TimedStep[]; onChange: (s: TimedStep[]) => void }) {
+export function StepsEditor({ steps, onChange }: { steps: TimedStep[]; onChange: (s: TimedStep[]) => void }) {
   const set = (i: number, p: Partial<TimedStep>) => onChange(steps.map((s, k) => (k === i ? { ...s, ...p } : s)));
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= steps.length) return; const a = steps.slice(); [a[i], a[j]] = [a[j], a[i]]; onChange(a); };
   return (
@@ -95,7 +95,7 @@ function BlockEditor({ block, onSave, onClose }: { block: TimedBlock; onSave: (b
 }
 
 /** The big clock. It works out where it is from the start time, so a locked screen or a busy phone never makes it drift. */
-function Runner({ blocks, which, onEnd }: { blocks: TimedBlock[]; which: number[]; onEnd: (t: Tally, whole: boolean) => void }) {
+export function Runner({ blocks, which, onEnd }: { blocks: TimedBlock[]; which: number[]; onEnd: (t: Tally, whole: boolean) => void }) {
   const list = useMemo(() => phases(blocks, which), [blocks, which]);
   const total = list.length ? list[list.length - 1].at + list[list.length - 1].sec : 0;
   const t0 = useRef(Date.now()), paused = useRef(0), skew = useRef(0);

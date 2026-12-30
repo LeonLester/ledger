@@ -37,13 +37,16 @@ export interface BarPathRec { set: number; at: number; fps: number; pts: [number
 export interface ExLog { letter: string; exercise: string; /** planned as a filler */ filler?: boolean; unit: Unit | null; rir: number | null; sets: SetLog[]; note: string | null; /** share of bodyweight added to the logged load (1 for a pull-up) */ bwf?: number; /** kg already on the implement before any plates (sled, machine carriage) */ base?: number; /** bodyweight in kg when the exercise was added */ bw?: number | null; tech?: number | null; form?: string[]; paths?: BarPathRec[]; /** seconds of rest after each set, for this session only */ rest?: number;
   /** which machine variant of the exercise was used (id in the exercise's variants) */ variant?: string;
   /** one side at a time (single-arm row, split squat): each set logs a left and a right rep count */ uni?: boolean; /** left out of today's session; it stays visible so the skip can be undone and is dropped when the session is saved */ skipped?: boolean;
-  /** machine settings used in this session, for example seat height 4 */ setup?: SetupItem[] }
+  /** machine settings used in this session, for example seat height 4 */ setup?: SetupItem[];
+  /** timed steps for this exercise in this session only; the library default is used when missing */ timer?: ExTimer; /** what the last timer run did */ timerResult?: { sec: number; rounds: number; at: number } }
 /**
  * A timed block: work and rest repeated. 10 s contract and 5 s relax for 5 rounds is a PNF stretch, 30 s hard and 30 s easy for 10 rounds
  * is intervals, one 1800 s round with no rest is steady cardio. Seconds everywhere.
  */
 /** One step of a round in a custom timed block, for example "Push against the stretch" for 10 s. */
 export interface TimedStep { label: string; sec: number; /** a pause rather than an effort: shown in the calm colour and counted as rest */ rest?: boolean; /** what to do, shown under the step name while it runs */ cue?: string }
+/** A timer attached to one exercise: rounds of steps, such as a PNF stretch. Works inside any normal session. */
+export interface ExTimer { prep: number; rounds: number; steps: TimedStep[] }
 export interface TimedBlock {
   id: string; name: string;
   /** seconds to get ready before the first round */ prep: number;
@@ -121,6 +124,7 @@ export type ProgKind = "double" | "dynamic" | "triple" | "linear" | "step" | "am
 /** how the next session's load is chosen for one exercise */
 export interface ProgSpec { kind: ProgKind; /** step: sessions to stay on a load */ hold?: number; /** step: kg added per step */ step?: number; /** triple: most sets before the load goes up */ maxSets?: number; /** amrap: percent added to the next load for every rep above the planned reps on the last set */ pctPerRep?: number; /** pct: percent of the reference 1RM, and that 1RM in kg (blank = best estimate from the log) */ pct?: number; ref?: number }
 export interface ExerciseDef {
+  /** timed steps run from the exercise, for example a PNF stretch */ timer?: ExTimer;
   name: string; /** primary muscle: the one that limits the set */ muscle: string; unit: Unit; increment: number; guessed?: boolean;
   /** secondary muscles and the share of a set each one earns (0 to 1) */ contrib?: Record<string, number>;
   /** share of bodyweight that counts as load (pull-up 1, dip 0.9) */ bwf?: number;

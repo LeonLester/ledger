@@ -24,6 +24,9 @@ import { useAllMuscles } from "./useAllMuscles";
 const TechSheet = lazyPart(() => import("./Technique").then((m) => m.TechSheet));
 const LeverSheet = lazyPart(() => import("./Lever").then((m) => m.LeverSheet));
 const MachineSheet = lazyPart(() => import("./Machines").then((m) => m.MachineSheet));
+const TimerSheet = lazyPart(() => import("./ExTimer").then((m) => m.TimerSheet));
+const TimerRun = lazyPart(() => import("./ExTimer").then((m) => m.TimerRun));
+const TimerButton = lazyPart(() => import("./ExTimer").then((m) => m.TimerButton));
 const ExerciseEditor = lazyPart(() => import("./Library").then((m) => m.ExerciseEditor));
 
 const clock = (ms: number) => { const t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`; };
@@ -71,7 +74,8 @@ export function SessionView({ id }: { id: string }) {
   const showAdv = useShowAdvanced(useSync((s) => s.user));
   const { sessions, settings, mesos, adjustments, library, feedback, muscleOf, closeSession, updateEx, toggleSet, bodyweight, split } = st;
   const sess = sessions.find((s) => s.id === id);
-  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" | "form" | "more" } | null>(null);
+  const [menu, setMenu] = useState<{ i: number; kind: "warm" | "plates" | "note" | "swap" | "tech" | "lever" | "rest" | "machine" | "form" | "timer" | "more" } | null>(null);
+  const [running, setRunning] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [linkNew, setLinkNew] = useState(false);
@@ -245,6 +249,7 @@ export function SessionView({ id }: { id: string }) {
         const g = grp[i];
         const col = muscleColor(muscleOf(ex.exercise));
         const reviews = forms.filter((f) => f.exercise.trim().toLowerCase() === ex.exercise.trim().toLowerCase());
+        const timer = ex.timer ?? def?.timer;
         const demo = item?.link;
         const own = def?.link;
         const shut = isShut(ex);
@@ -307,6 +312,8 @@ export function SessionView({ id }: { id: string }) {
               </div>
             )}
             {ex.variant && last && !lastSame && <p className="faint xs vnote">No {vr?.machine ?? "variation"} logged yet. Last is from {variantOf(def, last.variant)?.machine ?? "an earlier session"}.</p>}
+            {timer && !readOnly && <TimerButton timer={timer} onStart={() => setRunning(i)} onEdit={() => setMenu({ i, kind: "timer" })} />}
+            {ex.timerResult && <p className="faint xs">Last timer run: {ex.timerResult.rounds} {ex.timerResult.rounds === 1 ? "round" : "rounds"}, {clockSec(ex.timerResult.sec)}</p>}
             <div className="sets">
               <div className={`set head ${fit ? "tr" : ""} ${ex.uni ? "uni" : ""}`}><span /><span /><span>Last</span><span style={{ textAlign: "center" }}>{unit}</span>{fit && <span style={{ textAlign: "center" }} title="True resistance">True</span>}<span style={{ textAlign: "center" }}>Reps</span><button type="button" style={{ textAlign: "center", background: "none", border: 0, padding: 0, font: "inherit", color: "inherit", textDecoration: "underline dotted", textUnderlineOffset: 3, cursor: "pointer" }} title="What is RIR?" aria-label={rpeMode ? "RPE: what it means" : "RIR: what it means"} onClick={() => openLearn("terms", rpeMode ? "rpe" : "rir")}>{rpeMode ? "RPE" : "RIR"}</button><span /></div>
               {ex.sets.map((s, j) => {
@@ -387,6 +394,7 @@ export function SessionView({ id }: { id: string }) {
               ];
               const more: { icon: typeof Flame; label: string; on?: boolean; show: boolean; kind: NonNullable<typeof menu>["kind"] }[] = [
                 { icon: Timer, label: "Rest time", on: ex.rest != null || def?.rest != null, show: true, kind: "rest" },
+                { icon: Timer, label: "Timed steps (PNF)", on: !!timer, show: true, kind: "timer" },
                 { icon: Cog, label: "Variation and settings", on: !!vr || setupNow.length > 0, show: !!(def?.variants?.length || def?.setup?.length || vr || !readOnly), kind: "machine" },
                 { icon: Ruler, label: "Machine mechanical advantage", on: !!def?.lever, show: showAdv, kind: "lever" },
                 { icon: Video, label: "Technique and bar path", on: !!(ex.tech || ex.paths?.length), show: showAdv, kind: "tech" },
@@ -441,6 +449,21 @@ export function SessionView({ id }: { id: string }) {
             {menu?.i === i && menu.kind === "machine" && (
               <MachineSheet exercise={ex.exercise} current={ex.variant} setup={setupNow} onClose={() => setMenu(null)} onPick={(v) => changeVariant(i, v)}
                 onSetup={(items) => { updateEx(id, i, (x) => ({ ...x, setup: items })); const lib = useStore.getState().library[ex.exercise]; if (ex.variant) st.setExercise(ex.exercise, { variants: lib?.variants?.map((v) => (v.id === ex.variant ? { ...v, setup: items.length ? items : undefined } : v)) }); else st.setExercise(ex.exercise, { setup: items.length ? items : undefined }); }} />
+            )}
+            {menu?.i === i && menu.kind === "timer" && (
+              <TimerSheet name={ex.exercise} current={timer} hasDefault={!!def?.timer} onClose={() => setMenu(null)}
+                onSave={(t, always) => { if (always) { st.setExercise(ex.exercise, { timer: t }); updateEx(id, i, (x) => ({ ...x, timer: undefined })); } else updateEx(id, i, (x) => ({ ...x, timer: t })); setMenu(null); }}
+                onRemove={() => { st.setExercise(ex.exercise, { timer: undefined }); updateEx(id, i, (x) => ({ ...x, timer: undefined })); setMenu(null); }} />
+            )}
+            {running === i && timer && (
+              <TimerRun name={ex.exercise} timer={timer} onEnd={(r) => {
+                setRunning(null);
+                updateEx(id, i, (x) => {
+                  const sets = x.sets.slice(); const k = r.whole ? sets.findIndex((q) => !q.warm && !q.done) : -1;
+                  if (k >= 0) sets[k] = { ...sets[k], reps: r.rounds, done: true };
+                  return { ...x, sets, timerResult: { sec: r.sec, rounds: r.rounds, at: Date.now() } };
+                });
+              }} />
             )}
             {menu?.i === i && menu.kind === "lever" && <LeverSheet exercise={ex.exercise} weight={first ?? tgt?.weight ?? null} onClose={() => setMenu(null)} />}
             {menu?.i === i && menu.kind === "tech" && <TechSheet id={id} i={i} onClose={() => setMenu(null)} />}
