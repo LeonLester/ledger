@@ -60,6 +60,16 @@ function applyEdit(weeks: PlanWeek[], week: number, scope: Scope, name: string, 
   });
 }
 
+/** Takes the sessions called `names` out of the weeks in scope. A layout day that used one becomes a rest day. */
+function applyRemove(weeks: PlanWeek[], week: number, scope: Scope, names: string[]): PlanWeek[] {
+  const inScope = (w: number) => (scope === "all" ? true : scope === "this" ? w === week : w >= week);
+  return weeks.map((pw) => (!inScope(pw.week) ? pw : {
+    ...pw,
+    sessions: pw.sessions.filter((s) => !names.includes(s.name)),
+    ...(pw.split ? { split: pw.split.map((r) => (names.includes(r.session) ? { ...r, session: "Rest", emphasis: "" } : r)) } : {}),
+  }));
+}
+
 /** Sets or clears the coach's note of the sessions called `name` in the weeks in scope. */
 function applyNote(weeks: PlanWeek[], week: number, scope: Scope, name: string, note: string): PlanWeek[] {
   const inScope = (w: number) => (scope === "all" ? true : scope === "this" ? w === week : w >= week);
@@ -96,17 +106,20 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
   /** follow-along video address typed per session, waiting to be saved */
   const [vid, setVid] = useState<Record<string, string>>({});
   /** coach note typed per session, waiting to be saved */
+  /** sessions the coach took out, waiting to be saved */
+  const [gone, setGone] = useState<string[]>([]);
   const [snote, setSnote] = useState<Record<string, string>>({});
   /** the exercise row whose options are open */
   const [openRow, setOpenRow] = useState<number | null>(null);
   const library = useMemo(() => Object.keys(((client.data.kv ?? []).find((r) => r.__id === "library")?.value ?? {}) as object).sort(), [client]);
   if (!meso) return <p className="dim">This client has no program yet. Assign one first.</p>;
   const w = meso.weeks.find((x) => x.week === week) ?? meso.weeks[0];
-  const cur = w.sessions.find((s) => s.name === sess) ?? w.sessions[0];
-  if (!cur) return <p className="dim">This week has no sessions.</p>;
+  const vis = w.sessions.filter((s) => !gone.includes(s.name));
+  const cur = vis.find((s) => s.name === sess) ?? vis[0];
+  if (!cur) return <div className="stack"><p className="dim">Every session of this week is taken out.</p>{gone.length > 0 && <button className="btn" onClick={() => setGone([])}>Undo</button>}</div>;
   const key = `${meso.id}|${w.week}|${cur.name}`;
   const rows = draft[key] ?? cur.items.map((i) => ({ ...i, was: i.exercise }));
-  const dirty = Object.keys(draft).length > 0 || Object.keys(vid).length > 0 || Object.keys(snote).length > 0;
+  const dirty = Object.keys(draft).length > 0 || Object.keys(vid).length > 0 || Object.keys(snote).length > 0 || gone.length > 0;
   const put = (next: typeof rows) => setDraft({ ...draft, [key]: next });
   const lay = runs(rows);
   const move = (i: number, d: number) => { const t = i + d; if (t < 0 || t >= rows.length) return; const a = [...rows]; [a[i], a[t]] = [a[t], a[i]]; put(relabel(a)); };
@@ -131,8 +144,9 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
         const [, wk, name] = k.split("|");
         weeks = applyNote(weeks, Number(wk), scope, name, v);
       }
+      if (gone.length) weeks = applyRemove(weeks, week, scope, gone);
       await api(`/api/coach/clients/${client.id}/program`, { mesoId: meso.id, weeks, note });
-      setDraft({}); setVid({}); setSnote({}); setNote(""); say(`Program updated for ${client.name}`); await reload();
+      setDraft({}); setVid({}); setSnote({}); setGone([]); setNote(""); say(`Program updated for ${client.name}`); await reload();
     } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -141,7 +155,7 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
     setBusy(true);
     try {
       await api(`/api/coach/clients/${client.id}/programs/${encodeURIComponent(meso.id)}`, undefined, "DELETE");
-      setDraft({}); setVid({}); setSnote({}); setMesoId(""); setWeek(1); setSess(""); say(`${meso.name} removed`); await reload();
+      setDraft({}); setVid({}); setSnote({}); setGone([]); setMesoId(""); setWeek(1); setSess(""); say(`${meso.name} removed`); await reload();
     } catch (e) { say((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -149,16 +163,16 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
     <div className="stack-lg">
       <section className="panel stack" style={{ padding: 10 }}>
         <div><h3>Edit {client.name}'s program</h3><p className="dim small">Change exercises, sets, reps and effort. Their app updates as soon as you save, and they get a note in their messages. Their logged sessions are not touched.</p></div>
-        {mesos.length > 1 && <Seg value={meso.id} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); setSnote({}); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
+        {mesos.length > 1 && <Seg value={meso.id} onChange={(v) => { setMesoId(v); setWeek(1); setSess(""); setDraft({}); setVid({}); setSnote({}); setGone([]); }} options={mesos.map((m) => ({ v: m.id, label: mesoLabel(m.name) }))} label="Block" />}
         <div className="item"><span className="dim small">{meso.name}</span><button className="btn sm ghost act-remove-all" disabled={busy} onClick={() => void removeBlock()}><Trash2 size={16} /> Remove program</button></div>
         <div className="row wrap">
           <Seg value={w.week} onChange={(v) => { setWeek(v); setSess(""); }} options={meso.weeks.map((x) => ({ v: x.week, label: `W${x.week}` }))} label="Week" />
-          <Seg value={cur.name} onChange={setSess} options={w.sessions.map((s) => ({ v: s.name, label: s.name }))} label="Session" />
+          <Seg value={cur.name} onChange={setSess} options={vis.map((s) => ({ v: s.name, label: s.name }))} label="Session" />
         </div>
       </section>
 
       <section className="panel stack" style={{ padding: 10 }}>
-        <div className="row between"><h3>{cur.name}, week {w.week}</h3><span className="pill">{rows.reduce((a, r) => a + r.sets, 0)} sets</span></div>
+        <div className="row between"><h3>{cur.name}, week {w.week}</h3><span className="row" style={{ gap: 6 }}><button className="btn ghost sm act-remove-all" aria-label={`Remove ${cur.name}`} onClick={() => { setGone([...gone, cur.name]); setSess(""); }}><Trash2 size={16} /> Remove session</button><span className="pill">{rows.reduce((a, r) => a + r.sets, 0)} sets</span></span></div>
         <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "end" }}>
           <label className="field" style={{ flex: "1 1 220px" }}><span className="xs">Follow-along video (optional)</span>
             <input className="input" style={{ textAlign: "left" }} inputMode="url" autoCapitalize="none" autoCorrect="off" maxLength={300} placeholder="https://youtube.com/watch?v=..." value={vid[key] ?? cur.video ?? ""} onChange={(e) => setVid({ ...vid, [key]: e.target.value })} /></label>
@@ -224,7 +238,8 @@ export function ClientProgram({ client, reload }: { client: ClientView; reload: 
           <Seg full value={scope} onChange={setScope} label="Apply to" options={[{ v: "this", label: `Week ${w.week} only` }, { v: "onward", label: `Week ${w.week} onward` }, { v: "all", label: "All weeks" }]} /></div>
         <label className="field"><span>Note for the client (optional)</span><input className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: hack squat instead of leg press while your knee settles" /></label>
         <div className="row wrap"><button className="btn primary" disabled={!dirty || busy} onClick={() => void save()}>Save and send to {client.name}</button>
-          {dirty && <button className="btn ghost" onClick={() => { setDraft({}); setVid({}); setSnote({}); }}>Discard changes</button>}</div>
+          {dirty && <button className="btn ghost" onClick={() => { setDraft({}); setVid({}); setSnote({}); setGone([]); }}>Discard changes</button>}</div>
+        {gone.length > 0 && <p className="faint xs">Taken out when you save: {gone.join(", ")}. The weekday layout shows those days as rest. <button className="linkbtn" onClick={() => setGone([])}>Undo</button></p>}
         {dirty && <p className="faint xs">Edits to {Object.keys(draft).length} session{Object.keys(draft).length > 1 ? "s" : ""} are waiting. You can switch session or week and keep editing before saving.</p>}
       </section>
     </div>
